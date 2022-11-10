@@ -1,0 +1,105 @@
+from torch.utils.data import Dataset
+import torch
+import PIL
+import os
+import pandas as pd
+import torchvision
+
+def to_tensor_and_normalize(imagepil,viewmode,ear):
+    """Convert image to torch Tensor and normalize using SONICOM training dataset
+    mean and std"""
+
+    if viewmode=='single_view':
+        if ear=='L':
+            ChosenTransforms = torchvision.transforms.Compose([torchvision.transforms.ToTensor(),
+                    torchvision.transforms.Normalize(mean=0.737809769312637,std=0.134721839729194),])
+        else: # 'R'
+            ChosenTransforms = torchvision.transforms.Compose([torchvision.transforms.ToTensor(),
+                    torchvision.transforms.Normalize(mean=0.713030200008109,std=0.161822747814093),])
+    else: # 'multi_view', 'multi_view_collage'
+        if ear=='L':
+            ChosenTransforms = torchvision.transforms.Compose([torchvision.transforms.ToTensor(),
+                    torchvision.transforms.Normalize(mean=0.708950586112333,std=0.146426089853159),])
+        else: # 'R'
+            ChosenTransforms = torchvision.transforms.Compose([torchvision.transforms.ToTensor(),
+                    torchvision.transforms.Normalize(mean=0.730637423135302,std=0.146672280721956),])
+
+    return ChosenTransforms(imagepil)
+
+class SonicomData(Dataset):
+    def __init__(self, setname, datatype, img_size, viewmode, ear, label_list, overall_dataset_dir):
+        """SONICOM Dataset of images for regression purposes (PPM-parameter estimation).
+        Variables:
+        <setname> can be any of: 'train' to specify the training set
+                                'val' to specify the validation set
+                                'test' to specify the test set
+        <datatype> can be any of: 'img' to specify images as input-data type
+        <img_size> int to specify the image size in pixels (img_size x img_size)
+        <viewmode> can be any of: 'single_view' to specify the left ear
+                             'multi_view' to specify the right ear
+        <ear> can be any of: 'L' to specify the left ear
+                             'R' to specify the right ear
+        <label_list> List of PPM-parameter names to be estimated by the CNN"""
+
+        assert setname in ['train','val','test']
+        self.setname = setname
+
+        assert datatype in ['img'] # img_plus_depth, mesh
+        self.datatype = datatype
+
+        assert type(img_size) == int
+        self.img_size = img_size
+
+        assert viewmode in ['single_view','multi_view','multi_view_collage']
+        self.viewmode = viewmode
+
+        assert ear in ['L','R']
+        self.ear = ear
+        
+        #Define dataset
+        self.selected_dataset_dir = os.path.join(overall_dataset_dir, setname, 'img', viewmode, ear)
+        
+        self.all_filenames = os.listdir(self.selected_dataset_dir)
+        self.all_labels = pd.read_csv(os.path.join(overall_dataset_dir, setname, 
+                                    'labels', viewmode, ear, 'PPM_' + ear + '_v1_0_0_plus_agg.csv'), 
+                                    header=0, index_col=0)
+
+        # fetch a subset of PPM parameters
+        if label_list:
+            self.all_labels = self.all_labels[label_list]
+
+        self.label_meanings = self.all_labels.columns.values.tolist()
+    
+    def __len__(self):
+        """Return the total number of examples in this split, e.g. if
+        self.setname=='train' then return the total number of examples
+        in the training set"""
+        return len(self.all_filenames)
+        
+    def __getitem__(self, idx):
+        """Return the example at index [idx]. The example is a dict with keys
+        'data' (value: Tensor for an RGB image) and 'label' (value: multi-hot
+        vector as Torch tensor of gr truth class labels)."""
+        selected_filename = self.all_filenames[idx]
+
+        imagepil = PIL.Image.open(os.path.join(self.selected_dataset_dir,selected_filename)).convert('L') # convert to 8-bit greyscale
+
+        if imagepil.size != (self.img_size, self.img_size):
+            imagepil = imagepil.resize((self.img_size, self.img_size))
+
+        # Convert image to Tensor and normalize
+        image = to_tensor_and_normalize(imagepil,self.viewmode,self.ear)
+
+        # Convert image to Tensor
+        # transform = transforms.Compose([
+        #     transforms.ToTensor()
+        # ])
+        # image = transform(imagepil)
+
+        # Load label
+        label = torch.Tensor(self.all_labels.loc[selected_filename,:].values)
+        
+        sample = {'data':image, #preprocessed image, for input into NN
+                  'label':label,
+                  'img_idx':idx}
+        return sample
