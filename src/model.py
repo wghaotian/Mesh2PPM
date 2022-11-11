@@ -1,4 +1,6 @@
-import torch, torch.nn as nn
+import torch
+import torch.nn as nn
+import torch.nn.functional as F
 
 class ResidualBlock(nn.Module):
     """Residual Block
@@ -30,10 +32,15 @@ class ResidualBlock(nn.Module):
                             stride=1,
                             padding=1)
 
-        self.bn = nn.BatchNorm2d(self.out_channels,
-                                track_running_stats=False)
+        self.conv3 = nn.Conv2d(in_channels=self.out_channels,
+                            out_channels=self.out_channels,
+                            kernel_size=3,
+                            stride=1,
+                            padding=1)
 
-        self.elu = nn.ELU()
+        self.bn1 = nn.BatchNorm2d(self.out_channels)
+        self.bn2 = nn.BatchNorm2d(self.out_channels)
+        self.bn3 = nn.BatchNorm2d(self.out_channels)
 
         self.maxpool = nn.MaxPool2d(kernel_size=2,
                                 stride=2,
@@ -41,23 +48,16 @@ class ResidualBlock(nn.Module):
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
 
-        x_hat = self.conv1(x)
-        x_hat = self.bn(x_hat)
-        x_hat = self.elu(x_hat)
-        x_hat = self.conv2(x_hat)
-        x_hat = self.bn(x_hat)
-        x_hat = self.elu(x_hat)
-        x_hat = self.conv2(x_hat)
-        x_hat = self.bn(x_hat)
+        x_hat = F.elu(self.bn1(self.conv1(x)))
+        x_hat = F.elu(self.bn2(self.conv2(x_hat)))
+        x_hat = self.bn3(self.conv3(x_hat))
 
-        # shortcut path if input and output channels are not equal
         if self.in_channels != self.out_channels:
-            x = self.conv1(x)
-            x = self.bn(x)
+            x = F.pad(x, (0, 0, 0, 0, 0, self.out_channels - self.in_channels))
 
         x = torch.add(x, x_hat)
 
-        x = self.elu(x)
+        x = F.elu(x)
         x = self.maxpool(x)
 
         return x

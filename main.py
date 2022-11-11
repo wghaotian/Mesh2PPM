@@ -9,76 +9,15 @@ import os
 import numpy as np
 
 from src.dataset import SonicomData
-
-
-def initialize_optimizer(config: dict, model: nn.Module) -> torch.optim:
-    """Initialize optimizer
-
-    Args:
-    -----
-        config (dict): config
-        model (torch.nn.Module): model
-
-    Returns:
-    --------
-        torch.optim.Optimizer: optimizer
-    """
-
-    optizer_type = config['optimizer']['type'].lower()
-    if optizer_type == 'adam':
-        optimizer = torch.optim.Adam(model.parameters(),**config['optimizer']['params'])
-    elif optizer_type == 'sgd':
-        optimizer = torch.optim.SGD(model.parameters(),**config['optimizer']['params'])
-    else:
-        raise NotImplementedError(f'optimizer {optizer_type} is not implemented')
-
-    return optimizer
-
-def initialize_model(config: dict) -> nn.Module:
-    """Initialize model
-
-    Args:
-    -----
-        config (dict): config
-
-    Returns:
-    --------
-        torch.nn.Module: model
-    """
-
-    model_type = config['model']['description']['type'].lower()
-    if model_type == 'sonicom_cnn3_zhou2021':
-        from src.model import sonicom_cnn3_zhou2021
-        model = sonicom_cnn3_zhou2021(config['model']['params'])
-    else:
-        raise NotImplementedError(f'model {model_type} is not implemented')
-
-    print('-'*44)
-    print("Model's state_dict:")
-    print('-'*44)
-    for param_tensor in model.state_dict():
-        print(param_tensor, "\t", model.state_dict()[param_tensor].size())
-    print('-'*44)
-    print('-'*44)
-    print(f'The model has {sum(p.numel() for p in model.parameters() if p.requires_grad):,} trainable parameters')
-    print(f'The model has {sum(p.numel() for p in model.parameters() if not p.requires_grad):,} non trainable parameters')
-    print(f'The model has {sum(p.numel() for p in model.parameters()):,} total parameters')
-    print('-'*44)
-
-    return model
+from src.helper import initialize_model, initialize_optimizer, check_available_device, load_model_weights
 
 def main():
-    # set device
-    if torch.cuda.is_available():
-        device = torch.device('cuda')
-    elif torch.backends.mps.is_available():
-        device = torch.device('mps')
-    else:
-        device = torch.device('cpu')
-    print(f'Using device {device}')
-
+    # load config
     with open('./models/model_10_11_2022/config.toml') as f:
         config = toml.load(f)
+
+    # set device
+    device = check_available_device()
 
     training_params = config['training']
 
@@ -86,31 +25,15 @@ def main():
     model_weight_dir = training_params['general_results_dir'] + '/model_weights'
 
     model = initialize_model(config)
-    if 'resume_training_epoch' in training_params:
-        # TODO: check if(how) list is ordered
-        if os.path.exists(model_weight_dir):
-            trained_models = os.listdir(model_weight_dir)
-            if len(trained_models) < training_params['resume_training_epoch']:
-                Warning(f'No model weights for epoch {training_params["resume_training_epoch"]} found')
-                print(f'Resuming training from epoch {len(trained_models)}')
-                model = torch.load(model_weight_dir + f'/model_epoch_{len(trained_models)}.pt')
-                epoch = len(trained_models)
-            else:
-                print(f'Resuming training from epoch {training_params["resume_training_epoch"]}')
-                model = torch.load(model_weight_dir + f'/model_epoch_{training_params["resume_training_epoch"].pt}')
-                epoch = training_params['resume_training_epoch']
-        else:
-            Warning(f'No model weights for epoch {training_params["resume_training_epoch"]} found')
-            print(f'Starting new training')
-            epoch = 0
-    else:
-        print(f'Starting new training')
-        epoch = 0
+    model, epoch = load_model_weights(model, training_params, model_weight_dir)
 
-    with tb_writer:
+    if epoch == 0:
+        # add model description to tensorboard
         tb_writer.add_graph(model, torch.zeros(32, 1, 32, 32))
+        tb_writer.flush()
+
     model.to(device)
-    
+
     optimizer = initialize_optimizer(config, model)
 
     # now let's train the model
@@ -189,10 +112,9 @@ def main():
         # save model
         if not os.path.exists(model_weight_dir):
             os.makedirs(model_weight_dir)
-        torch.save(model, '{}/model_epoch_{}.pt'.format(model_weight_dir, epoch+1))
+        torch.save(model.state_dict(), '{}/model_epoch_{}.pt'.format(model_weight_dir, epoch+1))
 
         epoch += 1
-
 
 if __name__ == '__main__':
     main()
