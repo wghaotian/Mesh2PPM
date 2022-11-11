@@ -1,16 +1,17 @@
-import torch
-from torch.utils.data import DataLoader
-import torch.nn.functional as F
-from torch.utils.tensorboard import SummaryWriter
-
-from tqdm import tqdm
-from datetime import datetime
 import toml
+import torch
+import torch.nn as nn
+import torch.nn.functional as F
+from torch.utils.data import DataLoader
+from torch.utils.tensorboard import SummaryWriter
+from tqdm import tqdm
 import os
+import numpy as np
 
 from src.dataset import SonicomData
 
-def initialize_optimizer(config, model):
+
+def initialize_optimizer(config: dict, model: nn.Module) -> torch.optim:
     """Initialize optimizer
 
     Args:
@@ -33,7 +34,7 @@ def initialize_optimizer(config, model):
 
     return optimizer
 
-def initialize_model(config):
+def initialize_model(config: dict) -> nn.Module:
     """Initialize model
 
     Args:
@@ -67,7 +68,6 @@ def initialize_model(config):
     return model
 
 def main():
-    # TODO: refactor into functions/different files?!
     # set device
     if torch.cuda.is_available():
         device = torch.device('cuda')
@@ -75,7 +75,7 @@ def main():
         device = torch.device('mps')
     else:
         device = torch.device('cpu')
-
+    print(f'Using device {device}')
 
     with open('./models/model_10_11_2022/config.toml') as f:
         config = toml.load(f)
@@ -87,81 +87,109 @@ def main():
 
     model = initialize_model(config)
     if 'resume_training_epoch' in training_params:
-        # TODO: check if list is ordered
-        trained_models = os.listdir(model_weight_dir)
-        if len(trained_models) < training_params['resume_training_epoch']:
-            Warning(f'No model weights for epoch {training_params["resume_training_epoch"]} found')
-            print(f'Resuming training from epoch {len(trained_models)}')
-            model = torch.load(model_weight_dir + f'/model_epoch_{len(trained_models)}')
-            epoch = len(trained_models)
+        # TODO: check if(how) list is ordered
+        if os.path.exists(model_weight_dir):
+            trained_models = os.listdir(model_weight_dir)
+            if len(trained_models) < training_params['resume_training_epoch']:
+                Warning(f'No model weights for epoch {training_params["resume_training_epoch"]} found')
+                print(f'Resuming training from epoch {len(trained_models)}')
+                model = torch.load(model_weight_dir + f'/model_epoch_{len(trained_models)}.pt')
+                epoch = len(trained_models)
+            else:
+                print(f'Resuming training from epoch {training_params["resume_training_epoch"]}')
+                model = torch.load(model_weight_dir + f'/model_epoch_{training_params["resume_training_epoch"].pt}')
+                epoch = training_params['resume_training_epoch']
         else:
-            print(f'Resuming training from epoch {training_params["resume_training_epoch"]}')
-            model = torch.load(model_weight_dir + f'/model_epoch_{training_params["resume_training_epoch"]}')
-            epoch = training_params['resume_training_epoch']
-    
-    model.to(device)
-    optimizer = initialize_optimizer(config, model)
+            Warning(f'No model weights for epoch {training_params["resume_training_epoch"]} found')
+            print(f'Starting new training')
+            epoch = 0
+    else:
+        print(f'Starting new training')
+        epoch = 0
 
+    with tb_writer:
+        tb_writer.add_graph(model, torch.zeros(32, 1, 32, 32))
+    model.to(device)
+    
+    optimizer = initialize_optimizer(config, model)
 
     # now let's train the model
     training_params = config['training']
 
     train_dataset = DataLoader(SonicomData(**config['datasets']['train']), batch_size=training_params['num_batch'], shuffle=True, num_workers=training_params['num_workers'])
     val_dataset = DataLoader(SonicomData(**config['datasets']['val']), batch_size=training_params['num_batch'], shuffle=False, num_workers=training_params['num_workers'])
+    
     val_freq = training_params['val_freq']
+
     while epoch in range(training_params['num_epochs']):
         print('EPOCH {}:'.format(epoch + 1))
 
         # train the model
         model.train(True)
 
-        running_loss = 0.
+        running_loss = np.zeros(len(train_dataset))
         loss_fn = F.mse_loss
     
         for i, batch in enumerate(tqdm(train_dataset)):
             data = batch['data'].to(device)
             gr_truth = batch['label'].to(device)
 
-            out_dict = model(data)
-            loss = loss_fn(out_dict['out'], gr_truth)
-            running_loss += loss.item()
+            prediction = model(data)
+            loss = loss_fn(prediction, gr_truth)
+            running_loss[i] = loss.item()
 
             optimizer.zero_grad()
             loss.backward()
             optimizer.step()
     
-        avg_train_loss = running_loss / (i + 1)
+        avg_train_loss = np.mean(running_loss)
         tb_writer.add_scalars('Training Loss', { 'Loss' : avg_train_loss, }, epoch + 1)
         print('Training Loss: {:.4f}'.format(avg_train_loss))
 
         model.train(False)
 
         # validate model
-        # TODO: add more metrics
-        # TODO: add support for images to tensorboard
         if epoch % val_freq == 0:
-            print('Validating model...')
-            running_vloss = 0.0
-            for i, batch in enumerate(tqdm(val_dataset)):
-                data = batch['data'].to(device)
-                gr_truth = batch['label'].to(device)
+            with torch.no_grad():
+                print('Validating model...')
+                running_vloss = np.zeros(len(val_dataset))
+                for i, batch in enumerate(tqdm(val_dataset)):
+                    data = batch['data'].to(device)
+                    gr_truth = batch['label'].to(device)
 
-                out_dict = model(data)
-                vloss = loss_fn(out_dict['out'], gr_truth)
-                running_vloss += vloss.item()
-          
-            avg_val_vloss = running_vloss / (i + 1)
-            print('LOSS train {} valid {}'.format(avg_train_loss, avg_val_vloss))
+                    prediction = model(data)
+                    vloss = loss_fn(prediction, gr_truth)
+                    running_vloss[i] = vloss.item()
+            
+                avg_val_vloss = np.mean(running_vloss)
+                print('LOSS train {} valid {}'.format(avg_train_loss, avg_val_vloss))
 
-            tb_writer.add_scalars('Training vs. Validation Loss',
-                                { 'Training' : avg_train_loss, 'Validation' : avg_val_vloss },
-                                epoch + 1)
-            tb_writer.flush()
+                # Calculate error measures
+                # MSE
+                val_mse = np.mean((prediction.cpu().numpy() - gr_truth.cpu().numpy())**2)
+                # calculate RMSE
+                val_rmse = np.mean(np.sqrt(np.mean((prediction.cpu().numpy() - gr_truth.cpu().numpy())**2, axis=0)))
+                # MAE
+                val_mae = np.mean(np.abs(prediction.cpu().numpy() - gr_truth.cpu().numpy()))
+
+                tb_writer.add_scalars('Training vs. Validation Loss',
+                                    { 'Training' : avg_train_loss, 'Validation' : avg_val_vloss },
+                                    epoch + 1)
+                tb_writer.add_scalars('Validation MSE',
+                                    { 'MSE' : val_mse },
+                                    epoch + 1)
+                tb_writer.add_scalars('Validation RMSE',
+                                    { 'RMSE' : val_rmse },
+                                    epoch + 1)
+                tb_writer.add_scalars('Validation MAE',    
+                                    { 'MAE' : val_mae },
+                                    epoch + 1)
+                tb_writer.flush()
 
         # save model
         if not os.path.exists(model_weight_dir):
             os.makedirs(model_weight_dir)
-        torch.save(model, '{}/model_epoch_{}'.format(model_weight_dir, epoch+1))
+        torch.save(model, '{}/model_epoch_{}.pt'.format(model_weight_dir, epoch+1))
 
         epoch += 1
 

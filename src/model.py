@@ -12,7 +12,7 @@ class ResidualBlock(nn.Module):
         out_channels (int): number of output channels   
     """
 
-    def __init__(self, in_channels, out_channels):
+    def __init__(self, in_channels: int, out_channels: int):
         super(ResidualBlock, self).__init__()
 
         self.out_channels = out_channels
@@ -39,7 +39,7 @@ class ResidualBlock(nn.Module):
                                 stride=2,
                                 padding=0)
 
-    def forward(self, x):
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
 
         x_hat = self.conv1(x)
         x_hat = self.bn(x_hat)
@@ -101,5 +101,4 @@ class sonicom_cnn3_zhou2021(nn.Module):
         x = torch.flatten(x, start_dim=1, end_dim=-1)
         x = self.fc(x)
 
-        out = {'out':x}
-        return out
+        return x
