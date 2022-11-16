@@ -6,12 +6,13 @@ class ResidualBlock(nn.Module):
     """Residual Block
 
     if the number of input channels is not equal to the number of output channels,
-    then the input is passed through a convolution layer in the skip connection to match the number of output channels
+    then the input is zero padded in the skip connection
     
     Args:
     -----
         in_channels (int): number of input channels
         out_channels (int): number of output channels   
+    
     """
 
     def __init__(self, in_channels: int, out_channels: int):
@@ -53,6 +54,7 @@ class ResidualBlock(nn.Module):
         x_hat = self.bn3(self.conv3(x_hat))
 
         if self.in_channels != self.out_channels:
+            # TODO: search literature for padding strategy
             x = F.pad(x, (0, 0, 0, 0, 0, self.out_channels - self.in_channels))
 
         x = torch.add(x, x_hat)

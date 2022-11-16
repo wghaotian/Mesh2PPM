@@ -1,9 +1,10 @@
+import cv2
 from torch.utils.data import Dataset
 import torch
-import PIL
 import os
 import pandas as pd
 import torchvision
+from torchvision import transforms
 
 def to_tensor_and_normalize(imagepil,viewmode,ear):
     """Convert image to torch Tensor and normalize using SONICOM training dataset
@@ -82,13 +83,17 @@ class SonicomData(Dataset):
         vector as Torch tensor of gr truth class labels)."""
         selected_filename = self.all_filenames[idx]
 
-        imagepil = PIL.Image.open(os.path.join(self.selected_dataset_dir,selected_filename)).convert('L') # convert to 8-bit greyscale
-
-        if imagepil.size != (self.img_size, self.img_size):
-            imagepil = imagepil.resize((self.img_size, self.img_size))
+        # img = PIL.Image.open(os.path.join(self.selected_dataset_dir, selected_filename))
+        img = cv2.imread(os.path.join(self.selected_dataset_dir, selected_filename), 0)
+        # convert to 8-bit
+        img = cv2.normalize(img, None, 0, 255, cv2.NORM_MINMAX, cv2.CV_8U)
+        # resize
+        img = cv2.resize(img, (self.img_size, self.img_size))
 
         # Convert image to Tensor and normalize
-        image = to_tensor_and_normalize(imagepil,self.viewmode,self.ear)
+        img_normalized = to_tensor_and_normalize(img,self.viewmode,self.ear)
+        img = torch.from_numpy(img)
+
 
         # Convert image to Tensor
         # transform = transforms.Compose([
@@ -99,7 +104,8 @@ class SonicomData(Dataset):
         # Load label
         label = torch.Tensor(self.all_labels.loc[selected_filename,:].values)
         
-        sample = {'data':image, #preprocessed image, for input into NN
+        sample = {'data':img_normalized, #preprocessed image, for input into NN
                   'label':label,
+                  'img':img, # for cost function
                   'img_idx':idx}
         return sample

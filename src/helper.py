@@ -1,6 +1,7 @@
 import torch
 import torch.nn as nn
 import os
+import warnings
 
 def initialize_optimizer(config: dict, model: nn.Module) -> torch.optim:
     """Initialize optimizer
@@ -75,18 +76,23 @@ def load_model_weights(model: nn.Module, training_params: dict, model_weight_dir
         if os.path.exists(model_weight_dir):
             trained_models = os.listdir(model_weight_dir)
             if len(trained_models) < training_params['resume_training_epoch']:
-                Warning(f'No model weights for epoch {training_params["resume_training_epoch"]} found')
+                warnings.warn(f'No model weights for epoch {training_params["resume_training_epoch"]} found')
                 model_file = model_weight_dir + f'/model_epoch_{len(trained_models)}.pt'
                 epoch = len(trained_models)
             else:
                 model_file = model_weight_dir + f'/model_epoch_{training_params["resume_training_epoch"]}.pt'
                 epoch = training_params['resume_training_epoch']
-            model.load_state_dict(torch.load(model_file))
-            model.eval()
+                # delete all model weights after the epoch to resume training
+                for i in range(training_params['resume_training_epoch']+1, len(trained_models)+1):
+                    os.remove(model_weight_dir + f'/model_epoch_{i}.pt')
+
+            checkpoint = torch.load(model_file)
+            model.load_state_dict(checkpoint['model_state_dict'])
+
             print(f'Resuming training from epoch {epoch}')
             print(f'Loaded model weights from {model_file}')
         else:
-            Warning(f'No model weights for epoch {training_params["resume_training_epoch"]} found')
+            warnings.warn(f'No model weights for epoch {training_params["resume_training_epoch"]} found')
             print(f'Starting new training')
             epoch = 0
     else:
