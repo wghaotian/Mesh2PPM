@@ -2,12 +2,12 @@ import toml
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
-import torchvision
 from torch.utils.data import DataLoader
 from torch.utils.tensorboard import SummaryWriter
 from tqdm import tqdm
 import os
 import numpy as np
+import matplotlib.pyplot as plt
 import json
 
 from src.dataset import SonicomData
@@ -15,6 +15,7 @@ from src.helper import initialize_model, initialize_optimizer, check_available_d
 from src.matlab_interface import MatlabInterface
 
 def main():
+    save_figs_to_tensorboard = True
     # read json config file
     with open('config.json') as f:
         global_config = json.load(f)
@@ -50,14 +51,18 @@ def main():
     # now let's train the model
     training_params = config['training']
 
-    train_dataset = DataLoader(SonicomData(**config['datasets']['train']), batch_size=training_params['num_batch'], shuffle=True, num_workers=training_params['num_workers'])
-    val_dataset = DataLoader(SonicomData(**config['datasets']['val']), batch_size=training_params['num_batch'], shuffle=False, num_workers=training_params['num_workers'])
+    semicom_test_data = SonicomData(**config['datasets']['train'])
+    semicom_val_data = SonicomData(**config['datasets']['val'])
+
+
+    train_dataset = DataLoader(semicom_test_data, batch_size=training_params['num_batch'], shuffle=True, num_workers=training_params['num_workers'])
+    val_dataset = DataLoader(semicom_val_data, batch_size=training_params['num_batch'], shuffle=False, num_workers=training_params['num_workers'])
     
     val_freq = training_params['val_freq']
 
     mat = MatlabInterface(global_config['MatlabExecutablePath'])
 
-    loss_type = 'hahah'
+    loss_type = ''
 
     while epoch in range(training_params['num_epochs']):
         print('EPOCH {}:'.format(epoch + 1))
@@ -87,10 +92,10 @@ def main():
             optimizer.step()
 
             if i == 0:
-                if loss_type == 'img':
+                if loss_type == 'img' and save_figs_to_tensorboard:
                     tb_writer.add_image('train/prediction', prediction_img[0], epoch + 1, dataformats='HW')
                     tb_writer.add_image('train/ground_truth', gr_truth_img[0], epoch + 1, dataformats='HW')
-                else:
+                elif save_figs_to_tensorboard:
                     prediction_img = mat.create_img_from_ppm(prediction[0].cpu().detach().numpy())
                     gr_truth_img = batch['img']
 
@@ -101,13 +106,16 @@ def main():
         tb_writer.add_scalars('Training Loss', { 'Loss' : avg_train_loss, }, epoch + 1)
         print('Training Loss: {:.4f}'.format(avg_train_loss))
 
-        model.train(False)
+        model.eval()
 
         # validate model
         if epoch % val_freq == 0:
             with torch.no_grad():
                 print('Validating model...')
                 running_vloss = np.zeros(len(val_dataset))
+                val_mse = np.zeros((len(val_dataset), len(semicom_val_data.label_meanings)))
+                val_rmse = np.zeros((len(val_dataset), len(semicom_val_data.label_meanings)))
+                val_mae = np.zeros((len(val_dataset), len(semicom_val_data.label_meanings)))
                 for i, batch in enumerate(tqdm(val_dataset)):
                     data = batch['data'].to(device)
                     gr_truth = batch['label'].to(device)
@@ -124,39 +132,79 @@ def main():
                     running_vloss[i] = vloss.item()
 
                     if i == 0:
-                        if loss_type == 'img':
+                        if loss_type == 'img' and save_figs_to_tensorboard:
                             tb_writer.add_image('val/prediction', prediction_img[0], epoch + 1, dataformats='HW')
                             tb_writer.add_image('val/ground_truth', gr_truth_img[0], epoch + 1, dataformats='HW')
-                        else:
+                        elif save_figs_to_tensorboard:
                             gr_truth_img = batch['img']
                             prediction_img = mat.create_img_from_ppm(prediction[0].cpu().detach().numpy())
                             tb_writer.add_image('val/prediction', prediction_img, epoch + 1, dataformats='HW')
                             tb_writer.add_image('val/ground_truth', gr_truth_img[0], epoch + 1, dataformats='HW')
-            
+                    for param_i, param_description in enumerate(semicom_val_data.label_meanings):
+                        # Calculate error measures
+                        # MSE
+                        val_mse[i, param_i] = np.mean((prediction.cpu().numpy()[:,param_i] - gr_truth.cpu().numpy()[:,param_i])**2)
+                        # calculate RMSE
+                        val_rmse[i, param_i] = np.sqrt(val_mse[i, param_i])
+                        # MAE
+                        val_mae[i, param_i] = np.mean(np.abs(prediction.cpu().numpy()[:,param_i] - gr_truth.cpu().numpy()[:,param_i]))
+                
+                val_mse = np.mean(val_mse, axis=0)
+                val_rmse = np.mean(val_rmse, axis=0)
+                val_mae = np.mean(val_mae, axis=0)
+
+                for param_i, param_description in enumerate(semicom_val_data.label_meanings):
+                    tb_writer.add_scalars('Validation MSE'f'/{param_description}',
+                                        { 'MSE' : np.mean(val_mse[param_i]) },
+                                        epoch + 1)
+                    tb_writer.add_scalars('Validation RMSE'f'/{param_description}',
+                                        { 'RMSE' : np.mean(val_rmse[param_i]) },
+                                        epoch + 1)
+                    tb_writer.add_scalars('Validation MAE'f'/{param_description}',    
+                                        { 'MAE' : np.mean(val_mae[param_i]) },
+                                        epoch + 1)
+                    tb_writer.flush()
+
+                plt.figure(figsize=(20,10))
+                plt.bar(np.arange(len(val_mse)), val_mse)
+                plt.xlabel('PPM parameter')
+                plt.ylabel('MSE')
+                plt.grid(visible=True, which='major', axis='both', )
+                plt.title('Mean squared error (MSE), Epoch {}'.format(epoch + 1))
+                plt.xticks(np.arange(len(val_mse)),semicom_val_data.label_meanings, rotation=90, fontsize=8)
+                plt.tight_layout()
+                tb_writer.add_figure('PPM_Parameters/MSE', plt.gcf(), epoch + 1)
+                tb_writer.flush()
+
+                plt.figure(figsize=(20,10))
+                plt.bar(np.arange(len(val_rmse)), val_rmse)
+                plt.xlabel('PPM parameter')
+                plt.ylabel('RMSE')
+                plt.grid(visible=True, which='major', axis='both', )
+                plt.title('Root mean squared error (RMSE), Epoch {}'.format(epoch + 1))
+                plt.xticks(np.arange(len(val_rmse)),semicom_val_data.label_meanings, rotation=90, fontsize=8)
+                plt.tight_layout()
+                tb_writer.add_figure('PPM_Parameters/RMSE', plt.gcf(), epoch + 1)
+                tb_writer.flush()
+
+                plt.figure(figsize=(20,10))
+                plt.bar(np.arange(len(val_mae)), val_mae)
+                plt.xlabel('PPM parameter')
+                plt.ylabel('MAE')
+                plt.grid(visible=True, which='major', axis='both', )
+                plt.title('Mean absolute error (MAE), Epoch {}'.format(epoch + 1))
+                plt.xticks(np.arange(len(val_mae)),semicom_val_data.label_meanings, rotation=90, fontsize=8)
+                plt.tight_layout()
+                tb_writer.add_figure('PPM_Parameters/MAE', plt.gcf(), epoch + 1)
+                tb_writer.flush()
+
                 avg_val_vloss = np.mean(running_vloss)
                 print('LOSS train {} valid {}'.format(avg_train_loss, avg_val_vloss))
 
-                # Calculate error measures
-                # MSE
-                val_mse = np.mean((prediction.cpu().numpy() - gr_truth.cpu().numpy())**2, axis=0)
-                # calculate RMSE
-                val_rmse = np.mean(np.sqrt(np.mean((prediction.cpu().numpy() - gr_truth.cpu().numpy())**2, axis=0)), axis=0)
-                # MAE
-                val_mae = np.mean(np.abs(prediction.cpu().numpy() - gr_truth.cpu().numpy()), axis=0)
-
-                # tb_writer.add_scalars('Training vs. Validation Loss',
-                #                     { 'Training' : avg_train_loss, 'Validation' : avg_val_vloss },
-                #                     epoch + 1)
-                # tb_writer.add_scalars('Validation MSE',
-                #                     { 'MSE' : val_mse },
-                #                     epoch + 1)
-                # tb_writer.add_scalars('Validation RMSE',
-                #                     { 'RMSE' : val_rmse },
-                #                     epoch + 1)
-                # tb_writer.add_scalars('Validation MAE',    
-                #                     { 'MAE' : val_mae },
-                #                     epoch + 1)
-                # tb_writer.flush()
+                tb_writer.add_scalars('Training vs. Validation Loss',
+                                    { 'Training' : avg_train_loss, 'Validation' : avg_val_vloss },
+                                    epoch + 1)
+                tb_writer.flush()
 
         # save model
         if not os.path.exists(model_weight_dir):
