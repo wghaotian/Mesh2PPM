@@ -2,6 +2,7 @@ import torch
 import torch.nn as nn
 import os
 import warnings
+from sys import platform
 
 def initialize_optimizer(config: dict, model: nn.Module) -> torch.optim:
     """Initialize optimizer
@@ -111,8 +112,8 @@ def check_available_device():
 
     if torch.cuda.is_available():
         device = torch.device('cuda')
-    elif torch.backends.mps.is_available():
-        device = torch.device('mps')
+    elif platform == "darwin":    
+            device = torch.device('mps') if torch.backends.mps.is_available() else torch.device('cpu')
     else:
         device = torch.device('cpu')
     print(f'Using device {device}')

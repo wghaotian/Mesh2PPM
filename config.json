@@ -2,5 +2,5 @@
     "MatlabExecutablePath": "/Applications/MATLAB_R2022b.app/bin/matlab",
     "BlenderExecutablePath": "/Applications/Blender.app/Contents/MacOS/Blender",
     "PPMInterfacePath": "/Users/felixperfler/Documents/ISF/Mesh2PPM/PPM",
-    "ModelConfig": "./models/model_16_11_2022"
+    "ModelConfig": "./models/model_22_11_2022"
 }
