@@ -28,9 +28,11 @@ def to_tensor_and_normalize(imagepil,viewmode,ear):
     return ChosenTransforms(imagepil)
 
 class SonicomData(Dataset):
-    def __init__(self, setname, datatype, img_size, viewmode, ear, label_list, overall_dataset_dir):
+    def __init__(self, setname, datatype, img_size, viewmode, ear, scenario, label_list, overall_dataset_dir):
         """SONICOM Dataset of images for regression purposes (PPM-parameter estimation).
         Variables:
+        <scenario> can be any of: 'pinna' or 'pinna_head' to specify whether to use the dataset
+                                  with pinna-only images or pinna-with-head images
         <setname> can be any of: 'train' to specify the training set
                                 'val' to specify the validation set
                                 'test' to specify the test set
@@ -41,6 +43,9 @@ class SonicomData(Dataset):
         <ear> can be any of: 'L' to specify the left ear
                              'R' to specify the right ear
         <label_list> List of PPM-parameter names to be estimated by the CNN"""
+
+        assert scenario in ['pinna','pinna_head']
+        self.scenario = scenario
 
         assert setname in ['train','val','test']
         self.setname = setname
@@ -58,11 +63,20 @@ class SonicomData(Dataset):
         self.ear = ear
         
         #Define dataset
-        self.selected_dataset_dir = os.path.join(overall_dataset_dir, setname, 'img', viewmode, ear)
+        if scenario=='ear_head':
+            self.selected_dataset_dir = os.path.join(overall_dataset_dir, setname, 'img', viewmode, ear)
+        else:
+            self.selected_dataset_dir = os.path.join(overall_dataset_dir, setname, 'img', viewmode+'_pinna_only', ear)
         
         self.all_filenames = os.listdir(self.selected_dataset_dir)
-        self.all_labels = pd.read_csv(os.path.join(overall_dataset_dir, setname, 
+        
+        if scenario=='ear_head':
+            self.all_labels = pd.read_csv(os.path.join(overall_dataset_dir, setname, 
                                     'labels', viewmode, ear, 'PPM_' + ear + '_v1_0_0_plus_agg.csv'), 
+                                    header=0, index_col=0)
+        else:
+            self.all_labels = pd.read_csv(os.path.join(overall_dataset_dir, setname, 
+                                    'labels', viewmode, ear, 'PPM_' + ear + '_v1_0_0_plus_agg_pinna_only.csv'), 
                                     header=0, index_col=0)
 
         self.all_labels_meanings = self.all_labels.columns.values.tolist()
