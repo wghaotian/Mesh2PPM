@@ -13,7 +13,7 @@ class MatlabInterface:
     """Interface to matlab scripts.
     """
 
-    def __init__(self, matlab_installation_path, verbose=0, *args):
+    def __init__(self, matlab_installation_path, verbose=1, *args):
         """Constructor.
         """
 

@@ -33,6 +33,10 @@ def main():
     tb_writer = SummaryWriter('{}'.format(training_params['general_results_dir']+'/logs'))
     model_weight_dir = training_params['general_results_dir'] + '/model_weights'
 
+
+    # MARK: which labels to use
+    label_list=['Location_Antitragus_Start_X', 'Location_Antitragus_Start_Z']
+
     model = initialize_model(config)
     model, epoch = load_model_weights(model, training_params, model_weight_dir)
 
@@ -51,11 +55,10 @@ def main():
     # now let's train the model
     training_params = config['training']
 
-    semicom_test_data = SonicomData(**config['datasets']['train'])
-    semicom_val_data = SonicomData(**config['datasets']['val'])
+    semicom_train_data = SonicomData(**config['datasets']['train'], label_list=label_list)
+    semicom_val_data = SonicomData(**config['datasets']['val'], label_list=label_list)
 
-
-    train_dataset = DataLoader(semicom_test_data, batch_size=training_params['num_batch'], shuffle=True, num_workers=training_params['num_workers'])
+    train_dataset = DataLoader(semicom_train_data, batch_size=training_params['num_batch'], shuffle=True, num_workers=training_params['num_workers'])
     val_dataset = DataLoader(semicom_val_data, batch_size=training_params['num_batch'], shuffle=False, num_workers=training_params['num_workers'])
     
     val_freq = training_params['val_freq']
@@ -71,6 +74,10 @@ def main():
         model.train(True)
 
         running_loss = np.zeros(len(train_dataset))
+        train_mse = np.zeros((len(train_dataset), len(semicom_train_data.label_meanings)))
+        train_rmse = np.zeros((len(train_dataset), len(semicom_train_data.label_meanings)))
+        train_mae = np.zeros((len(train_dataset), len(semicom_train_data.label_meanings)))
+        
         loss_fn = F.mse_loss
     
         for i, batch in enumerate(tqdm(train_dataset)):
@@ -79,8 +86,11 @@ def main():
 
             prediction = model(data)
             if loss_type == 'img':
-                prediction_img = mat.create_img_from_ppm(prediction.cpu().detach().numpy())
                 gr_truth_img = batch['img']
+                prediction_full = batch['all_labels']
+                prediction_full[:,semicom_train_data.label_index] = prediction.cpu().detach()
+                
+                prediction_img = mat.create_img_from_ppm(prediction_full.numpy())
 
                 loss = loss_fn(prediction_img.to(torch.float32).requires_grad_().to(device), gr_truth_img.to(torch.float32).requires_grad_().to(device))
             else:
@@ -91,17 +101,67 @@ def main():
             loss.backward()
             optimizer.step()
 
+            with torch.no_grad():
+                for param_i, param_description in enumerate(semicom_train_data.label_meanings):
+                    # Calculate error measures
+                    # MSE
+                    train_mse[i, param_i] = np.mean((prediction.cpu().numpy()[:,param_i] - gr_truth.cpu().numpy()[:,param_i])**2)
+                    # calculate RMSE
+                    train_rmse[i, param_i] = np.sqrt(train_mse[i, param_i])
+                    # MAE
+                    train_mae[i, param_i] = np.mean(np.abs(prediction.cpu().numpy()[:,param_i] - gr_truth.cpu().numpy()[:,param_i]))
+
             if i == 0:
                 if loss_type == 'img' and save_figs_to_tensorboard:
                     tb_writer.add_image('train/prediction', prediction_img[0], epoch + 1, dataformats='HW')
                     tb_writer.add_image('train/ground_truth', gr_truth_img[0], epoch + 1, dataformats='HW')
                 elif save_figs_to_tensorboard:
-                    prediction_img = mat.create_img_from_ppm(prediction[0].cpu().detach().numpy())
+                    prediction_full = batch['all_labels']
+                    prediction_full[:,semicom_train_data.label_index] = prediction.cpu().detach()
+                    
+                    prediction_img = mat.create_img_from_ppm(prediction_full[0,:].numpy())
                     gr_truth_img = batch['img']
 
                     tb_writer.add_image('train/prediction', prediction_img, epoch + 1, dataformats='HW')
                     tb_writer.add_image('train/ground_truth', gr_truth_img[0], epoch + 1, dataformats='HW')
     
+        train_mse = np.mean(train_mse, axis=0)
+        train_rmse = np.mean(train_rmse, axis=0)
+        train_mae = np.mean(train_mae, axis=0)
+
+        plt.figure(figsize=(20,10))
+        plt.bar(np.arange(len(train_mse)), train_mse)
+        plt.xlabel('PPM parameter')
+        plt.ylabel('MSE')
+        plt.grid(visible=True, which='major', axis='both', )
+        plt.title('Mean squared error (MSE), Epoch {}'.format(epoch + 1))
+        plt.xticks(np.arange(len(train_mse)),semicom_val_data.label_meanings, rotation=90, fontsize=8)
+        plt.tight_layout()
+        tb_writer.add_figure('PPM_Parameters_train/MSE', plt.gcf(), epoch + 1)
+        tb_writer.flush()
+
+        plt.figure(figsize=(20,10))
+        plt.bar(np.arange(len(train_rmse)), train_rmse)
+        plt.xlabel('PPM parameter')
+        plt.ylabel('RMSE')
+        plt.grid(visible=True, which='major', axis='both', )
+        plt.title('Root mean squared error (RMSE), Epoch {}'.format(epoch + 1))
+        plt.xticks(np.arange(len(train_rmse)),semicom_val_data.label_meanings, rotation=90, fontsize=8)
+        plt.tight_layout()
+        tb_writer.add_figure('PPM_Parameters_train/RMSE', plt.gcf(), epoch + 1)
+        tb_writer.flush()
+
+        plt.figure(figsize=(20,10))
+        plt.bar(np.arange(len(train_mae)), train_mae)
+        plt.xlabel('PPM parameter')
+        plt.ylabel('MAE')
+        plt.grid(visible=True, which='major', axis='both', )
+        plt.title('Mean absolute error (MAE), Epoch {}'.format(epoch + 1))
+        plt.xticks(np.arange(len(train_mae)),semicom_val_data.label_meanings, rotation=90, fontsize=8)
+        plt.tight_layout()
+        tb_writer.add_figure('PPM_Parameters_train/MAE', plt.gcf(), epoch + 1)
+        tb_writer.flush()
+
         avg_train_loss = np.mean(running_loss)
         tb_writer.add_scalars('Training Loss', { 'Loss' : avg_train_loss, }, epoch + 1)
         print('Training Loss: {:.4f}'.format(avg_train_loss))
@@ -122,7 +182,10 @@ def main():
 
                     prediction = model(data)
                     if loss_type == 'img':
-                        prediction_img = mat.create_img_from_ppm(prediction.cpu().detach().numpy())
+                        prediction_full = batch['all_labels']
+                        prediction_full[:,semicom_train_data.label_index] = prediction.cpu().detach()
+                        
+                        prediction_img = mat.create_img_from_ppm(prediction_full.numpy())
                         gr_truth_img = batch['img']
                         vloss = loss_fn(prediction_img, gr_truth_img)
                     else:
@@ -137,7 +200,10 @@ def main():
                             tb_writer.add_image('val/ground_truth', gr_truth_img[0], epoch + 1, dataformats='HW')
                         elif save_figs_to_tensorboard:
                             gr_truth_img = batch['img']
-                            prediction_img = mat.create_img_from_ppm(prediction[0].cpu().detach().numpy())
+                            prediction_full = batch['all_labels']
+                            prediction_full[:,semicom_train_data.label_index] = prediction.cpu().detach()
+                            
+                            prediction_img = mat.create_img_from_ppm(prediction_full[0,:].numpy())
                             tb_writer.add_image('val/prediction', prediction_img, epoch + 1, dataformats='HW')
                             tb_writer.add_image('val/ground_truth', gr_truth_img[0], epoch + 1, dataformats='HW')
                     for param_i, param_description in enumerate(semicom_val_data.label_meanings):
@@ -173,7 +239,7 @@ def main():
                 plt.title('Mean squared error (MSE), Epoch {}'.format(epoch + 1))
                 plt.xticks(np.arange(len(val_mse)),semicom_val_data.label_meanings, rotation=90, fontsize=8)
                 plt.tight_layout()
-                tb_writer.add_figure('PPM_Parameters/MSE', plt.gcf(), epoch + 1)
+                tb_writer.add_figure('PPM_Parameters_val/MSE', plt.gcf(), epoch + 1)
                 tb_writer.flush()
 
                 plt.figure(figsize=(20,10))
@@ -184,7 +250,7 @@ def main():
                 plt.title('Root mean squared error (RMSE), Epoch {}'.format(epoch + 1))
                 plt.xticks(np.arange(len(val_rmse)),semicom_val_data.label_meanings, rotation=90, fontsize=8)
                 plt.tight_layout()
-                tb_writer.add_figure('PPM_Parameters/RMSE', plt.gcf(), epoch + 1)
+                tb_writer.add_figure('PPM_Parameters_val/RMSE', plt.gcf(), epoch + 1)
                 tb_writer.flush()
 
                 plt.figure(figsize=(20,10))
@@ -195,7 +261,7 @@ def main():
                 plt.title('Mean absolute error (MAE), Epoch {}'.format(epoch + 1))
                 plt.xticks(np.arange(len(val_mae)),semicom_val_data.label_meanings, rotation=90, fontsize=8)
                 plt.tight_layout()
-                tb_writer.add_figure('PPM_Parameters/MAE', plt.gcf(), epoch + 1)
+                tb_writer.add_figure('PPM_Parameters_val/MAE', plt.gcf(), epoch + 1)
                 tb_writer.flush()
 
                 avg_val_vloss = np.mean(running_vloss)

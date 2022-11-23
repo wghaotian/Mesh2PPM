@@ -65,9 +65,13 @@ class SonicomData(Dataset):
                                     'labels', viewmode, ear, 'PPM_' + ear + '_v1_0_0_plus_agg.csv'), 
                                     header=0, index_col=0)
 
+        self.all_labels_meanings = self.all_labels.columns.values.tolist()
+        self.all_labels_full = self.all_labels.copy()
         # fetch a subset of PPM parameters
         if label_list:
             self.all_labels = self.all_labels[label_list]
+
+        self.label_index = [self.all_labels_meanings.index(label) for label in label_list]
 
         self.label_meanings = self.all_labels.columns.values.tolist()
     
@@ -103,9 +107,11 @@ class SonicomData(Dataset):
 
         # Load label
         label = torch.Tensor(self.all_labels.loc[selected_filename,:].values)
+        all_labels = torch.Tensor(self.all_labels_full.loc[selected_filename,:].values)
         
         sample = {'data':img_normalized, #preprocessed image, for input into NN
                   'label':label,
+                  'all_labels':all_labels,
                   'img':img, # for cost function
                   'img_idx':idx}
         return sample
