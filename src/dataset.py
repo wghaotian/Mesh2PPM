@@ -63,14 +63,14 @@ class SonicomData(Dataset):
         self.ear = ear
         
         #Define dataset
-        if scenario=='ear_head':
+        if scenario=='pinna_head':
             self.selected_dataset_dir = os.path.join(overall_dataset_dir, setname, 'img', viewmode, ear)
         else:
             self.selected_dataset_dir = os.path.join(overall_dataset_dir, setname, 'img', viewmode+'_pinna_only', ear)
         
         self.all_filenames = os.listdir(self.selected_dataset_dir)
         
-        if scenario=='ear_head':
+        if scenario=='pinna_head':
             self.all_labels = pd.read_csv(os.path.join(overall_dataset_dir, setname, 
                                     'labels', viewmode, ear, 'PPM_' + ear + '_v1_0_0_plus_agg.csv'), 
                                     header=0, index_col=0)
