@@ -38,8 +38,8 @@ class SonicomData(Dataset):
                                 'test' to specify the test set
         <datatype> can be any of: 'img' to specify images as input-data type
         <img_size> int to specify the image size in pixels (img_size x img_size)
-        <viewmode> can be any of: 'single_view' to specify the left ear
-                             'multi_view' to specify the right ear
+        <viewmode> can be any of: 'single_view' to use a single camera perspective
+                             'multi_view' to use multiple camera perspectives
         <ear> can be any of: 'L' to specify the left ear
                              'R' to specify the right ear
         <label_list> List of PPM-parameter names to be estimated by the CNN"""
