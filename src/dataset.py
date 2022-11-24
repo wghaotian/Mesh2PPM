@@ -18,7 +18,9 @@ class SonicomData(Dataset):
         <datatype> can be any of:   'img' to specify images as input-data type
         <img_size> int to specify the image size in pixels (img_size x img_size)
         <viewmode> can be any of:   'single_view' to use a single camera perspective
-                                    'multi_view' to use multiple camera perspectives
+                                    'multi_view' to use multiple camera perspectives (one-view-one-sample)
+                                    'multi_view_tensor' to use multiple camera perspectives stored in single tensor (multi-view-one-sample)
+                                    'multi_view_collage' to use 5x5 concatenated camera views
         <ear> can be any of:        'L' to specify the left-ear dataset
                                     'R' to specify the right-ear dataset
         <label_list> List of PPM-parameter names to be estimated by the CNN"""
@@ -35,7 +37,7 @@ class SonicomData(Dataset):
         assert type(img_size) == int
         self.img_size = img_size
 
-        assert viewmode in ['single_view','multi_view','multi_view_collage']
+        assert viewmode in ['single_view','multi_view','multi_view_tensor','multi_view_collage']
         self.viewmode = viewmode
 
         assert ear in ['L','R']
@@ -45,23 +47,40 @@ class SonicomData(Dataset):
         if scenario=='pinna_head':
             self.selected_dataset_dir = os.path.join(overall_dataset_dir, setname, 'img', viewmode, ear)
         else:
-            self.selected_dataset_dir = os.path.join(overall_dataset_dir, setname, 'img', viewmode+'_pinna_only', ear)
+            if viewmode=='multi_view_tensor':
+                self.selected_dataset_dir = os.path.join(overall_dataset_dir, setname, 'img', viewmode.rsplit('_',1)[0] +'_pinna_only', ear)
+            else:
+                self.selected_dataset_dir = os.path.join(overall_dataset_dir, setname, 'img', viewmode+'_pinna_only', ear)
         
         self.all_filenames = os.listdir(self.selected_dataset_dir)
+        if viewmode=='multi_view_tensor':
+            # Collect unique filenames only to concatenate view-dependent samples later
+            self.all_filenames = [str.rsplit('_', 1)[0] + '.png' for str in self.all_filenames]
+            self.all_filenames = list(dict.fromkeys(self.all_filenames)) # preserve order in list
         
         if scenario=='pinna_head':
             self.all_labels = pd.read_csv(os.path.join(overall_dataset_dir, setname, 
                                     'labels', viewmode, ear, 'PPM_' + ear + '_v1_0_0_plus_agg.csv'), 
                                     header=0, index_col=0)
-        else:
+        else: #scenario=='pinna':
             if self.viewmode=='single_view':
                 self.all_labels = pd.read_csv(os.path.join(overall_dataset_dir, setname, 
                                     'labels', viewmode, ear, 'PPM_' + ear + '_v1_0_0_plus_agg_pinna_only.csv'), 
                                     header=0, index_col=0)
             else:
-                self.all_labels = pd.read_csv(os.path.join(overall_dataset_dir, setname, 
+                if viewmode=='multi_view_tensor':
+                    self.all_labels = pd.read_csv(os.path.join(overall_dataset_dir, setname, 
+                            'labels', viewmode.rsplit('_', 1)[0], ear, 'PPM_' + ear + '_v1_0_0_plus_agg.csv'), 
+                            header=0, index_col=0)
+                    # Collect unique filenames only
+                    self.all_labels.index = [[str.rsplit('_', 1)[0] + '.png' for str in self.all_labels.index]]
+                    self.all_labels.index.drop_duplicates(keep='first')
+                    # self.all_labels.index = list(dict.fromkeys(self.all_labels.index)) # preserve order in list
+                else:
+                    self.all_labels = pd.read_csv(os.path.join(overall_dataset_dir, setname, 
                                     'labels', viewmode, ear, 'PPM_' + ear + '_v1_0_0_plus_agg.csv'), 
                                     header=0, index_col=0)
+
 
         self.all_labels_meanings = self.all_labels.columns.values.tolist()
         self.all_labels_full = self.all_labels.copy()
@@ -71,7 +90,6 @@ class SonicomData(Dataset):
             self.all_labels = self.all_labels[label_list]
 
         self.label_index = [self.all_labels_meanings.index(label) for label in label_list]
-
         self.label_meanings = self.all_labels.columns.values.tolist()
     
     def __len__(self):
@@ -86,22 +104,35 @@ class SonicomData(Dataset):
         vector as Torch tensor of gr truth class labels)."""
         selected_filename = self.all_filenames[idx]
 
-        # img = PIL.Image.open(os.path.join(self.selected_dataset_dir, selected_filename))
-        img = cv2.imread(os.path.join(self.selected_dataset_dir, selected_filename), 0)
-        # convert to 8-bit
-        img = cv2.normalize(img, None, 0, 255, cv2.NORM_MINMAX, cv2.CV_8U)
-        # resize
-        img = cv2.resize(img, (self.img_size, self.img_size))
+        transform = transforms.Compose([
+                        transforms.ToTensor()
+                    ])
+
+        if self.viewmode in ['single_view','multi_view_collage']:
+            # img = PIL.Image.open(os.path.join(self.selected_dataset_dir, selected_filename))
+            img = cv2.imread(os.path.join(self.selected_dataset_dir, selected_filename), 0)
+            # convert to 8-bit
+            img = cv2.normalize(img, None, 0, 255, cv2.NORM_MINMAX, cv2.CV_8U)
+            # resize
+            img = cv2.resize(img, (self.img_size, self.img_size))
+            img = transform(img)
+        else: # load all camera views per PPM sample
+            img = []
+            for cam_idx in range(25):
+                img_temp = cv2.imread(os.path.join(self.selected_dataset_dir, selected_filename.rsplit('.png', 1)[0] +'_'+str(cam_idx)+'.png'), 0)
+                # Convert to 8-bit
+                img_temp = cv2.normalize(img_temp, None, 0, 255, cv2.NORM_MINMAX, cv2.CV_8U)
+                # Append image to list
+                img.append(transform(img_temp))
+
+            # Concatenate
+            img = torch.cat(img)
 
         # Convert image to Tensor
         if self.scenario=='pinna_head':
             # Normalize using mean and std obtained from SONICOM dataset
             img = to_tensor_and_normalize(img,self.viewmode,self.ear)
-        else:
-            transform = transforms.Compose([
-                transforms.ToTensor()
-                ])
-            img = transform(img)
+            
 
         # Load labels
         label = torch.Tensor(self.all_labels.loc[selected_filename,:].values)
