@@ -6,27 +6,6 @@ import pandas as pd
 import torchvision
 from torchvision import transforms
 
-def to_tensor_and_normalize(imagepil,viewmode,ear):
-    """Convert image to torch Tensor and normalize using SONICOM training dataset
-    mean and std"""
-
-    if viewmode=='single_view':
-        if ear=='L':
-            ChosenTransforms = torchvision.transforms.Compose([torchvision.transforms.ToTensor(),
-                    torchvision.transforms.Normalize(mean=0.737809769312637,std=0.134721839729194),])
-        else: # 'R'
-            ChosenTransforms = torchvision.transforms.Compose([torchvision.transforms.ToTensor(),
-                    torchvision.transforms.Normalize(mean=0.713030200008109,std=0.161822747814093),])
-    else: # 'multi_view', 'multi_view_collage'
-        if ear=='L':
-            ChosenTransforms = torchvision.transforms.Compose([torchvision.transforms.ToTensor(),
-                    torchvision.transforms.Normalize(mean=0.708950586112333,std=0.146426089853159),])
-        else: # 'R'
-            ChosenTransforms = torchvision.transforms.Compose([torchvision.transforms.ToTensor(),
-                    torchvision.transforms.Normalize(mean=0.730637423135302,std=0.146672280721956),])
-
-    return ChosenTransforms(imagepil)
-
 class SonicomData(Dataset):
     def __init__(self, setname, datatype, img_size, viewmode, ear, scenario, label_list, overall_dataset_dir):
         """SONICOM Dataset of images for regression purposes (PPM-parameter estimation).
@@ -75,8 +54,13 @@ class SonicomData(Dataset):
                                     'labels', viewmode, ear, 'PPM_' + ear + '_v1_0_0_plus_agg.csv'), 
                                     header=0, index_col=0)
         else:
-            self.all_labels = pd.read_csv(os.path.join(overall_dataset_dir, setname, 
+            if self.viewmode=='single_view':
+                self.all_labels = pd.read_csv(os.path.join(overall_dataset_dir, setname, 
                                     'labels', viewmode, ear, 'PPM_' + ear + '_v1_0_0_plus_agg_pinna_only.csv'), 
+                                    header=0, index_col=0)
+            else:
+                self.all_labels = pd.read_csv(os.path.join(overall_dataset_dir, setname, 
+                                    'labels', viewmode, ear, 'PPM_' + ear + '_v1_0_0_plus_agg.csv'), 
                                     header=0, index_col=0)
 
         self.all_labels_meanings = self.all_labels.columns.values.tolist()
@@ -130,3 +114,24 @@ class SonicomData(Dataset):
                   'img_idx':idx}
 
         return sample
+
+def to_tensor_and_normalize(imagepil,viewmode,ear):
+    """Convert image to torch Tensor and normalize using SONICOM training dataset
+    mean and std"""
+
+    if viewmode=='single_view':
+        if ear=='L':
+            ChosenTransforms = torchvision.transforms.Compose([torchvision.transforms.ToTensor(),
+                    torchvision.transforms.Normalize(mean=0.737809769312637,std=0.134721839729194),])
+        else: # 'R'
+            ChosenTransforms = torchvision.transforms.Compose([torchvision.transforms.ToTensor(),
+                    torchvision.transforms.Normalize(mean=0.713030200008109,std=0.161822747814093),])
+    else: # 'multi_view', 'multi_view_collage'
+        if ear=='L':
+            ChosenTransforms = torchvision.transforms.Compose([torchvision.transforms.ToTensor(),
+                    torchvision.transforms.Normalize(mean=0.708950586112333,std=0.146426089853159),])
+        else: # 'R'
+            ChosenTransforms = torchvision.transforms.Compose([torchvision.transforms.ToTensor(),
+                    torchvision.transforms.Normalize(mean=0.730637423135302,std=0.146672280721956),])
+
+    return ChosenTransforms(imagepil)
