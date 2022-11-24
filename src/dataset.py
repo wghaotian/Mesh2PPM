@@ -133,10 +133,13 @@ class SonicomData(Dataset):
             # Normalize using mean and std obtained from SONICOM dataset
             img = to_tensor_and_normalize(img,self.viewmode,self.ear)
             
-
         # Load labels
-        label = torch.Tensor(self.all_labels.loc[selected_filename,:].values)
-        all_labels = torch.Tensor(self.all_labels_full.loc[selected_filename,:].values)
+        if self.viewmode=='multi_view_tensor':
+            label = torch.Tensor(self.all_labels.loc[selected_filename,:].values[0])
+            all_labels = torch.Tensor(self.all_labels_full.loc[selected_filename,:].values[0])
+        else:
+            label = torch.Tensor(self.all_labels.loc[selected_filename,:].values)
+            all_labels = torch.Tensor(self.all_labels_full.loc[selected_filename,:].values)
         
         sample = {'data':img, #preprocessed image, for input into NN
                   'label':label,
