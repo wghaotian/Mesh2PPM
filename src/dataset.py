@@ -31,17 +31,17 @@ class SonicomData(Dataset):
     def __init__(self, setname, datatype, img_size, viewmode, ear, scenario, label_list, overall_dataset_dir):
         """SONICOM Dataset of images for regression purposes (PPM-parameter estimation).
         Variables:
-        <scenario> can be any of: 'pinna' or 'pinna_head' to specify whether to use the dataset
-                                  with pinna-only images or pinna-with-head images
-        <setname> can be any of: 'train' to specify the training set
-                                'val' to specify the validation set
-                                'test' to specify the test set
-        <datatype> can be any of: 'img' to specify images as input-data type
+        <scenario> can be any of:   'pinna' to use the pinna-only image dataset
+                                    'pinna_head' to use pinna-with-head image dataset
+        <setname> can be any of:    'train' to use the training dataset
+                                    'val' to use the validation dataset
+                                    'test' to use the test dataset
+        <datatype> can be any of:   'img' to specify images as input-data type
         <img_size> int to specify the image size in pixels (img_size x img_size)
-        <viewmode> can be any of: 'single_view' to use a single camera perspective
-                             'multi_view' to use multiple camera perspectives
-        <ear> can be any of: 'L' to specify the left ear
-                             'R' to specify the right ear
+        <viewmode> can be any of:   'single_view' to use a single camera perspective
+                                    'multi_view' to use multiple camera perspectives
+        <ear> can be any of:        'L' to specify the left-ear dataset
+                                    'R' to specify the right-ear dataset
         <label_list> List of PPM-parameter names to be estimated by the CNN"""
 
         assert scenario in ['pinna','pinna_head']
@@ -62,7 +62,7 @@ class SonicomData(Dataset):
         assert ear in ['L','R']
         self.ear = ear
         
-        #Define dataset
+        # Define dataset
         if scenario=='pinna_head':
             self.selected_dataset_dir = os.path.join(overall_dataset_dir, setname, 'img', viewmode, ear)
         else:
@@ -81,7 +81,8 @@ class SonicomData(Dataset):
 
         self.all_labels_meanings = self.all_labels.columns.values.tolist()
         self.all_labels_full = self.all_labels.copy()
-        # fetch a subset of PPM parameters
+
+        # Fetch a subset of PPM parameters
         if label_list:
             self.all_labels = self.all_labels[label_list]
 
@@ -108,24 +109,24 @@ class SonicomData(Dataset):
         # resize
         img = cv2.resize(img, (self.img_size, self.img_size))
 
-        # Convert image to Tensor and normalize
-        img_normalized = to_tensor_and_normalize(img,self.viewmode,self.ear)
-        img = torch.from_numpy(img)
-
-
         # Convert image to Tensor
-        # transform = transforms.Compose([
-        #     transforms.ToTensor()
-        # ])
-        # image = transform(imagepil)
+        if self.scenario=='pinna_head':
+            # Normalize using mean and std obtained from SONICOM dataset
+            img = to_tensor_and_normalize(img,self.viewmode,self.ear)
+        else:
+            transform = transforms.Compose([
+                transforms.ToTensor()
+                ])
+            img = transform(img)
 
-        # Load label
+        # Load labels
         label = torch.Tensor(self.all_labels.loc[selected_filename,:].values)
         all_labels = torch.Tensor(self.all_labels_full.loc[selected_filename,:].values)
         
-        sample = {'data':img_normalized, #preprocessed image, for input into NN
+        sample = {'data':img, #preprocessed image, for input into NN
                   'label':label,
                   'all_labels':all_labels,
                   'img':img, # for cost function
                   'img_idx':idx}
+
         return sample
