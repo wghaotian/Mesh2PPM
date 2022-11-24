@@ -35,7 +35,7 @@ def main():
 
 
     # MARK: which labels to use
-    label_list=['Location_Antitragus_Start_X', 'Location_Antitragus_Start_Z']
+    # label_list=['Location_Antitragus_Start_X', 'Location_Antitragus_Start_Z']
 
     model = initialize_model(config)
     model, epoch = load_model_weights(model, training_params, model_weight_dir)
@@ -54,6 +54,7 @@ def main():
 
     # now let's train the model
     training_params = config['training']
+    label_list = config['model']['params']['label_list']
 
     semicom_train_data = SonicomData(**config['datasets']['train'], label_list=label_list)
     semicom_val_data = SonicomData(**config['datasets']['val'], label_list=label_list)
@@ -87,8 +88,12 @@ def main():
             prediction = model(data)
             if loss_type == 'img':
                 gr_truth_img = batch['img']
-                prediction_full = batch['all_labels']
-                prediction_full[:,semicom_train_data.label_index] = prediction.cpu().detach()
+                
+                if len(label_list) > 0:
+                    prediction_full = batch['all_labels']
+                    prediction_full[:,semicom_train_data.label_index] = prediction.cpu().detach()
+                else:
+                    prediction_full = prediction.cpu().detach()
                 
                 prediction_img = mat.create_img_from_ppm(prediction_full.numpy())
 
@@ -116,8 +121,11 @@ def main():
                     tb_writer.add_image('train/prediction', prediction_img[0], epoch + 1, dataformats='HW')
                     tb_writer.add_image('train/ground_truth', gr_truth_img[0], epoch + 1, dataformats='HW')
                 elif save_figs_to_tensorboard:
-                    prediction_full = batch['all_labels']
-                    prediction_full[:,semicom_train_data.label_index] = prediction.cpu().detach()
+                    if len(label_list) > 0:
+                        prediction_full = batch['all_labels']
+                        prediction_full[:,semicom_train_data.label_index] = prediction.cpu().detach()
+                    else:
+                        prediction_full = prediction.cpu().detach()
                     
                     prediction_img = mat.create_img_from_ppm(prediction_full[0,:].numpy())
                     gr_truth_img = batch['img']
@@ -182,8 +190,12 @@ def main():
 
                     prediction = model(data)
                     if loss_type == 'img':
-                        prediction_full = batch['all_labels']
-                        prediction_full[:,semicom_train_data.label_index] = prediction.cpu().detach()
+                        
+                        if len(label_list) > 0:
+                            prediction_full = batch['all_labels']
+                            prediction_full[:,semicom_train_data.label_index] = prediction.cpu().detach()
+                        else:
+                            prediction_full = prediction.cpu().detach()
                         
                         prediction_img = mat.create_img_from_ppm(prediction_full.numpy())
                         gr_truth_img = batch['img']
@@ -200,9 +212,13 @@ def main():
                             tb_writer.add_image('val/ground_truth', gr_truth_img[0], epoch + 1, dataformats='HW')
                         elif save_figs_to_tensorboard:
                             gr_truth_img = batch['img']
-                            prediction_full = batch['all_labels']
-                            prediction_full[:,semicom_train_data.label_index] = prediction.cpu().detach()
                             
+                            if len(label_list) > 0:
+                                prediction_full = batch['all_labels']
+                                prediction_full[:,semicom_train_data.label_index] = prediction.cpu().detach()
+                            else:
+                                prediction_full = prediction.cpu().detach()
+                                    
                             prediction_img = mat.create_img_from_ppm(prediction_full[0,:].numpy())
                             tb_writer.add_image('val/prediction', prediction_img, epoch + 1, dataformats='HW')
                             tb_writer.add_image('val/ground_truth', gr_truth_img[0], epoch + 1, dataformats='HW')
