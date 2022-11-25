@@ -9,20 +9,26 @@ import os
 import numpy as np
 import matplotlib.pyplot as plt
 import json
+import sys
 
 from src.dataset import SonicomData
 from src.helper import initialize_model, initialize_optimizer, check_available_device, load_model_weights
 from src.matlab_interface import MatlabInterface
 from src.tensorboard_helpers import create_barplots
 
-def main():
+def main(args):
+    # check if args[1] is a valid path
+    if not os.path.isdir(args[1]):
+        print("Invalid path to model directory")
+        sys.exit(1)
+
     save_figs_to_tensorboard = True
     # read json config file
     with open('config.json') as f:
         global_config = json.load(f)
 
     # load model config
-    with open(global_config['ModelConfig'] + '/config.toml') as f:
+    with open(args[1] + '/config.toml') as f:
         config = toml.load(f)
 
     # set device
@@ -251,4 +257,4 @@ def main():
 
 
 if __name__ == '__main__':
-    main()
+    main(sys.argv)
