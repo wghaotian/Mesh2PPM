@@ -156,3 +156,5 @@ cython_debug/
 
 models
 !models/model_10_11_2022/config.toml
+
+*.mat
