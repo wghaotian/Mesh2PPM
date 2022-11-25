@@ -67,6 +67,7 @@ class SonicomData(Dataset):
                 self.all_labels = pd.read_csv(os.path.join(overall_dataset_dir, setname, 
                                     'labels', viewmode, ear, 'PPM_' + ear + '_v1_0_0_plus_agg_pinna_only.csv'), 
                                     header=0, index_col=0)
+                self.num_in_chan = 1
             else:
                 if viewmode=='multi_view_tensor':
                     self.all_labels = pd.read_csv(os.path.join(overall_dataset_dir, setname, 
@@ -76,10 +77,13 @@ class SonicomData(Dataset):
                     self.all_labels.index = [[str.rsplit('_', 1)[0] + '.png' for str in self.all_labels.index]]
                     self.all_labels.index.drop_duplicates(keep='first')
                     # self.all_labels.index = list(dict.fromkeys(self.all_labels.index)) # preserve order in list
+
+                    self.num_in_chan = 25
                 else:
                     self.all_labels = pd.read_csv(os.path.join(overall_dataset_dir, setname, 
                                     'labels', viewmode, ear, 'PPM_' + ear + '_v1_0_0_plus_agg.csv'), 
                                     header=0, index_col=0)
+                    self.num_in_chan = 1
 
 
         self.all_labels_meanings = self.all_labels.columns.values.tolist()
@@ -144,7 +148,7 @@ class SonicomData(Dataset):
         sample = {'data':img, #preprocessed image, for input into NN
                   'label':label,
                   'all_labels':all_labels,
-                  'img':img, # for cost function
+                  'img':img[12] if self.viewmode=='multi_view_tensor' else torch.squeeze(img), # for cost function
                   'img_idx':idx}
 
         return sample

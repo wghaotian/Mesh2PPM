@@ -13,6 +13,7 @@ import json
 from src.dataset import SonicomData
 from src.helper import initialize_model, initialize_optimizer, check_available_device, load_model_weights
 from src.matlab_interface import MatlabInterface
+from src.tensorboard_helpers import create_barplots
 
 def main():
     save_figs_to_tensorboard = True
@@ -34,24 +35,6 @@ def main():
     model_weight_dir = training_params['general_results_dir'] + '/model_weights'
 
 
-    # MARK: which labels to use
-    # label_list=['Location_Antitragus_Start_X', 'Location_Antitragus_Start_Z']
-
-    model = initialize_model(config)
-    model, epoch = load_model_weights(model, training_params, model_weight_dir)
-
-    if epoch == 0:
-        # add model description to tensorboard
-        tb_writer.add_graph(model, torch.zeros(32, 1, 32, 32))
-        tb_writer.flush()
-
-    model.to(device)
-
-    optimizer = initialize_optimizer(config, model)
-    if epoch > 0:
-        checkpoint = torch.load(model_weight_dir + f'/model_epoch_{epoch}.pt')
-        optimizer.load_state_dict(checkpoint['optimizer_state_dict'])
-
     # now let's train the model
     training_params = config['training']
     label_list = config['model']['params']['label_list']
@@ -67,6 +50,19 @@ def main():
     mat = MatlabInterface(global_config['MatlabExecutablePath'])
 
     loss_type = ''
+
+    model_config = config['model']
+    model_config['params']['num_in_chan'] = semicom_train_data.num_in_chan
+
+    model = initialize_model(config)
+    model, epoch = load_model_weights(model, training_params, model_weight_dir)
+    model.to(device)
+
+    optimizer = initialize_optimizer(config, model)
+    if epoch > 0:
+        checkpoint = torch.load(model_weight_dir + f'/model_epoch_{epoch}.pt')
+        optimizer.load_state_dict(checkpoint['optimizer_state_dict'])
+
 
     while epoch in range(training_params['num_epochs']):
         print('EPOCH {}:'.format(epoch + 1))
@@ -84,6 +80,11 @@ def main():
         for i, batch in enumerate(tqdm(train_dataset)):
             data = batch['data'].to(device)
             gr_truth = batch['label'].to(device)
+            
+            if epoch == 0:
+                # add model description to tensorboard
+                tb_writer.add_graph(model, data)
+                tb_writer.flush()
 
             prediction = model(data)
             if loss_type == 'img':
@@ -137,37 +138,11 @@ def main():
         train_rmse = np.mean(train_rmse, axis=0)
         train_mae = np.mean(train_mae, axis=0)
 
-        plt.figure(figsize=(20,10))
-        plt.bar(np.arange(len(train_mse)), train_mse)
-        plt.xlabel('PPM parameter')
-        plt.ylabel('MSE')
-        plt.grid(visible=True, which='major', axis='both', )
-        plt.title('Mean squared error (MSE), Epoch {}'.format(epoch + 1))
-        plt.xticks(np.arange(len(train_mse)),semicom_val_data.label_meanings, rotation=90, fontsize=8)
-        plt.tight_layout()
-        tb_writer.add_figure('PPM_Parameters_train/MSE', plt.gcf(), epoch + 1)
-        tb_writer.flush()
+        mse_barplot, rmse_barplot, mae_barplot = create_barplots(epoch, semicom_val_data, train_mse, train_rmse, train_mae)
 
-        plt.figure(figsize=(20,10))
-        plt.bar(np.arange(len(train_rmse)), train_rmse)
-        plt.xlabel('PPM parameter')
-        plt.ylabel('RMSE')
-        plt.grid(visible=True, which='major', axis='both', )
-        plt.title('Root mean squared error (RMSE), Epoch {}'.format(epoch + 1))
-        plt.xticks(np.arange(len(train_rmse)),semicom_val_data.label_meanings, rotation=90, fontsize=8)
-        plt.tight_layout()
-        tb_writer.add_figure('PPM_Parameters_train/RMSE', plt.gcf(), epoch + 1)
-        tb_writer.flush()
-
-        plt.figure(figsize=(20,10))
-        plt.bar(np.arange(len(train_mae)), train_mae)
-        plt.xlabel('PPM parameter')
-        plt.ylabel('MAE')
-        plt.grid(visible=True, which='major', axis='both', )
-        plt.title('Mean absolute error (MAE), Epoch {}'.format(epoch + 1))
-        plt.xticks(np.arange(len(train_mae)),semicom_val_data.label_meanings, rotation=90, fontsize=8)
-        plt.tight_layout()
-        tb_writer.add_figure('PPM_Parameters_train/MAE', plt.gcf(), epoch + 1)
+        tb_writer.add_figure('PPM_Parameters_train/MSE', mse_barplot, epoch + 1)
+        tb_writer.add_figure('PPM_Parameters_train/RMSE', rmse_barplot, epoch + 1)
+        tb_writer.add_figure('PPM_Parameters_train/MAE', mae_barplot, epoch + 1)
         tb_writer.flush()
 
         avg_train_loss = np.mean(running_loss)
@@ -247,37 +222,11 @@ def main():
                                         epoch + 1)
                     tb_writer.flush()
 
-                plt.figure(figsize=(20,10))
-                plt.bar(np.arange(len(val_mse)), val_mse)
-                plt.xlabel('PPM parameter')
-                plt.ylabel('MSE')
-                plt.grid(visible=True, which='major', axis='both', )
-                plt.title('Mean squared error (MSE), Epoch {}'.format(epoch + 1))
-                plt.xticks(np.arange(len(val_mse)),semicom_val_data.label_meanings, rotation=90, fontsize=8)
-                plt.tight_layout()
-                tb_writer.add_figure('PPM_Parameters_val/MSE', plt.gcf(), epoch + 1)
-                tb_writer.flush()
+                mse_barplot, rmse_barplot, mae_barplot = create_barplots(epoch, semicom_val_data, val_mse, val_rmse, val_mae)
 
-                plt.figure(figsize=(20,10))
-                plt.bar(np.arange(len(val_rmse)), val_rmse)
-                plt.xlabel('PPM parameter')
-                plt.ylabel('RMSE')
-                plt.grid(visible=True, which='major', axis='both', )
-                plt.title('Root mean squared error (RMSE), Epoch {}'.format(epoch + 1))
-                plt.xticks(np.arange(len(val_rmse)),semicom_val_data.label_meanings, rotation=90, fontsize=8)
-                plt.tight_layout()
-                tb_writer.add_figure('PPM_Parameters_val/RMSE', plt.gcf(), epoch + 1)
-                tb_writer.flush()
-
-                plt.figure(figsize=(20,10))
-                plt.bar(np.arange(len(val_mae)), val_mae)
-                plt.xlabel('PPM parameter')
-                plt.ylabel('MAE')
-                plt.grid(visible=True, which='major', axis='both', )
-                plt.title('Mean absolute error (MAE), Epoch {}'.format(epoch + 1))
-                plt.xticks(np.arange(len(val_mae)),semicom_val_data.label_meanings, rotation=90, fontsize=8)
-                plt.tight_layout()
-                tb_writer.add_figure('PPM_Parameters_val/MAE', plt.gcf(), epoch + 1)
+                tb_writer.add_figure('PPM_Parameters_val/MSE', mse_barplot, epoch + 1)
+                tb_writer.add_figure('PPM_Parameters_val/RMSE', rmse_barplot, epoch + 1)
+                tb_writer.add_figure('PPM_Parameters_val/MAE', mae_barplot, epoch + 1)
                 tb_writer.flush()
 
                 avg_val_vloss = np.mean(running_vloss)
@@ -297,6 +246,9 @@ def main():
             }, '{}/model_epoch_{}.pt'.format(model_weight_dir, epoch+1))
 
         epoch += 1
+
+
+
 
 if __name__ == '__main__':
     main()
