@@ -35,7 +35,7 @@ def main(args):
     device = check_available_device()
 
     training_params = config['training']
-    training_params['general_results_dir'] = global_config['ModelConfig']
+    training_params['general_results_dir'] = args[1]
 
     tb_writer = SummaryWriter('{}'.format(training_params['general_results_dir']+'/logs'))
     model_weight_dir = training_params['general_results_dir'] + '/model_weights'
