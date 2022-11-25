@@ -77,7 +77,7 @@ class sonicom_cnn3_zhou2021(nn.Module):
 
         # D = img_size
         # num_chan x D/2 x D/2
-        self.block1 = ResidualBlock(in_channels=1, out_channels=cnn3_args['num_chan'])
+        self.block1 = ResidualBlock(in_channels=cnn3_args['num_in_chan'], out_channels=cnn3_args['num_chan'])
         # num_chan*2 x D/4 x D/4
         self.block2 = ResidualBlock(in_channels=cnn3_args['num_chan'], out_channels=cnn3_args['num_chan']*2)
         # num_chan*4 x D/8 x D/8

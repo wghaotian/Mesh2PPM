@@ -10,7 +10,10 @@
       "request": "launch",
       "program": "main.py",
       "console": "integratedTerminal",
-      "justMyCode": true
+      "justMyCode": true,
+      "args": [
+        "/Users/felixperfler/Documents/ISF/Mesh2PPM/models/model_23_11_2022"
+      ]
     }
   ]
 }
