@@ -22,7 +22,7 @@ def main(args):
         print("Invalid path to model directory")
         sys.exit(1)
 
-    save_figs_to_tensorboard = True
+    save_figs_to_tensorboard = False
     # read json config file
     with open('config.json') as f:
         global_config = json.load(f)
@@ -249,6 +249,15 @@ def main(args):
         torch.save({
             'model_state_dict': model.state_dict(),
             'optimizer_state_dict': optimizer.state_dict(),
+            'epoch': epoch+1,
+            'loss': avg_train_loss,
+            'val_loss': avg_val_vloss,
+            'train_mse': train_mse,
+            'train_rmse': train_rmse,
+            'train_mae': train_mae,
+            'val_mse': val_mse,
+            'val_rmse': val_rmse,
+            'val_mae': val_mae,
             }, '{}/model_epoch_{}.pt'.format(model_weight_dir, epoch+1))
 
         epoch += 1
