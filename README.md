@@ -12,14 +12,14 @@ Code aiming at estimating PPM parameters from geometry (meshes, clouds, images)
 
 tested with python 3.10
 
-### Clip
+### On Clip
 Use interactive GPU-node and create new conda environment. Install all dependencies.
 
 ## Usage
 ### Local
 call `python main.py` with the folder containing the config.toml file. This directory will be used for saving the model weights and tensorboard logs.
 
-### Cluster
+### On Clip
 Use *.sbatch file. For reference:
 
 - train single model:
