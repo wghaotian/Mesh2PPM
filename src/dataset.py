@@ -37,7 +37,7 @@ class SonicomData(Dataset):
         assert type(img_size) == int
         self.img_size = img_size
 
-        assert viewmode in ['single_view','multi_view','multi_view_tensor','multi_view_collage']
+        assert viewmode in ['single_view','multi_view','multi_view_tensor','multi_view_collage','multi_view_depth']
         self.viewmode = viewmode
 
         assert ear in ['L','R']
@@ -49,14 +49,28 @@ class SonicomData(Dataset):
         else:
             if viewmode=='multi_view_tensor':
                 self.selected_dataset_dir = os.path.join(overall_dataset_dir, setname, 'img', viewmode.rsplit('_',1)[0] +'_pinna_only', ear)
+            elif viewmode=='multi_view_depth':
+                self.selected_dataset_dir1 = os.path.join(overall_dataset_dir, setname, 'img', viewmode.rsplit('_',1)[0] +'_pinna_only', ear)
+                self.selected_dataset_dir2 = os.path.join(overall_dataset_dir, setname, 'img_depth', 'exr', viewmode.rsplit('_',1)[0] +'_pinna_only', ear)
             else:
                 self.selected_dataset_dir = os.path.join(overall_dataset_dir, setname, 'img', viewmode+'_pinna_only', ear)
         
-        self.all_filenames = os.listdir(self.selected_dataset_dir)
+        if viewmode!='multi_view_depth':
+            self.all_filenames = os.listdir(self.selected_dataset_dir)
+        else:
+            self.all_filenames1 = os.listdir(self.selected_dataset_dir1)
+            self.all_filenames2 = os.listdir(self.selected_dataset_dir2)
+
+        # Collect unique filenames only to concatenate view-dependent samples later
         if viewmode=='multi_view_tensor':
-            # Collect unique filenames only to concatenate view-dependent samples later
             self.all_filenames = [str.rsplit('_', 1)[0] + '.png' for str in self.all_filenames]
-            self.all_filenames = list(dict.fromkeys(self.all_filenames)) # preserve order in list
+            self.all_filenames = list(dict.fromkeys(self.all_filenames))
+        elif viewmode=='multi_view_depth':
+            self.all_filenames1 = [str.rsplit('_', 1)[0] + '.png' for str in self.all_filenames1]
+            self.all_filenames1 = list(dict.fromkeys(self.all_filenames1))
+
+            self.all_filenames2 = [str.rsplit('_', 1)[0] + '.png' for str in self.all_filenames2]
+            self.all_filenames2 = list(dict.fromkeys(self.all_filenames2))
         
         if scenario=='pinna_head':
             self.all_labels = pd.read_csv(os.path.join(overall_dataset_dir, setname, 
@@ -68,30 +82,54 @@ class SonicomData(Dataset):
                                     'labels', viewmode, ear, 'PPM_' + ear + '_v1_0_0_plus_agg_pinna_only.csv'), 
                                     header=0, index_col=0)
                 self.num_in_chan = 1
+
             else:
                 if viewmode=='multi_view_tensor':
                     self.all_labels = pd.read_csv(os.path.join(overall_dataset_dir, setname, 
                             'labels', viewmode.rsplit('_', 1)[0], ear, 'PPM_' + ear + '_v1_0_0_plus_agg.csv'), 
                             header=0, index_col=0)
+
                     # Collect unique filenames only
-                    self.all_labels.index = [[str.rsplit('_', 1)[0] + '.png' for str in self.all_labels.index]]
-                    self.all_labels.index.drop_duplicates(keep='first')
-                    # self.all_labels.index = list(dict.fromkeys(self.all_labels.index)) # preserve order in list
+                    self.all_labels.index = [str.rsplit('_', 1)[0] + '.png' for str in self.all_labels.index]
+                    self.all_labels = self.all_labels.drop_duplicates(keep='first')
 
                     self.num_in_chan = 25
+
+                elif viewmode=='multi_view_depth':
+                    self.all_labels1 = pd.read_csv(os.path.join(overall_dataset_dir, setname, 
+                            'labels', viewmode.rsplit('_', 1)[0], ear, 'PPM_' + ear + '_v1_0_0_plus_agg.csv'), 
+                            header=0, index_col=0)
+
+                    # Collect unique filenames only
+                    self.all_labels1.index = [str.rsplit('_', 1)[0] + '.png' for str in self.all_labels1.index]
+                    self.all_labels1 = self.all_labels1.drop_duplicates(keep='first')
+
+                    self.all_labels2 = self.all_labels1
+                    self.all_labels2.index = [str.rsplit('_', 1)[0] + '_depth.exr' for str in self.all_labels1.index]
+
+                    self.num_in_chan = 25
+
                 else:
                     self.all_labels = pd.read_csv(os.path.join(overall_dataset_dir, setname, 
                                     'labels', viewmode, ear, 'PPM_' + ear + '_v1_0_0_plus_agg.csv'), 
                                     header=0, index_col=0)
                     self.num_in_chan = 1
 
-
-        self.all_labels_meanings = self.all_labels.columns.values.tolist()
-        self.all_labels_full = self.all_labels.copy()
+        if viewmode=='multi_view_depth':
+            self.all_labels_meanings = self.all_labels1.columns.values.tolist()
+            self.all_labels_full1 = self.all_labels1.copy()
+            self.all_labels_full2 = self.all_labels2.copy()
+        else:
+            self.all_labels_meanings = self.all_labels.columns.values.tolist()
+            self.all_labels_full = self.all_labels.copy()
 
         # Fetch a subset of PPM parameters
         if label_list:
-            self.all_labels = self.all_labels[label_list]
+            if viewmode=='multi_view_depth':
+                self.all_labels1 = self.all_labels1[label_list]
+                self.all_labels2 = self.all_labels2[label_list]
+            else:
+                self.all_labels = self.all_labels[label_list]
 
         self.label_index = [self.all_labels_meanings.index(label) for label in label_list]
         self.label_meanings = self.all_labels.columns.values.tolist()
@@ -139,8 +177,8 @@ class SonicomData(Dataset):
             
         # Load labels
         if self.viewmode=='multi_view_tensor':
-            label = torch.Tensor(self.all_labels.loc[selected_filename,:].values[0])
-            all_labels = torch.Tensor(self.all_labels_full.loc[selected_filename,:].values[0])
+            label = torch.Tensor(self.all_labels.loc[selected_filename,:].values)
+            all_labels = torch.Tensor(self.all_labels_full.loc[selected_filename,:].values)
         else:
             label = torch.Tensor(self.all_labels.loc[selected_filename,:].values)
             all_labels = torch.Tensor(self.all_labels_full.loc[selected_filename,:].values)
