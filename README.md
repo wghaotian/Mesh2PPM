@@ -20,7 +20,7 @@ Use interactive GPU-node and create new conda environment. Install all dependenc
 call `python main.py` with the folder containing the config.toml file. This directory will be used for saving the model weights and tensorboard logs.
 
 ### Cluster
-Use *sbatch file.
+Use *.sbatch file. For reference:
 
 - train single model:
 
