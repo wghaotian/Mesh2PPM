@@ -23,7 +23,8 @@ call `python main.py` with the folder containing the config.toml file. This dire
 Use *sbatch file.
 
 - train single model:
-'''
+
+```
 #!/bin/bash
 
 #SBATCH -p g                    # to get on part g
@@ -38,10 +39,11 @@ Use *sbatch file.
 
 cd Mesh2PPM
 /users/felix.perfler/.conda/envs/Mesh2PPM_env/bin/python main.py /users/felix.perfler/models_all_params/model_multi_view
-'''
+```
 
 - train multiple models:
-'''
+
+```
 #!/bin/bash
 
 # === SLURM directives ===
@@ -69,4 +71,4 @@ MODELS=( $( ls models_all_params/ -1p ) )
 cd Mesh2PPM
 
 /users/felix.perfler/.conda/envs/Mesh2PPM_env/bin/python main.py /users/felix.perfler/models_all_params/${MODELS[$SLURM_ARRAY_TASK_ID-1]} 
-'''
+```
