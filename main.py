@@ -258,6 +258,7 @@ def main(args):
             'val_mse': val_mse,
             'val_rmse': val_rmse,
             'val_mae': val_mae,
+            'label_list': label_list,
             }, '{}/model_epoch_{}.pt'.format(model_weight_dir, epoch+1))
 
         epoch += 1
