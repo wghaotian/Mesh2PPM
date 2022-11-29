@@ -111,7 +111,7 @@ class SonicomData(Dataset):
                     self.all_labels2 = self.all_labels1.copy()
                     self.all_labels2.index = [str.rsplit('_', 1)[0] + '_depth.exr' for str in self.all_labels2.index]
 
-                    self.num_in_chan = 25
+                    self.num_in_chan = 50
 
                 else:
                     self.all_labels = pd.read_csv(os.path.join(overall_dataset_dir, setname, 
@@ -138,8 +138,8 @@ class SonicomData(Dataset):
 
         self.label_index = [self.all_labels_meanings.index(label) for label in label_list]      
         if viewmode=='multi_view_depth':
-            self.label_meanings1 = self.all_labels1.columns.values.tolist()
-            self.label_meanings2 = self.all_labels2.columns.values.tolist()
+            self.label_meanings = self.all_labels1.columns.values.tolist()
+            # self.label_meanings2 = self.all_labels2.columns.values.tolist()
         else:
             self.label_meanings = self.all_labels.columns.values.tolist()
     
@@ -212,8 +212,10 @@ class SonicomData(Dataset):
             img_cat = torch.cat(img)
             depth_cat = torch.cat(depth)
 
-            img_comb = torch.cat((img_cat,depth_cat))
-            img = img_comb.view(img_cat.size()[0],img_cat.size()[1],img_cat.size()[1],2) # num_views x img_size x img_size x 2   
+            # img_comb = torch.cat((img_cat,depth_cat))
+            # img = img_comb.view(img_cat.size()[0],img_cat.size()[1],img_cat.size()[1],2) # num_views x img_size x img_size x 2   
+
+            img = torch.cat((img_cat,depth_cat))
 
         # Convert image to Tensor
         if self.scenario=='pinna_head':
