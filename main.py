@@ -58,6 +58,7 @@ def main(args):
     loss_type = ''
 
     model_config = config['model']
+    model_config['params']['num_ppm_params'] = len(semicom_train_data.label_meanings)
     model_config['params']['num_in_chan'] = semicom_train_data.num_in_chan
 
     model = initialize_model(config)
