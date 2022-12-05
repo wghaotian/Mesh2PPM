@@ -208,7 +208,7 @@ class Ear:
         self.__shapeKey(shape_key_name, value)
 
 
-    def render(self, arg_depth: bool, arg_res: int, arg_shade_smooth: bool=True, arg_image_comp: int=0, arg_image_col_dep='8', cam_loc:tuple=(-10,200,5), cam_rot:tuple=(90, 0, 180), cam_loc_ref:tuple=None, arg_depth_farthest=0,arg_depth_nearest='cam_loc', arg_depth_codec_exr='NONE', arg_depth_col_dep_exr='16', arg_depth_comp_exr=8) -> str:
+    def render(self, arg_depth: bool, arg_res: int, arg_shade_smooth: bool=True, arg_image_comp: int=0, arg_image_col_dep='8', cam_loc:tuple=(-10,200,5), cam_rot:tuple=(90, 0, 180), cam_loc_ref:tuple=None, arg_depth_farthest=0,arg_depth_nearest='cam_loc', arg_depth_codec_exr='NONE', arg_depth_col_dep_exr='16', arg_depth_comp_exr=8) -> tuple:
         """Render image from blender"""
         render_id = f'{str(uuid.uuid4())}'
 
@@ -341,45 +341,27 @@ class Ear:
 
             # Render!
             bpy.ops.render.render(write_still=True)
+            
+            os.remove(self.blender_tmp_dir + f'/img_{render_id}.png')
 
-            # # Remove previous results with same file name and extension
-            # if arg_depth=='TRUE':
-            #     if (os.path.exists(setDir(fileOutput_exr_depth.base_path, name + "_depth","EXR"))):
-            #         os.remove(setDir(fileOutput_exr_depth.base_path, name + "_depth", "exr"))
+            # rename current files by removing automatically appended frame index
+            if arg_depth:
+                os.rename(self.blender_tmp_dir + f'/depth_{render_id}.OPEN_EXR0000.exr', self.blender_tmp_dir + f'/depth_{render_id}.exr')
 
-            #     if (os.path.exists(setDir(fileOutput_png_depth.base_path, name + "_depth", fileOutput_png_depth.format.file_format))):
-            #         os.remove(setDir(fileOutput_png_depth.base_path, name + "_depth", fileOutput_png_depth.format.file_format))
-
-            # if (os.path.exists(setDir(fileOutput_png.base_path, name, fileOutput_png.format.file_format))):
-            #     os.remove(setDir(fileOutput_png.base_path, name, fileOutput_png.format.file_format))
-
-            # # rename current files by removing automatically appended frame index
-            # if arg_depth=='TRUE':
-            #     if (os.path.exists(setDir(fileOutput_exr_depth.base_path, name + "_depth." + fileOutput_exr_depth.format.file_format 
-            #         + "0000", "exr"))):
-            #         os.rename(setDir(fileOutput_exr_depth.base_path, name + "_depth." + fileOutput_exr_depth.format.file_format 
-            #             + "0000", "exr"), setDir(fileOutput_exr_depth.base_path, name + "_depth", "exr"))
-
-            #     if (os.path.exists(setDir(fileOutput_png_depth.base_path, name + "_depth." + fileOutput_png_depth.format.file_format 
-            #         + "0000", "png"))):
-            #         os.rename(setDir(fileOutput_png_depth.base_path, name + "_depth." + fileOutput_png_depth.format.file_format
-            #             + "0000",fileOutput_png_depth.format.file_format), 
-            #             setDir(fileOutput_png_depth.base_path, name + "_depth", "png"))
-
-            # if (os.path.exists(setDir(fileOutput_png.base_path, name + fileOutput_png.format.file_format 
-            #     + "0000", "png"))):
-            #     os.rename(setDir(fileOutput_png.base_path, name + fileOutput_png.format.file_format
-            #         + "0000",fileOutput_png.format.file_format), 
-            #         setDir(fileOutput_png.base_path, name, "png"))
+            os.rename(self.blender_tmp_dir + f'/img_{render_id}0000.png', 
+                self.blender_tmp_dir + f'/img_{render_id}.png')
 
             bpy.context.scene.render.use_compositing = False
 
-            return self.blender_tmp_dir + f'/img_{render_id}.png'
+            if arg_depth:
+                return self.blender_tmp_dir + f'/img_{render_id}.png', self.blender_tmp_dir + f'/depth_{render_id}.exr'
+            else:
+                return self.blender_tmp_dir + f'/img_{render_id}.png', None
 
 if __name__ == "__main__":
     ear = Ear()
 
-    path_to_img_1 = ear.render(arg_depth=True, arg_res=256)
+    path_to_img_1, _ = ear.render(arg_depth=True, arg_res=256)
     img_1 = ear.get_image(path_to_img_1)
     pt_1 = ear.get_pc()
     ear.export_mesh()
