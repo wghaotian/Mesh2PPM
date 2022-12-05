@@ -10,6 +10,7 @@ import shutil
 import mathutils
 import math
 import bmesh
+import sys
 
 class Bone():
 
@@ -64,12 +65,28 @@ class Bone():
 class Ear:
 
     def __init__(self, name="Ear") -> None:
-        # load standard ear
-        bpy.ops.wm.open_mainfile(filepath='./resources/PPM_modified_v1.blend')
 
         self.blender_tmp_dir = './resources/tmp'
         if not os.path.exists(self.blender_tmp_dir):
             os.makedirs(self.blender_tmp_dir)
+
+        
+
+        self.logfile = self.blender_tmp_dir + '/blender_render.log'
+        open(self.logfile, 'a').close()
+        self.old = os.dup(sys.stdout.fileno())
+        sys.stdout.flush()
+        os.close(sys.stdout.fileno())
+        self.fd = os.open(self.logfile, os.O_WRONLY)
+
+        # load standard ear
+        bpy.ops.wm.open_mainfile(filepath='./resources/PPM_modified_v1.blend')
+
+
+        # disable output redirection
+        os.close(self.fd)
+        os.dup(self.old)
+        os.close(self.old)
 
         self.name = name
         self.bones = []
@@ -324,54 +341,85 @@ class Ear:
 
             # Link noisy-image / denoising-normal / denoising-albedo outputs render-layer node 
             # with input of denoising node (png)
-            links.new(render_layer.outputs['Image'], denoise.inputs['Image'])
-            links.new(render_layer.outputs['Denoising Normal'], denoise.inputs['Normal'])
-            links.new(render_layer.outputs['Denoising Albedo'], denoise.inputs['Albedo'])
+        links.new(render_layer.outputs['Image'], denoise.inputs['Image'])
+        links.new(render_layer.outputs['Denoising Normal'], denoise.inputs['Normal'])
+        links.new(render_layer.outputs['Denoising Albedo'], denoise.inputs['Albedo'])
 
-            # Create a file-output node, set the path, and file format (png)
-            fileOutput_png = tree.nodes.new(type='CompositorNodeOutputFile')
-            fileOutput_png.base_path = self.blender_tmp_dir
-            fileOutput_png.format.file_format = "PNG"
-            fileOutput_png.file_slots[0].path = f'/img_{render_id}'
-            fileOutput_png.format.color_depth = arg_image_col_dep
-            fileOutput_png.format.compression = int(arg_image_comp)
+        # Create a file-output node, set the path, and file format (png)
+        fileOutput_png = tree.nodes.new(type='CompositorNodeOutputFile')
+        fileOutput_png.base_path = self.blender_tmp_dir
+        fileOutput_png.format.file_format = "PNG"
+        fileOutput_png.file_slots[0].path = f'/img_{render_id}'
+        fileOutput_png.format.color_depth = arg_image_col_dep
+        fileOutput_png.format.compression = int(arg_image_comp)
 
-            # Link denoise-node output with compositor-output node (png)
-            links.new(denoise.outputs['Image'], fileOutput_png.inputs['Image'])
+        # Link denoise-node output with compositor-output node (png)
+        links.new(denoise.outputs['Image'], fileOutput_png.inputs['Image'])
 
-            # Render!
-            bpy.ops.render.render(write_still=True)
-            
-            os.remove(self.blender_tmp_dir + f'/img_{render_id}.png')
 
-            # rename current files by removing automatically appended frame index
-            if arg_depth:
-                os.rename(self.blender_tmp_dir + f'/depth_{render_id}.OPEN_EXR0000.exr', self.blender_tmp_dir + f'/depth_{render_id}.exr')
 
-            os.rename(self.blender_tmp_dir + f'/img_{render_id}0000.png', 
-                self.blender_tmp_dir + f'/img_{render_id}.png')
+        self.old = os.dup(sys.stdout.fileno())
+        sys.stdout.flush()
+        os.close(sys.stdout.fileno())
+        self.fd = os.open(self.logfile, os.O_WRONLY)
 
-            bpy.context.scene.render.use_compositing = False
 
-            if arg_depth:
-                return self.blender_tmp_dir + f'/img_{render_id}.png', self.blender_tmp_dir + f'/depth_{render_id}.exr'
-            else:
-                return self.blender_tmp_dir + f'/img_{render_id}.png', None
+        # Render!
+        bpy.ops.render.render()
+
+
+        # disable output redirection
+        os.close(self.fd)
+        os.dup(self.old)
+        os.close(self.old)
+
+        
+        # os.remove(self.blender_tmp_dir + f'/img_{render_id}.png')
+
+        # rename current files by removing automatically appended frame index
+        if arg_depth:
+            os.rename(self.blender_tmp_dir + f'/depth_{render_id}.OPEN_EXR0000.exr', self.blender_tmp_dir + f'/depth_{render_id}.exr')
+
+        os.rename(self.blender_tmp_dir + f'/img_{render_id}0000.png', 
+            self.blender_tmp_dir + f'/img_{render_id}.png')
+
+        bpy.context.scene.render.use_compositing = False
+
+        if arg_depth:
+            return self.blender_tmp_dir + f'/img_{render_id}.png', self.blender_tmp_dir + f'/depth_{render_id}.exr'
+        else:
+            return self.blender_tmp_dir + f'/img_{render_id}.png', None
 
 if __name__ == "__main__":
     ear = Ear()
 
-    path_to_img_1, _ = ear.render(arg_depth=True, arg_res=256)
-    img_1 = ear.get_image(path_to_img_1)
-    pt_1 = ear.get_pc()
-    ear.export_mesh()
-    ear.translate('Lobulus', 'End', (1,1,1))
-    ear.transform_shape_key('Antitragus-Crease', 1)
-    path_to_img_1 = ear.render(arg_depth=True, arg_res=256)
-    img_1 = ear.get_image(path_to_img_1)
-    pt_2 = ear.get_pc()
-    ear.export_mesh()
+    import time
+    import numpy as np
 
+    times = []
+    for i in range(10):
+        start = time.time()
+        img, depth = ear.render(arg_depth=True, arg_res=256)
+        end = time.time()
+        times.append(round(end - start, 2))
 
+    print(np.mean(times))
 
-    print("Hello World")
+    times = []
+    for i in range(10):
+        start = time.time()
+        img, depth = ear.render(arg_depth=False, arg_res=256)
+        end = time.time()
+        times.append(round(end - start, 2))
+
+    print(np.mean(times))
+        
+
+    # pt_1 = ear.get_pc()
+    # ear.export_mesh()
+    # ear.translate('Lobulus', 'End', (1,1,1))
+    # ear.transform_shape_key('Antitragus-Crease', 1)
+    # path_to_img_1 = ear.render(arg_depth=True, arg_res=256)
+    # img_1 = ear.get_image(path_to_img_1)
+    # pt_2 = ear.get_pc()
+    # ear.export_mesh()
