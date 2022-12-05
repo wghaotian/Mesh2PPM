@@ -8,6 +8,7 @@ Code aiming at estimating PPM parameters from geometry (meshes, clouds, images)
 - Matplotlib
 - tqdm
 - CV2 (opencv-python, use pip)
+- bpy (use pip)
 - Scipy
 
 tested with python 3.10
