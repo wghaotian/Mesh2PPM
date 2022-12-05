@@ -11,6 +11,8 @@ import mathutils
 import math
 import bmesh
 import sys
+import cv2
+os.environ["OPENCV_IO_ENABLE_OPENEXR"]="1"
 
 class Bone():
 
@@ -188,6 +190,21 @@ class Ear:
         img = transform(img)
 
         return img
+
+    def get_depth(self, path_to_depth, img_size=256):
+
+        depth = cv2.imread(path_to_depth, cv2.IMREAD_ANYCOLOR | cv2.IMREAD_ANYDEPTH)
+        
+        # Convert to 8-bit and grayscale
+        depth = cv2.normalize(depth, None, 0, 255, cv2.NORM_MINMAX, dtype=cv2.CV_8U)
+        depth = cv2.resize(depth, (img_size, img_size))
+        depth = cv2.cvtColor(depth, cv2.COLOR_BGR2GRAY)
+        transform = transforms.Compose([
+                        transforms.ToTensor()
+                    ])
+        depth = transform(depth)
+
+        return depth
     
     def plot_pc(self):
             
@@ -397,29 +414,26 @@ if __name__ == "__main__":
     import numpy as np
 
     times = []
-    for i in range(10):
+    for i in range(25):
         start = time.time()
         img, depth = ear.render(arg_depth=True, arg_res=256)
+        img = ear.get_image(img)
+        depth = ear.get_depth(depth)
+        # ear.export_mesh()
         end = time.time()
         times.append(round(end - start, 2))
 
-    print(np.mean(times))
+    print(f"Total render time: {sum(times)}s")
+    print(f"Average render time: {round(sum(times)/len(times), 2)}s")
+
 
     times = []
-    for i in range(10):
+    for i in range(25):
         start = time.time()
         img, depth = ear.render(arg_depth=False, arg_res=256)
+        img = ear.get_image(img)
         end = time.time()
         times.append(round(end - start, 2))
 
-    print(np.mean(times))
-        
-
-    # pt_1 = ear.get_pc()
-    # ear.export_mesh()
-    # ear.translate('Lobulus', 'End', (1,1,1))
-    # ear.transform_shape_key('Antitragus-Crease', 1)
-    # path_to_img_1 = ear.render(arg_depth=True, arg_res=256)
-    # img_1 = ear.get_image(path_to_img_1)
-    # pt_2 = ear.get_pc()
-    # ear.export_mesh()
+    print(f"Total render time: {sum(times)}s")
+    print(f"Average render time: {round(sum(times)/len(times), 2)}s")
