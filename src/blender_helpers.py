@@ -1,0 +1,395 @@
+import bpy
+import os
+import uuid
+from contextlib import redirect_stdout
+import io
+import cv2
+from torchvision import transforms
+import matplotlib.pyplot as plt
+import shutil
+import mathutils
+import math
+import bmesh
+
+class Bone():
+
+    def __init__(self, name, ear):
+
+        self.name = name
+        ear.bones.append(self)
+        ear.bonesLookup[self.name] = self
+
+    def rotation(self, point, axis, val):
+
+        if axis == 'W':
+            axis_idx = 0
+        elif axis == 'X':
+            axis_idx = 1
+        elif axis == 'Y':
+            axis_idx = 2
+        elif axis == 'Z':
+            axis_idx = 3
+        else:
+            axis_idx = "error"
+
+        bpy.data.objects["Armature"].pose.bones[self.name + "-" + point].rotation_quaternion[axis_idx] = float(val)
+
+    def location(self, point, axis, val):
+
+        if axis == 'X':
+            axis_idx = 0
+        elif axis == 'Y':
+            axis_idx = 1
+        elif axis == 'Z':
+            axis_idx = 2
+        else:
+            axis_idx = "error"
+
+        bpy.data.objects["Armature"].pose.bones[self.name + "-" + point].location[axis_idx] = float(val)
+
+    def scaling(self, point, axis, val):
+
+        if axis == 'X':
+            axis_idx = 0
+        elif axis == 'Y':
+            axis_idx = 1
+        elif axis == 'Z':
+            axis_idx = 2
+        else:
+            axis_idx = "error"
+
+        bpy.data.objects["Armature"].pose.bones[self.name + "-" + point].scale[axis_idx] = float(val)
+
+
+class Ear:
+
+    def __init__(self, name="Ear") -> None:
+        # load standard ear
+        bpy.ops.wm.open_mainfile(filepath='./resources/PPM_modified_v1.blend')
+
+        self.blender_tmp_dir = './resources/tmp'
+        if not os.path.exists(self.blender_tmp_dir):
+            os.makedirs(self.blender_tmp_dir)
+
+        self.name = name
+        self.bones = []
+        self.bonesLookup = {}
+
+
+        Bone("Lobulus", self)
+        Bone("Helix_low", self)
+        Bone("Helix_middle", self)
+        Bone("Helix_up", self)
+        Bone("Tragus", self)
+        Bone("Antitragus", self)
+        Bone("Antihelix", self)
+        Bone("Crus_inferius_anthelicis", self)
+        Bone("Crus_superius_anthelicis", self)
+        Bone("Size", self)
+    
+    def __del__(self):
+
+        shutil.rmtree(self.blender_tmp_dir)
+
+    def select(self, label, action):
+        if action:
+            bpy.ops.object.select_all(action='DESELECT')
+            for obj in bpy.data.objects:
+                obj.hide_render = True
+            bpy.data.objects[label].hide_render = False
+            bpy.data.objects["Area"].hide_render = False
+            bpy.data.objects["Armature"].hide_render = False
+            bpy.data.objects[label].select_set(True)
+            bpy.context.view_layer.objects.active = bpy.data.objects[label]
+        else:
+            bpy.data.objects[label].select_set(False)
+            bpy.ops.object.select_all(action='DESELECT')
+
+    def __shapeKey(self, name: str, val: float):
+        bpy.data.shape_keys["Key.002"].key_blocks[name].value = val
+
+    def modifiers(self, state: bool):
+        """Enable or disable modifiers"""
+
+        bpy.data.objects["ARI_PPM_v1"].modifiers["DataTransfer"].show_render = state
+        bpy.data.objects["ARI_PPM_v1"].modifiers["DataTransfer"].show_viewport = state
+        bpy.data.objects["ARI_PPM_v1"].modifiers["DataTransfer"].show_in_editmode = state
+        bpy.data.objects["ARI_PPM_v1"].modifiers["DataTransfer"].show_on_cage = state
+        bpy.data.objects["ARI_PPM_v1"].modifiers["Decimate"].show_render = state
+        bpy.data.objects["ARI_PPM_v1"].modifiers["Decimate"].show_viewport = state
+
+    def get_pc(self) -> list:
+        """Get point cloud from blender"""
+
+        self.select('ARI_PPM_v1', True)
+        bpy.ops.object.mode_set(mode='EDIT')
+        bmesh.from_edit_mesh(bpy.context.object.to_mesh())
+        me = bpy.context.object.to_mesh()
+        v=me.vertices
+        
+        pt = []
+        for i in v:
+            pt.append(i.co)
+
+
+        self.select('ARI_PPM_v1', False)
+
+        return pt
+
+    def export_pc(self):
+        """Export point cloud from blender"""
+
+        target_file_ply = self.blender_tmp_dir + f'/pc_{str(uuid.uuid4())}.ply'
+        self.select('ARI_PPM_v1', True)
+        with redirect_stdout(io.StringIO()):
+            bpy.ops.export_mesh.ply(filepath=target_file_ply, use_selection=True, use_normals=False, use_uv_coords=False, use_colors=False)
+        self.select('ARI_PPM_v1', False)
+
+        return target_file_ply
+
+    def export_mesh(self):
+        """Export mesh from blender"""
+        
+        target_file_stl = self.blender_tmp_dir + f'/mesh_{str(uuid.uuid4())}.stl'
+        self.select('ARI_PPM_v1', True)
+        with redirect_stdout(io.StringIO()):
+            bpy.ops.export_mesh.stl(filepath=target_file_stl, use_selection=True, use_scene_unit=True)
+        self.select('ARI_PPM_v1', False)
+
+        return target_file_stl
+    
+    def get_image(self, path_to_img, img_size=256):
+
+        # read in using cv2
+        img = cv2.imread(path_to_img, 0)
+
+        img = cv2.normalize(img, None, 0, 255, cv2.NORM_MINMAX, cv2.CV_8U)
+        img = cv2.resize(img, (img_size, img_size))
+        transform = transforms.Compose([
+                        transforms.ToTensor()
+                    ])
+        img = transform(img)
+
+        return img
+    
+    def plot_pc(self):
+            
+            pt = self.get_pc()
+    
+            fig = plt.figure()
+            ax = fig.add_subplot(111, projection='3d')
+            ax.scatter([p[0] for p in pt], [p[1] for p in pt], [p[2] for p in pt])
+            ax.set_xlabel('X Label')
+            ax.set_ylabel('Y Label')
+            ax.set_zlabel('Z Label')
+            plt.show()
+
+
+    def rotate(self, bone_name:str, point: str, rotation:tuple=(0,0,0,0)):
+        """Rotate bone"""
+        self.bonesLookup[bone_name].rotation(point, 'W', rotation[0])
+        self.bonesLookup[bone_name].rotation(point, 'X', rotation[1])
+        self.bonesLookup[bone_name].rotation(point, 'Y', rotation[2])
+        self.bonesLookup[bone_name].rotation(point, 'Z', rotation[3])
+
+    def translate(self, bone_name:str, point: str, location:tuple=(0,0,0)):
+        """Translate bone"""
+        self.bonesLookup[bone_name].location(point, 'X', location[0])
+        self.bonesLookup[bone_name].location(point, 'Y', location[1])
+        self.bonesLookup[bone_name].location(point, 'Z', location[2])
+    
+    def scale(self, bone_name:str, point: str, scale:tuple=(0,0,0)):
+        """Scale bone"""
+        self.bonesLookup[bone_name].scaling(scale)
+
+    
+    def transform_shape_key(self, shape_key_name:str, value:float):
+        """Transform shape key"""
+        self.__shapeKey(shape_key_name, value)
+
+
+    def render(self, arg_depth: bool, arg_res: int, arg_shade_smooth: bool=True, arg_image_comp: int=0, arg_image_col_dep='8', cam_loc:tuple=(-10,200,5), cam_rot:tuple=(90, 0, 180), cam_loc_ref:tuple=None, arg_depth_farthest=0,arg_depth_nearest='cam_loc', arg_depth_codec_exr='NONE', arg_depth_col_dep_exr='16', arg_depth_comp_exr=8) -> str:
+        """Render image from blender"""
+        render_id = f'{str(uuid.uuid4())}'
+
+        # Scene-render settings
+        bpy.context.scene.render.engine = 'CYCLES' # CYCLES, BLENDER_EEVEE, WORKBENCH
+        bpy.context.view_layer.cycles.denoising_store_passes = True
+
+        cam = bpy.data.objects['Camera']
+        cam.rotation_mode = 'XYZ'
+        bpy.context.scene.camera = cam  
+
+        # Optionally smooth mesh faces for more pleasing rendering results
+        if arg_shade_smooth:
+            mesh = bpy.context.object.data
+            for f in mesh.polygons:
+                f.use_smooth = True
+
+        cam.location = mathutils.Vector((float(cam_loc[0]),
+                                            float(cam_loc[1]),
+                                            float(cam_loc[2])))
+        bpy.context.view_layer.update()
+
+        cam.rotation_euler = mathutils.Euler((math.radians(float(cam_rot[0])),
+                                                    math.radians(float(cam_rot[1])),
+                                                    math.radians(float(cam_rot[2]))), cam.rotation_mode)
+
+        if cam_loc_ref is not None:
+
+            cam_loc_mtx = cam.matrix_world.to_translation()
+            cam_rot = mathutils.Vector((float(cam_loc_ref[0]),
+                                        float(cam_loc_ref[1]),
+                                        float(cam_loc_ref[2]))) - cam_loc_mtx
+
+            cam_rot_quat = cam_rot.to_track_quat('-Z','Y')
+
+            cam.rotation_euler = cam_rot_quat.to_euler()
+
+        bpy.context.view_layer.update()
+
+        # render image and depth information, and store as png and exr files
+
+        bpy.context.scene.render.use_compositing = True
+        bpy.context.scene.render.filepath = self.blender_tmp_dir + f'/img_{render_id}'
+        
+        bpy.data.scenes["Scene"].render.resolution_x = arg_res
+        bpy.data.scenes["Scene"].render.resolution_y = arg_res
+        bpy.data.scenes["Scene"].render.image_settings.color_depth = arg_image_col_dep
+        bpy.data.scenes["Scene"].render.image_settings.compression = arg_image_comp
+        bpy.data.scenes["Scene"].render.image_settings.color_mode = 'BW'
+        
+        # Enable nodes
+        bpy.context.scene.use_nodes = True
+
+        tree = bpy.context.scene.node_tree
+        links = tree.links
+
+        # Clear default nodes
+        for n in tree.nodes:
+            tree.nodes.remove(n)
+
+        # Create render-layers node
+        render_layer = tree.nodes.new(type='CompositorNodeRLayers')
+
+        # Create denoising node
+        denoise = tree.nodes.new(type='CompositorNodeDenoise')
+
+        if arg_depth:
+            # Create map-range node
+            map = tree.nodes.new(type='CompositorNodeMapRange')
+                            
+            if arg_depth_farthest=='0': #default
+                map.inputs[1].default_value = 0 # map minimum in Blender units
+            else:
+                map.inputs[1].default_value = float(arg_depth_farthest) # map minimum in Blender units
+
+            if arg_depth_nearest=='cam_loc': # default
+                # Set map maximum to Euclidian distance of camera to origin
+                cam = bpy.data.objects['Camera']
+                dist_l2 = math.sqrt(cam.location.x**2 + cam.location.y**2 + cam.location.z**2)
+                map.inputs[2].default_value = dist_l2 # map maximum in Blender units
+            else:
+                map.inputs[2].default_value = float(arg_depth_nearest) # map maximum in Blender units
+
+            # Map values between 1 (white) and zero (black)
+            map.inputs[3].default_value = 1 # map minimum in normalised units (linear steps when using OPEN_EXR)
+            map.inputs[4].default_value = 0 # map minimum in normalised units (linear steps when using OPEN_EXR)
+
+            # Link output of render-layers node to input of map node (exr depth)
+            links.new(render_layer.outputs['Depth'], map.inputs['Value'])
+
+            # Create a file-output node, set the path, and file format (exr depth)
+            fileOutput_exr_depth = tree.nodes.new(type='CompositorNodeOutputFile')
+            fileOutput_exr_depth.base_path = self.blender_tmp_dir
+            fileOutput_exr_depth.format.file_format = "OPEN_EXR"
+            fileOutput_exr_depth.file_slots[0].path = f"depth_{render_id}." + fileOutput_exr_depth.format.file_format # file name with appended frame idx
+            fileOutput_exr_depth.format.color_depth = arg_depth_col_dep_exr
+            fileOutput_exr_depth.format.compression = arg_depth_comp_exr
+            fileOutput_exr_depth.format.exr_codec = arg_depth_codec_exr # [‘NONE’, ‘PXR24’, ‘ZIP’, ‘PIZ’, ‘RLE’, ‘ZIPS’, ‘B44’, ‘B44A’, ‘DWAA’, ‘DWAB’], default ‘NONE’
+
+            # Link output of map node to input of compositor-output node (exr depth)
+            links.new(map.outputs['Value'], fileOutput_exr_depth.inputs['Image'])
+
+            # # Create a file-output node, set the path, and file format (png depth)
+            # fileOutput_png_depth = tree.nodes.new(type='CompositorNodeOutputFile')
+            # fileOutput_png_depth.base_path = os.path.join(self.path,'img_depth','png')
+            # fileOutput_png_depth.format.file_format = "PNG"
+            # fileOutput_png_depth.file_slots[0].path = f"depth_{render_id}." + fileOutput_png_depth.format.file_format # file name with appended frame idx
+            # fileOutput_png_depth.format.color_depth = arg_depth_col_dep_png
+            # fileOutput_png_depth.format.compression = int(arg_depth_comp_png)
+
+            # # Link output of map node to input of compositor-output node (png depth)
+            # links.new(map.outputs['Value'], fileOutput_png_depth.inputs['Image'])
+
+            # Link noisy-image / denoising-normal / denoising-albedo outputs render-layer node 
+            # with input of denoising node (png)
+            links.new(render_layer.outputs['Image'], denoise.inputs['Image'])
+            links.new(render_layer.outputs['Denoising Normal'], denoise.inputs['Normal'])
+            links.new(render_layer.outputs['Denoising Albedo'], denoise.inputs['Albedo'])
+
+            # Create a file-output node, set the path, and file format (png)
+            fileOutput_png = tree.nodes.new(type='CompositorNodeOutputFile')
+            fileOutput_png.base_path = self.blender_tmp_dir
+            fileOutput_png.format.file_format = "PNG"
+            fileOutput_png.file_slots[0].path = f'/img_{render_id}'
+            fileOutput_png.format.color_depth = arg_image_col_dep
+            fileOutput_png.format.compression = int(arg_image_comp)
+
+            # Link denoise-node output with compositor-output node (png)
+            links.new(denoise.outputs['Image'], fileOutput_png.inputs['Image'])
+
+            # Render!
+            bpy.ops.render.render(write_still=True)
+
+            # # Remove previous results with same file name and extension
+            # if arg_depth=='TRUE':
+            #     if (os.path.exists(setDir(fileOutput_exr_depth.base_path, name + "_depth","EXR"))):
+            #         os.remove(setDir(fileOutput_exr_depth.base_path, name + "_depth", "exr"))
+
+            #     if (os.path.exists(setDir(fileOutput_png_depth.base_path, name + "_depth", fileOutput_png_depth.format.file_format))):
+            #         os.remove(setDir(fileOutput_png_depth.base_path, name + "_depth", fileOutput_png_depth.format.file_format))
+
+            # if (os.path.exists(setDir(fileOutput_png.base_path, name, fileOutput_png.format.file_format))):
+            #     os.remove(setDir(fileOutput_png.base_path, name, fileOutput_png.format.file_format))
+
+            # # rename current files by removing automatically appended frame index
+            # if arg_depth=='TRUE':
+            #     if (os.path.exists(setDir(fileOutput_exr_depth.base_path, name + "_depth." + fileOutput_exr_depth.format.file_format 
+            #         + "0000", "exr"))):
+            #         os.rename(setDir(fileOutput_exr_depth.base_path, name + "_depth." + fileOutput_exr_depth.format.file_format 
+            #             + "0000", "exr"), setDir(fileOutput_exr_depth.base_path, name + "_depth", "exr"))
+
+            #     if (os.path.exists(setDir(fileOutput_png_depth.base_path, name + "_depth." + fileOutput_png_depth.format.file_format 
+            #         + "0000", "png"))):
+            #         os.rename(setDir(fileOutput_png_depth.base_path, name + "_depth." + fileOutput_png_depth.format.file_format
+            #             + "0000",fileOutput_png_depth.format.file_format), 
+            #             setDir(fileOutput_png_depth.base_path, name + "_depth", "png"))
+
+            # if (os.path.exists(setDir(fileOutput_png.base_path, name + fileOutput_png.format.file_format 
+            #     + "0000", "png"))):
+            #     os.rename(setDir(fileOutput_png.base_path, name + fileOutput_png.format.file_format
+            #         + "0000",fileOutput_png.format.file_format), 
+            #         setDir(fileOutput_png.base_path, name, "png"))
+
+            bpy.context.scene.render.use_compositing = False
+
+            return self.blender_tmp_dir + f'/img_{render_id}.png'
+
+if __name__ == "__main__":
+    ear = Ear()
+
+    path_to_img_1 = ear.render(arg_depth=True, arg_res=256)
+    img_1 = ear.get_image(path_to_img_1)
+    pt_1 = ear.get_pc()
+    ear.export_mesh()
+    ear.translate('Lobulus', 'End', (1,1,1))
+    ear.transform_shape_key('Antitragus-Crease', 1)
+    path_to_img_1 = ear.render(arg_depth=True, arg_res=256)
+    img_1 = ear.get_image(path_to_img_1)
+    pt_2 = ear.get_pc()
+    ear.export_mesh()
+
+
+
+    print("Hello World")
