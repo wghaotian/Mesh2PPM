@@ -13,6 +13,8 @@ import bmesh
 import sys
 import cv2
 os.environ["OPENCV_IO_ENABLE_OPENEXR"]="1"
+import numpy as np
+from pyntcloud import PyntCloud
 
 class Bone():
 
@@ -137,23 +139,38 @@ class Ear:
         bpy.data.objects["ARI_PPM_v1"].modifiers["Decimate"].show_render = state
         bpy.data.objects["ARI_PPM_v1"].modifiers["Decimate"].show_viewport = state
 
-    def get_pc(self) -> list:
+    def get_pc(self) -> np.ndarray:
         """Get point cloud from blender"""
 
-        self.select('ARI_PPM_v1', True)
-        bpy.ops.object.mode_set(mode='EDIT')
-        bmesh.from_edit_mesh(bpy.context.object.to_mesh())
-        me = bpy.context.object.to_mesh()
-        v=me.vertices
-        
-        pt = []
-        for i in v:
-            pt.append(i.co)
+        # get the updated mesh data
+        # self.select('Armature', True)
+        # bpy.ops.object.mode_set(mode='POSE')
+        # self.select('Armature', False)
+        # self.select('ARI_PPM_v1', True)
+        # put object in edit mode
+        # bpy.ops.object.posemode_toggle()
 
 
-        self.select('ARI_PPM_v1', False)
 
-        return pt
+        # mesh = bpy.data.objects["ARI_PPM_v1"].data
+        # bm = bmesh.new()
+        # bm.from_mesh(mesh)
+        # bmesh.ops.triangulate(bm, faces=bm.faces)
+        # bpy.ops.object.mode_set(mode='OBJECT')
+        # bm.to_mesh(mesh)
+        # bm.free()
+
+        # # get the vertices
+        # vertices = [v.co for v in mesh.vertices]
+        # self.select('Armature', False)
+
+
+        # # return vertices
+        # return np.array(vertices)
+
+        cloud = PyntCloud.from_file(self.export_pc())
+
+        return cloud.points.values
 
     def export_pc(self):
         """Export point cloud from blender"""
@@ -411,19 +428,27 @@ if __name__ == "__main__":
     ear = Ear()
 
     import time
-    import numpy as np
 
     times = []
     for i in range(25):
         start = time.time()
-        img, depth = ear.render(arg_depth=True, arg_res=256)
+        # img, depth = ear.render(arg_depth=True, arg_res=256)
+        pt1=ear.get_pc()
+
+
+        ear.translate('Lobulus', 'End', (1,1,1))
+        ear.rotate('Lobulus', 'Start', (1,1,1,1))
+        ear.transform_shape_key('Upper_helix-Depth', 0.3)
+
+        # ear.render(arg_depth=True, arg_res=256)
+        pt2=ear.get_pc()
         img = ear.get_image(img)
         depth = ear.get_depth(depth)
         # ear.export_mesh()
         end = time.time()
         times.append(round(end - start, 2))
 
-    print(f"Total render time: {sum(times)}s")
+    print(f"Total render time: {round(sum(times), 2)}s")
     print(f"Average render time: {round(sum(times)/len(times), 2)}s")
 
 
