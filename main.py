@@ -13,6 +13,7 @@ import sys
 
 from src.dataset import SonicomData
 from src.QuatGeoLoss import QuatGeoLoss
+from src.QuatEucLoss import QuatEucLoss
 from src.helper import initialize_model, initialize_optimizer, check_available_device, load_model_weights
 from src.matlab_interface import MatlabInterface
 from src.tensorboard_helpers import create_barplots
@@ -56,7 +57,7 @@ def main(args):
 
     mat = MatlabInterface(global_config['MatlabExecutablePath'])
 
-    loss_fn_type = 'quat_geo' # '', 'mse', 'huber', 'quat_geo', 'quat_euc'
+    loss_fn_type = 'quat_euc' # '', 'mse', 'huber', 'quat_geo', 'quat_euc'
     loss_type = '' # '', 'img'
 
     model_config = config['model']
@@ -91,7 +92,7 @@ def main(args):
             case 'quat_geo':
                 loss_fn = QuatGeoLoss()
             case 'quat_euc':
-                raise NotImplementedError('loss_fn_type %s is not implemented!' % loss_fn_type)
+                loss_fn = QuatEucLoss()
             case other:
                 raise NotImplementedError('loss_fn_type %s is not implemented!' % loss_fn_type)
 
