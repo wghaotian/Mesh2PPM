@@ -12,6 +12,7 @@ import json
 import sys
 
 from src.dataset import SonicomData
+from src.QuatGeoLoss import QuatGeoLoss
 from src.helper import initialize_model, initialize_optimizer, check_available_device, load_model_weights
 from src.matlab_interface import MatlabInterface
 from src.tensorboard_helpers import create_barplots
@@ -55,7 +56,8 @@ def main(args):
 
     mat = MatlabInterface(global_config['MatlabExecutablePath'])
 
-    loss_type = ''
+    loss_fn_type = 'quat_geo' # '', 'mse', 'huber', 'quat_geo', 'quat_euc'
+    loss_type = '' # '', 'img'
 
     model_config = config['model']
     model_config['params']['num_ppm_params'] = len(semicom_train_data.label_meanings)
@@ -70,7 +72,6 @@ def main(args):
         checkpoint = torch.load(model_weight_dir + f'/model_epoch_{epoch}.pt')
         optimizer.load_state_dict(checkpoint['optimizer_state_dict'])
 
-
     while epoch in range(training_params['num_epochs']):
         print('EPOCH {}:'.format(epoch + 1))
 
@@ -82,8 +83,18 @@ def main(args):
         train_rmse = np.zeros((len(train_dataset), len(semicom_train_data.label_meanings)))
         train_mae = np.zeros((len(train_dataset), len(semicom_train_data.label_meanings)))
         
-        loss_fn = F.mse_loss
-    
+        match loss_fn_type: 
+            case 'mse':
+                loss_fn = nn.MSELoss()
+            case 'huber':
+                loss_fn = nn.HuberLoss()
+            case 'quat_geo':
+                loss_fn = QuatGeoLoss()
+            case 'quat_euc':
+                raise NotImplementedError('loss_fn_type %s is not implemented!' % loss_fn_type)
+            case other:
+                raise NotImplementedError('loss_fn_type %s is not implemented!' % loss_fn_type)
+
         for i, batch in enumerate(tqdm(train_dataset)):
             data = batch['data'].to(device)
             gr_truth = batch['label'].to(device)
@@ -108,6 +119,7 @@ def main(args):
                 loss = loss_fn(prediction_img.to(torch.float32).requires_grad_().to(device), gr_truth_img.to(torch.float32).requires_grad_().to(device))
             else:
                 loss = loss_fn(prediction, gr_truth)
+
             running_loss[i] = loss.item()
 
             optimizer.zero_grad()
