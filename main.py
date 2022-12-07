@@ -12,8 +12,7 @@ import json
 import sys
 
 from src.dataset import SonicomData
-from src.QuatGeoLoss import QuatGeoLoss
-from src.QuatEucLoss import QuatEucLoss
+from src.LossFct import QuatGeoLoss, QuatEucLoss
 from src.helper import initialize_model, initialize_optimizer, check_available_device, load_model_weights
 from src.matlab_interface import MatlabInterface
 from src.tensorboard_helpers import create_barplots
