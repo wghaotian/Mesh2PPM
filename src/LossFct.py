@@ -27,7 +27,9 @@ class QuatEucLoss(nn.Module):
         super(QuatEucLoss, self).__init__()
 
     def forward(self, prediction, gr_truth):
-        prediction_norm = torch.norm(prediction, p=2, dim=1)      
-        loss = torch.mean( torch.norm( gr_truth - prediction/prediction_norm.unsqueeze(1).repeat(1, 4), dim=1, p=2 ) )
+        prediction_norm = torch.norm(prediction, p=2, dim=1)
+        gr_truth_norm = torch.norm(gr_truth, p=2, dim=1)      
+
+        loss = torch.mean( torch.norm( gr_truth/gr_truth_norm.unsqueeze(1).repeat(1, 4) - prediction/prediction_norm.unsqueeze(1).repeat(1, 4), dim=1, p=2 ) )
 
         return loss
