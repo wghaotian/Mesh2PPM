@@ -270,6 +270,32 @@ def to_tensor_and_normalize(imagepil,viewmode,ear):
 
     return ChosenTransforms(imagepil)
 
+class SonicomDataNew(Dataset):
+
+    def __init__(self, dataset_dir):
+        self.dataset_dir = dataset_dir
+        self.all_fileIDs = []
+        for file in os.listdir(self.dataset_dir):
+            if 'ppm_params' in file:
+                self.all_fileIDs.append(file[11:-4])
+
+    def __len__(self):
+        return len(self.all_fileIDs)
+
+    def __getitem__(self, idx):
+        fileID = self.all_fileIDs[idx]
+
+        img = np.load(os.path.join(self.dataset_dir, 'img_'+fileID+'.npy'))
+        depth = np.load(os.path.join(self.dataset_dir, 'depth_'+fileID+'.npy'))
+        ppm_params = np.load(os.path.join(self.dataset_dir, 'ppm_params_'+fileID+'.npy'))
+        pt_cloud = np.load(os.path.join(self.dataset_dir, 'point_cloud_'+fileID+'.npy'))
+
+        return {
+            'img': img,
+            'depth': depth,
+            'ppm_params': ppm_params,
+            'pt_cloud': pt_cloud
+        }
 
 
 class SonicomDataOnTheFly(Dataset):
@@ -281,7 +307,7 @@ class SonicomDataOnTheFly(Dataset):
             # TODO: That would be too easy
             for i, param_label in enumerate(self.ppm_params_labels):
                 rng = default_rng()
-                if i <= 10:
+                if i < 10:
                     params[param_label] = self.ppm_params_default[i]
                 elif param_label in ['Shape_key_Crus_helicis-Prominence', 'Shape_key_Fossa_triangularis-Depth', 'Shape_key_Tragus-Upper_dent', 'Shape_key_Ear_canal-Diameter']:
                     min = -1.0
@@ -300,7 +326,7 @@ class SonicomDataOnTheFly(Dataset):
                         params[param_label] = rng.rayleigh(0.09)
                         if params[param_label] < 1.0:
                             break
-                elif param_label in ['Location' , 'Scale']:
+                elif 'Location' in param_label or 'Scale' in param_label:
                     params[param_label] = self.ppm_params_default[i] + rng.normal(0,0.25)
                 elif 'Rotation' and 'W' in param_label:
                     # q = Quaternion.random()
@@ -350,7 +376,7 @@ class SonicomDataOnTheFly(Dataset):
             os.makedirs(self.write_to_disk_dir)
         
         
-        csv_data = read_csv('./resources/PPM_params_default_v1.csv')
+        csv_data = read_csv('./resources/PPM_params_default_v1.csv', header=None)
         self.ppm_params_labels = csv_data.iloc[:,0].values
         self.ppm_params_default = csv_data.iloc[:,1].values
         self.ppm_params = self.create_ppm_params()
@@ -390,8 +416,8 @@ class SonicomDataOnTheFly(Dataset):
                 depth[i,...] = ear.get_depth(depth_path)
 
 
-            import matplotlib.pyplot as plt
-            plt.imshow(img[12])
+            # import matplotlib.pyplot as plt
+            # plt.imshow(img[12])
         
         else:
             img_path, depth_path = ear.render(arg_res=self.resolution)
@@ -403,7 +429,7 @@ class SonicomDataOnTheFly(Dataset):
             id = uuid.uuid4()
             np.save(os.path.join(self.write_to_disk_dir, 'img_{}.npy'.format(id)), img)
             np.save(os.path.join(self.write_to_disk_dir, 'depth_{}.npy'.format(id)), depth)
-            np.save(os.path.join(self.write_to_disk_dir, 'ppm_params_{}.npy'.format(id)), self.ppm_params[idx].values)
+            np.save(os.path.join(self.write_to_disk_dir, 'ppm_params_{}.npy'.format(id)), np.fromiter(self.ppm_params[idx].values(), dtype=float))
             np.save(os.path.join(self.write_to_disk_dir, 'point_cloud_{}.npy'.format(id)), point_cloud)
 
         return {
