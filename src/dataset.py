@@ -297,10 +297,27 @@ class SonicomDataOnTheFly(Dataset):
                     params[param_label] = truncnorm.rvs((min - mean)/std, (max - mean)/std, loc=mean, scale=std)
                 elif 'Shape_key' in param_label:
                     params[param_label] = rng.rayleigh(0.09)
-                elif 'Location' or 'Scale' in param_label:
+                elif param_label in ['Location' , 'Scale']:
                     params[param_label] = self.ppm_params_default[i] + rng.normal(0,0.25)
                 elif 'Rotation' and 'W' in param_label:
-                    q = Quaternion.random()
+                    # q = Quaternion.random()
+                    theta_x = np.deg2rad(rng.uniform(-30, 30))
+                    theta_y = np.deg2rad(rng.uniform(-30, 30))
+                    theta_z = np.deg2rad(rng.uniform(-30, 30))
+
+                    rotation_x = np.array([[1, 0, 0],
+                                        [0, np.cos(theta_x), np.sin(theta_x)],
+                                        [0, -np.sin(theta_x), np.cos(theta_x)]])
+                    rotation_y = np.array([[np.cos(theta_y), 0, -np.sin(theta_y)],
+                                        [0, 1, 0],
+                                        [np.sin(theta_y), 0, np.cos(theta_y)]])
+                    rotation_z = np.array([[np.cos(theta_z), np.sin(theta_z), 0],
+                                        [-np.sin(theta_z), np.cos(theta_z), 0],
+                                        [0, 0, 1]])
+                    rotation = rotation_z @ rotation_y @ rotation_x
+
+                    q = Quaternion(matrix=rotation) 
+
                     params[param_label] = q[0]
                     params[param_label[:-1]+'X'] = q[1]
                     params[param_label[:-1]+'Y'] = q[2]
@@ -369,8 +386,8 @@ class SonicomDataOnTheFly(Dataset):
                 depth[i,...] = ear.get_depth(depth_path)
 
 
-            import matplotlib.pyplot as plt
-            plt.imshow(img[12])
+            # import matplotlib.pyplot as plt
+            # plt.imshow(img[12])
         
         else:
             img_path, depth_path = ear.render(arg_res=self.resolution)
