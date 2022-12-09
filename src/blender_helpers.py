@@ -1,4 +1,7 @@
-import bpy
+import sys
+
+import bpy 
+
 import os
 import uuid
 from contextlib import redirect_stdout
@@ -9,7 +12,6 @@ import matplotlib.pyplot as plt
 import shutil
 import mathutils
 import math
-import bmesh
 import sys
 import cv2
 os.environ["OPENCV_IO_ENABLE_OPENEXR"]="1"
@@ -258,8 +260,22 @@ class Ear:
         """Transform shape key"""
         self.__shapeKey(shape_key_name, value)
 
+    def set_ppm_params(self, params:dict):
+        """Set PPM parameters"""
+        for line, value in params.items():
+            transform = line.split('_')[0]
+            line = '_'.join(line.split('_')[1:])
 
-    def render(self, arg_depth: bool, arg_res: int, arg_shade_smooth: bool=True, arg_image_comp: int=0, arg_image_col_dep='8', cam_loc:tuple=(-10,200,5), cam_rot:tuple=(90, 0, 180), cam_loc_ref:tuple=None, arg_depth_farthest=0,arg_depth_nearest='cam_loc', arg_depth_codec_exr='NONE', arg_depth_col_dep_exr='16', arg_depth_comp_exr=8) -> tuple:
+            if transform == "Rotation":
+                self.bonesLookup[line.split('-')[0]].rotation(line.split('-')[1].split('_')[0], line.split('_')[-1], value)
+            elif transform == "Location":
+                self.bonesLookup[line.split('-')[0]].location(line.split('-')[1].split('_')[0], line.split('_')[-1], value)
+            elif transform == "Scale":
+                self.bonesLookup[line.split('-')[0]].scaling(line.split('-')[1].split('_')[0], line.split('_')[-1], value)
+            elif transform == "Shape":
+                self.__shapeKey('_'.join(line.split('_')[1:]), value)
+
+    def render(self, arg_res: int, arg_depth: bool=True, arg_shade_smooth: bool=True, arg_image_comp: int=0, arg_image_col_dep='8', cam_loc:tuple=(-10,200,5), cam_rot:tuple=(90, 0, 180), cam_loc_ref:tuple=None, arg_depth_farthest=0,arg_depth_nearest='cam_loc', arg_depth_codec_exr='NONE', arg_depth_col_dep_exr='16', arg_depth_comp_exr=8) -> tuple:
         """Render image from blender"""
         render_id = f'{str(uuid.uuid4())}'
 
