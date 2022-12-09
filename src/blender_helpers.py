@@ -72,7 +72,7 @@ class Ear:
 
     def __init__(self, name="Ear") -> None:
 
-        self.blender_tmp_dir = './resources/tmp'
+        self.blender_tmp_dir = os.path.join(os.getcwd() + '/resources/tmp')
         if not os.path.exists(self.blender_tmp_dir):
             os.makedirs(self.blender_tmp_dir)
 
