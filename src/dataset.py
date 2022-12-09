@@ -296,7 +296,10 @@ class SonicomDataOnTheFly(Dataset):
                     std = .25
                     params[param_label] = truncnorm.rvs((min - mean)/std, (max - mean)/std, loc=mean, scale=std)
                 elif 'Shape_key' in param_label:
-                    params[param_label] = rng.rayleigh(0.09)
+                    while True:
+                        params[param_label] = rng.rayleigh(0.09)
+                        if params[param_label] < 1.0:
+                            break
                 elif param_label in ['Location' , 'Scale']:
                     params[param_label] = self.ppm_params_default[i] + rng.normal(0,0.25)
                 elif 'Rotation' and 'W' in param_label:
@@ -317,6 +320,7 @@ class SonicomDataOnTheFly(Dataset):
                     rotation = rotation_z @ rotation_y @ rotation_x
 
                     q = Quaternion(matrix=rotation) 
+                    q = q.normalised
 
                     params[param_label] = q[0]
                     params[param_label[:-1]+'X'] = q[1]
@@ -386,8 +390,8 @@ class SonicomDataOnTheFly(Dataset):
                 depth[i,...] = ear.get_depth(depth_path)
 
 
-            # import matplotlib.pyplot as plt
-            # plt.imshow(img[12])
+            import matplotlib.pyplot as plt
+            plt.imshow(img[12])
         
         else:
             img_path, depth_path = ear.render(arg_res=self.resolution)
