@@ -7,13 +7,10 @@ from torch.utils.tensorboard import SummaryWriter
 from tqdm import tqdm
 import os
 import numpy as np
-import matplotlib.pyplot as plt
-import json
 import sys
 
 from src.dataset import SonicomData
 from src.helper import initialize_model, initialize_optimizer, check_available_device, load_model_weights
-from src.matlab_interface import MatlabInterface
 from src.tensorboard_helpers import create_barplots
 
 def main(args):
@@ -21,11 +18,6 @@ def main(args):
     if not os.path.isdir(args[1]):
         print("Invalid path to model directory")
         sys.exit(1)
-
-    save_figs_to_tensorboard = False
-    # read json config file
-    with open('config.json') as f:
-        global_config = json.load(f)
 
     # load model config
     with open(args[1] + '/config.toml') as f:
@@ -40,22 +32,14 @@ def main(args):
     tb_writer = SummaryWriter('{}'.format(training_params['general_results_dir']+'/logs'))
     model_weight_dir = training_params['general_results_dir'] + '/model_weights'
 
-
-    # now let's train the model
     training_params = config['training']
     label_list = config['model']['params']['label_list']
-
     semicom_train_data = SonicomData(**config['datasets']['train'], label_list=label_list)
     semicom_val_data = SonicomData(**config['datasets']['val'], label_list=label_list)
-
     train_dataset = DataLoader(semicom_train_data, batch_size=training_params['num_batch'], shuffle=True, num_workers=training_params['num_workers'])
-    val_dataset = DataLoader(semicom_val_data, batch_size=training_params['num_batch'], shuffle=False, num_workers=training_params['num_workers'])
+    val_dataset = DataLoader(semicom_val_data, batch_size=training_params['num_batch'], shuffle=False, num_workers=training_params['num_workers'])    
     
     val_freq = training_params['val_freq']
-
-    mat = MatlabInterface(global_config['MatlabExecutablePath'])
-
-    loss_type = ''
 
     model_config = config['model']
     model_config['params']['num_ppm_params'] = len(semicom_train_data.label_meanings)
@@ -69,7 +53,8 @@ def main(args):
     if epoch > 0:
         checkpoint = torch.load(model_weight_dir + f'/model_epoch_{epoch}.pt')
         optimizer.load_state_dict(checkpoint['optimizer_state_dict'])
-
+    
+    loss_fn = F.mse_loss
 
     while epoch in range(training_params['num_epochs']):
         print('EPOCH {}:'.format(epoch + 1))
@@ -82,7 +67,6 @@ def main(args):
         train_rmse = np.zeros((len(train_dataset), len(semicom_train_data.label_meanings)))
         train_mae = np.zeros((len(train_dataset), len(semicom_train_data.label_meanings)))
         
-        loss_fn = F.mse_loss
     
         for i, batch in enumerate(tqdm(train_dataset)):
             data = batch['data'].to(device)
@@ -94,20 +78,7 @@ def main(args):
                 tb_writer.flush()
 
             prediction = model(data)
-            if loss_type == 'img':
-                gr_truth_img = batch['img']
-                
-                if len(label_list) > 0:
-                    prediction_full = batch['all_labels']
-                    prediction_full[:,semicom_train_data.label_index] = prediction.cpu().detach()
-                else:
-                    prediction_full = prediction.cpu().detach()
-                
-                prediction_img = mat.create_img_from_ppm(prediction_full.numpy())
-
-                loss = loss_fn(prediction_img.to(torch.float32).requires_grad_().to(device), gr_truth_img.to(torch.float32).requires_grad_().to(device))
-            else:
-                loss = loss_fn(prediction, gr_truth)
+            loss = loss_fn(prediction, gr_truth)
             running_loss[i] = loss.item()
 
             optimizer.zero_grad()
@@ -123,23 +94,6 @@ def main(args):
                     train_rmse[i, param_i] = np.sqrt(train_mse[i, param_i])
                     # MAE
                     train_mae[i, param_i] = np.mean(np.abs(prediction.cpu().numpy()[:,param_i] - gr_truth.cpu().numpy()[:,param_i]))
-
-            if i == 0:
-                if loss_type == 'img' and save_figs_to_tensorboard:
-                    tb_writer.add_image('train/prediction', prediction_img[0], epoch + 1, dataformats='HW')
-                    tb_writer.add_image('train/ground_truth', gr_truth_img[0], epoch + 1, dataformats='HW')
-                elif save_figs_to_tensorboard:
-                    if len(label_list) > 0:
-                        prediction_full = batch['all_labels']
-                        prediction_full[:,semicom_train_data.label_index] = prediction.cpu().detach()
-                    else:
-                        prediction_full = prediction.cpu().detach()
-                    
-                    prediction_img = mat.create_img_from_ppm(prediction_full[0,:].numpy())
-                    gr_truth_img = batch['img']
-
-                    tb_writer.add_image('train/prediction', prediction_img, epoch + 1, dataformats='HW')
-                    tb_writer.add_image('train/ground_truth', gr_truth_img[0], epoch + 1, dataformats='HW')
     
         train_mse = np.mean(train_mse, axis=0)
         train_rmse = np.mean(train_rmse, axis=0)
@@ -171,39 +125,11 @@ def main(args):
                     gr_truth = batch['label'].to(device)
 
                     prediction = model(data)
-                    if loss_type == 'img':
-                        
-                        if len(label_list) > 0:
-                            prediction_full = batch['all_labels']
-                            prediction_full[:,semicom_train_data.label_index] = prediction.cpu().detach()
-                        else:
-                            prediction_full = prediction.cpu().detach()
-                        
-                        prediction_img = mat.create_img_from_ppm(prediction_full.numpy())
-                        gr_truth_img = batch['img']
-                        vloss = loss_fn(prediction_img, gr_truth_img)
-                    else:
-                        vloss = loss_fn(prediction, gr_truth)
+                    vloss = loss_fn(prediction, gr_truth)
                         
 
                     running_vloss[i] = vloss.item()
 
-                    if i == 0:
-                        if loss_type == 'img' and save_figs_to_tensorboard:
-                            tb_writer.add_image('val/prediction', prediction_img[0], epoch + 1, dataformats='HW')
-                            tb_writer.add_image('val/ground_truth', gr_truth_img[0], epoch + 1, dataformats='HW')
-                        elif save_figs_to_tensorboard:
-                            gr_truth_img = batch['img']
-                            
-                            if len(label_list) > 0:
-                                prediction_full = batch['all_labels']
-                                prediction_full[:,semicom_train_data.label_index] = prediction.cpu().detach()
-                            else:
-                                prediction_full = prediction.cpu().detach()
-                                    
-                            prediction_img = mat.create_img_from_ppm(prediction_full[0,:].numpy())
-                            tb_writer.add_image('val/prediction', prediction_img, epoch + 1, dataformats='HW')
-                            tb_writer.add_image('val/ground_truth', gr_truth_img[0], epoch + 1, dataformats='HW')
                     for param_i, param_description in enumerate(semicom_val_data.label_meanings):
                         # Calculate error measures
                         # MSE
@@ -263,9 +189,6 @@ def main(args):
             }, '{}/model_epoch_{}.pt'.format(model_weight_dir, epoch+1))
 
         epoch += 1
-
-
-
 
 if __name__ == '__main__':
     main(sys.argv)

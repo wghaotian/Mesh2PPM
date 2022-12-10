@@ -1,0 +1,166 @@
+from torch.utils.data import DataLoader
+import tqdm
+from torch.utils.data import Dataset
+import os
+os.environ["OPENCV_IO_ENABLE_OPENEXR"]="1"
+import shutil
+from src.blender_helpers import Ear
+import numpy as np
+import uuid
+from scipy.stats import truncnorm
+from numpy.random import default_rng
+from pyquaternion import Quaternion
+from pandas import read_csv
+
+
+class DataGenerator(Dataset):
+
+    def create_ppm_params(self):
+        ppm_params = []
+        for i in range(self.num_ears):
+            params = {}
+            # TODO: That would be too easy
+            for i, param_label in enumerate(self.ppm_params_labels):
+                rng = default_rng()
+                if i < 10:
+                    params[param_label] = self.ppm_params_default[i]
+                elif param_label in ['Shape_key_Crus_helicis-Prominence', 'Shape_key_Fossa_triangularis-Depth', 'Shape_key_Tragus-Upper_dent', 'Shape_key_Ear_canal-Diameter']:
+                    min = -1.0
+                    max = 1.0
+                    mean = 0.0
+                    std = .25
+                    params[param_label] = truncnorm.rvs((min - mean)/std, (max - mean)/std, loc=mean, scale=std)
+                elif param_label in ['Shape_key_Cavum_conchae-Depth']:
+                    min = -.5
+                    max = 1.0
+                    mean = 0.0
+                    std = .25
+                    params[param_label] = truncnorm.rvs((min - mean)/std, (max - mean)/std, loc=mean, scale=std)
+                elif 'Shape_key' in param_label:
+                    while True:
+                        params[param_label] = rng.rayleigh(0.09)
+                        if params[param_label] < 1.0:
+                            break
+                elif 'Location' in param_label or 'Scale' in param_label:
+                    params[param_label] = self.ppm_params_default[i] + rng.normal(0,0.25)
+                elif 'Rotation' and 'W' in param_label:
+                    # q = Quaternion.random()
+                    theta_x = np.deg2rad(rng.uniform(-30, 30))
+                    theta_y = np.deg2rad(rng.uniform(-30, 30))
+                    theta_z = np.deg2rad(rng.uniform(-30, 30))
+
+                    rotation_x = np.array([[1, 0, 0],
+                                        [0, np.cos(theta_x), np.sin(theta_x)],
+                                        [0, -np.sin(theta_x), np.cos(theta_x)]])
+                    rotation_y = np.array([[np.cos(theta_y), 0, -np.sin(theta_y)],
+                                        [0, 1, 0],
+                                        [np.sin(theta_y), 0, np.cos(theta_y)]])
+                    rotation_z = np.array([[np.cos(theta_z), np.sin(theta_z), 0],
+                                        [-np.sin(theta_z), np.cos(theta_z), 0],
+                                        [0, 0, 1]])
+                    rotation = rotation_z @ rotation_y @ rotation_x
+
+                    q = Quaternion(matrix=rotation) 
+                    q = q.normalised
+
+                    params[param_label] = q[0]
+                    params[param_label[:-1]+'X'] = q[1]
+                    params[param_label[:-1]+'Y'] = q[2]
+                    params[param_label[:-1]+'Z'] = q[3]
+
+                # else:
+                #     params[param_label] = self.ppm_params_default[i]
+
+            ppm_params.append(params)
+        
+        return ppm_params
+
+    def __init__(self, num_ears=10, resolution=256, multi_view=True, write_to_disk=True, write_to_disk_dir='out'):
+        self.num_ears = num_ears
+        self.resolution = resolution
+        self.multi_view = multi_view
+
+        self.write_to_disk = write_to_disk
+        self.write_to_disk_dir = write_to_disk_dir
+        # check if directory exists
+        if not os.path.exists(self.write_to_disk_dir):
+            os.makedirs(self.write_to_disk_dir)
+        else:
+            print('WARNING: Directory already exists. Overwriting existing files.')
+            shutil.rmtree(self.write_to_disk_dir)
+            os.makedirs(self.write_to_disk_dir)
+        
+        
+        csv_data = read_csv('./resources/PPM_params_default_v1.csv', header=None)
+        self.ppm_params_labels = csv_data.iloc[:,0].values
+        self.ppm_params_default = csv_data.iloc[:,1].values
+        self.ppm_params = self.create_ppm_params()
+
+        phi_start = np.deg2rad(315)
+        phi_end = np.deg2rad(225)
+        
+        r = np.ones(25) * 145
+        phi = np.linspace(phi_start,phi_end,5) # azimuth
+        theta = np.linspace(np.deg2rad(50),np.deg2rad(-50),5) # elevation
+        phi_theta = np.array(np.meshgrid(phi, theta)).T.reshape(-1,2)
+        
+        Theta = np.concatenate((r[:,np.newaxis],phi_theta), axis=1)
+        # convert spherical to cartesian coordinates
+        x, y, z = Theta[:,0] * np.cos(Theta[:,2]) * np.cos(Theta[:,1]), \
+            Theta[:,0] * np.cos(Theta[:,2]) * np.sin(Theta[:,1]), Theta[:,0] * np.sin(Theta[:,2])
+        self.loc_cam = np.array([x, -y, z])
+        # self.loc_cam = np.array([x, y, z])
+        self.loc_cam_ref = np.array([0, 72, 0])
+
+        self.loc_cam = self.loc_cam + self.loc_cam_ref[:,np.newaxis]
+        
+    def __len__(self):
+        return self.num_ears
+    
+    def __getitem__(self, idx):
+        ear = Ear()
+        ear.set_ppm_params(self.ppm_params[idx])
+
+        point_cloud = ear.get_pc()
+        if self.multi_view:
+            img = np.zeros((self.loc_cam.shape[1],self.resolution,self.resolution))
+            depth = np.zeros((self.loc_cam.shape[1],self.resolution,self.resolution))
+            for i in range(self.loc_cam.shape[1]):
+                img_path, depth_path = ear.render(arg_res=self.resolution, cam_loc=self.loc_cam[:,i], cam_loc_ref=self.loc_cam_ref)
+                img[i,...] = ear.get_image(img_path)
+                depth[i,...] = ear.get_depth(depth_path)
+
+
+            # import matplotlib.pyplot as plt
+            # plt.imshow(img[12])
+        
+        else:
+            img_path, depth_path = ear.render(arg_res=self.resolution)
+            img = ear.get_image(img_path)
+            depth = ear.get_depth(depth_path)
+
+        if self.write_to_disk:
+            # get random id
+            id = uuid.uuid4()
+            np.save(os.path.join(self.write_to_disk_dir, 'img_{}.npy'.format(id)), img)
+            np.save(os.path.join(self.write_to_disk_dir, 'depth_{}.npy'.format(id)), depth)
+            np.save(os.path.join(self.write_to_disk_dir, 'ppm_params_{}.npy'.format(id)), np.fromiter(self.ppm_params[idx].values(), dtype=float))
+            np.save(os.path.join(self.write_to_disk_dir, 'point_cloud_{}.npy'.format(id)), point_cloud)
+
+        return {
+            'img': img,
+            'depth': depth,
+            'ppm_params': self.ppm_params[idx],
+            'point_cloud': point_cloud
+        }
+
+def main():
+    dataset = DataGenerator()
+    data = DataLoader(dataset, batch_size=1, shuffle=False)
+
+    for i, d in enumerate(tqdm.tqdm(data)):
+        continue
+
+
+if __name__ == '__main__':
+    main()
