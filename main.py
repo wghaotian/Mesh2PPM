@@ -72,6 +72,11 @@ def main(args):
         checkpoint = torch.load(model_weight_dir + f'/model_epoch_{epoch}.pt')
         optimizer.load_state_dict(checkpoint['optimizer_state_dict'])
 
+    avg_val_vloss = np.nan
+    val_mae = np.nan
+    val_mse = np.nan
+    val_rmse = np.nan
+
     while epoch in range(training_params['num_epochs']):
         print('EPOCH {}:'.format(epoch + 1))
 
