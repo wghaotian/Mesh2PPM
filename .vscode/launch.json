@@ -12,7 +12,7 @@
       "console": "integratedTerminal",
       "justMyCode": true,
       "args": [
-        "D:/git/Mesh2PPM/models/model_12-12-2022_po_single_quat_hyper"
+        "D:/git/Mesh2PPM/models/model_12-12-2022d_po_multi_quat_hyper"
       ]
     }
   ]

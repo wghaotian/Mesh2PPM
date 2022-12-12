@@ -1,7 +1,6 @@
 import torch
 import torch.nn as nn
 import math
-
 class QuatGeoLoss(nn.Module):
     """Geodesic quaternion-based loss function adapted from
     S. Mahendran, H. Ali, and R. Vidal, 3D Pose Regression using 
@@ -54,8 +53,15 @@ class QuatHyperLoss(nn.Module):
     def __init__(self):
         super(QuatHyperLoss, self).__init__()
 
-    def forward(self, prediction, gr_truth, use_mask = True, mask = None):
+    def forward(self, prediction, gr_truth, use_mask = False, mask = None):
        
+        # normalize quaternions
+        prediction_norm = torch.norm(prediction, p=2, dim=1)
+        prediction = prediction / prediction_norm.unsqueeze(1).repeat(1, 4)
+
+        gr_truth_norm = torch.norm(gr_truth, p=2, dim=1)
+        gr_truth = gr_truth / gr_truth_norm.unsqueeze(1).repeat(1, 4)
+
         # calculate cross product
         q_pred = -prediction
         loss_x = gr_truth[:, 1] * q_pred[:, 2] - gr_truth[:, 2] * q_pred[:, 1]
@@ -85,22 +91,3 @@ class QuatHyperLoss(nn.Module):
             return torch.sum(masked_loss) / count, masked_loss
 
         return torch.mean(loss)
-
-# class QuatSmoothLoss(nn.Module):
-#     '''
-#     Smoothness loss
-#     \param
-#         input   input tensor (model's prediction)
-#     '''
-#     def __init__(self):
-#         super(QuatSmoothLoss, self).__init__()
-
-#     def forward(input, use_mask = True, mask = None):
-#         grads_x = grad_x(input)
-#         grads_y = grad_y(input)
-#         loss = torch.abs(grads_x) + torch.abs(grads_y)
-#         if mask is not None:
-#             count = torch.sum(mask).item()
-#             masked_loss = mask * loss
-#             return torch.sum(masked_loss) / count, masked_loss
-#         return torch.mean(loss), loss
