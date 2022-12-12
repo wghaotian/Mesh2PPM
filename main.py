@@ -11,7 +11,7 @@ import sys
 from pandas import read_csv
 
 from src.dataset import SonicomData
-from src.LossFct import QuatGeoLoss, QuatEucLoss, QuatHyperLoss
+from src.losses import QuatGeoLoss, QuatEucLoss, QuatHyperLoss
 from src.helper import initialize_model, initialize_optimizer, check_available_device, load_model_weights
 from src.tensorboard_helpers import create_barplots
 from src.blender_helpers import Ear
