@@ -283,10 +283,10 @@ class SonicomDataNew(Dataset):
         pt_cloud = np.load(os.path.join(self.dataset_dir, 'point_cloud_'+fileID+'.npy'))
 
         return {
-            'img': img,
-            'depth': depth,
-            'ppm_params': ppm_params,
-            'pt_cloud': pt_cloud
+            'img': img.astype(np.float32),
+            'depth': depth.astype(np.float32),
+            'ppm_params': ppm_params.astype(np.float32),
+            'pt_cloud': pt_cloud.astype(np.float32),
         }
 
 

@@ -10,7 +10,7 @@ import numpy as np
 import sys
 from pandas import read_csv
 
-from src.dataset import SonicomData
+from src.dataset import SonicomDataNew
 from src.losses import QuatGeoLoss, QuatEucLoss, QuatHyperLoss
 from src.helper import initialize_model, initialize_optimizer, check_available_device, load_model_weights
 from src.tensorboard_helpers import create_barplots
@@ -46,9 +46,7 @@ def main(args):
     
     val_freq = training_params['val_freq']
 
-    mat = MatlabInterface(global_config['MatlabExecutablePath'])
-
-    loss_fn_type = 'quat_hyper' # '', 'mse', 'huber', 'quat_geo', 'quat_euc', 'quat_hyper'
+    loss_fn_type = 'mse' # '', 'mse', 'huber', 'quat_geo', 'quat_euc', 'quat_hyper'
     loss_type = '' # '', 'img'
 
     model_config = config['model']
@@ -95,8 +93,8 @@ def main(args):
                 raise NotImplementedError('loss_fn_type %s is not implemented!' % loss_fn_type)
 
         for i, batch in enumerate(tqdm(train_dataset)):
-            data = batch['img'].to(torch.float32).to(device)
-            gr_truth = batch['ppm_params'].to(torch.float32).to(device)
+            data = batch['img'].to(device)
+            gr_truth = batch['ppm_params'].to(device)
             
             if epoch == 0:
                 # add model description to tensorboard
@@ -113,9 +111,8 @@ def main(args):
                 else:
                     prediction_full = prediction.cpu().detach()
                 
-                prediction_img = mat.create_img_from_ppm(prediction_full.numpy())
 
-                loss = loss_fn(prediction_img.to(torch.float32).requires_grad_().to(device), gr_truth_img.to(torch.float32).requires_grad_().to(device))
+                loss = loss_fn(prediction_img.requires_grad_().to(device), gr_truth_img.requires_grad_().to(device))
             else:
                 loss = loss_fn(prediction, gr_truth)
 
@@ -172,8 +169,8 @@ def main(args):
                 val_rmse = np.zeros((len(val_dataset), len(ppm_params_labels)))
                 val_mae = np.zeros((len(val_dataset), len(ppm_params_labels)))
                 for i, batch in enumerate(tqdm(val_dataset)):
-                    data = batch['img'].to(torch.float32).to(device)
-                    gr_truth = batch['ppm_params'].to(torch.float32).to(device)
+                    data = batch['img'].to(device)
+                    gr_truth = batch['ppm_params'].to(device)
 
                     prediction = model(data)
                     vloss = loss_fn(prediction, gr_truth)
