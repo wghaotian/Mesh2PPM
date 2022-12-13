@@ -1,7 +1,6 @@
 import sys
-
 import bpy 
-
+import torch
 import os
 import uuid
 from contextlib import redirect_stdout
@@ -72,7 +71,7 @@ class Ear:
 
     def __init__(self, name="Ear") -> None:
 
-        self.blender_tmp_dir = os.path.join(os.getcwd() + '/resources/tmp')
+        self.blender_tmp_dir = os.path.join(os.getcwd() + '/resources/tmp_' + str(uuid.uuid4()))
         if not os.path.exists(self.blender_tmp_dir):
             os.makedirs(self.blender_tmp_dir)
 
@@ -171,8 +170,10 @@ class Ear:
         # return np.array(vertices)
 
         cloud = PyntCloud.from_file(self.export_pc())
+        cloud = cloud.points.values
 
-        return cloud.points.values
+
+        return cloud.astype(np.float32)
 
     def export_pc(self):
         """Export point cloud from blender"""
@@ -206,7 +207,7 @@ class Ear:
         transform = transforms.Compose([
                         transforms.ToTensor()
                     ])
-        img = transform(img)
+        img = transform(img).to(torch.float32)
 
         return img
 
@@ -221,7 +222,7 @@ class Ear:
         transform = transforms.Compose([
                         transforms.ToTensor()
                     ])
-        depth = transform(depth)
+        depth = transform(depth).to(torch.float32)
 
         return depth
     

@@ -142,10 +142,10 @@ class DataGenerator(Dataset):
         if self.write_to_disk:
             # get random id
             id = uuid.uuid4()
-            np.save(os.path.join(self.write_to_disk_dir, 'img_{}.npy'.format(id)), img)
-            np.save(os.path.join(self.write_to_disk_dir, 'depth_{}.npy'.format(id)), depth)
-            np.save(os.path.join(self.write_to_disk_dir, 'ppm_params_{}.npy'.format(id)), np.fromiter(self.ppm_params[idx].values(), dtype=float))
-            np.save(os.path.join(self.write_to_disk_dir, 'point_cloud_{}.npy'.format(id)), point_cloud)
+            np.save(os.path.join(self.write_to_disk_dir, 'img_{}.npy'.format(id)), img.astype(np.float32))
+            np.save(os.path.join(self.write_to_disk_dir, 'depth_{}.npy'.format(id)), depth.astype(np.float32))
+            np.save(os.path.join(self.write_to_disk_dir, 'ppm_params_{}.npy'.format(id)), np.fromiter(self.ppm_params[idx].values(), dtype=np.float32))
+            np.save(os.path.join(self.write_to_disk_dir, 'point_cloud_{}.npy'.format(id)), point_cloud.astype(np.float32))
 
         return {
             'img': img,
