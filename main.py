@@ -50,7 +50,7 @@ def main(args):
     loss_type = '' # '', 'img'
 
     model_config = config['model']
-    model_config['params']['num_ppm_params'] = len(ppm_params_labels)
+    model_config['params']['num_ppm_params'] = 163
     model_config['params']['num_in_chan'] = 25
 
     model = initialize_model(config)
