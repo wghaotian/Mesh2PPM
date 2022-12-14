@@ -1,6 +1,8 @@
 import torch
 import torch.nn as nn
 import math
+from pandas import read_csv
+
 class QuatGeoLoss(nn.Module):
     """Geodesic quaternion-based loss function adapted from
     S. Mahendran, H. Ali, and R. Vidal, 3D Pose Regression using 
@@ -56,17 +58,17 @@ class QuatHyperLoss(nn.Module):
        
         # normalize quaternions
         prediction_norm = torch.norm(prediction, p=2, dim=1)
-        prediction = prediction / prediction_norm.unsqueeze(1).repeat(1, 4)
+        prediction = prediction / prediction_norm.unsqueeze(1).repeat(1, 4, 1)
 
         gr_truth_norm = torch.norm(gr_truth, p=2, dim=1)
-        gr_truth = gr_truth / gr_truth_norm.unsqueeze(1).repeat(1, 4)
+        gr_truth = gr_truth / gr_truth_norm.unsqueeze(1).repeat(1, 4, 1)
 
         # calculate cross product
         q_pred = -prediction
-        loss_x = gr_truth[:, 1] * q_pred[:, 2] - gr_truth[:, 2] * q_pred[:, 1]
-        loss_y = gr_truth[:, 2] * q_pred[:, 0] - gr_truth[:, 0] * q_pred[:, 2]
-        loss_z = gr_truth[:, 0] * q_pred[:, 1] - gr_truth[:, 1] * q_pred[:, 0]
-        loss_re = -gr_truth[:, 0] * q_pred[:, 0] - gr_truth[:, 1] * q_pred[:, 1] - gr_truth[:, 2] * q_pred[:, 2]
+        loss_x = gr_truth[:, 1, :] * q_pred[:, 2, :] - gr_truth[:, 2, :] * q_pred[:, 1, :]
+        loss_y = gr_truth[:, 2, :] * q_pred[:, 0, :] - gr_truth[:, 0, :] * q_pred[:, 2, :]
+        loss_z = gr_truth[:, 0, :] * q_pred[:, 1, :] - gr_truth[:, 1, :] * q_pred[:, 0, :]
+        loss_re = -gr_truth[:, 0, :] * q_pred[:, 0, :] - gr_truth[:, 1, :] * q_pred[:, 1, :] - gr_truth[:, 2, :] * q_pred[:, 2, :]
 
         loss_x = loss_x.unsqueeze(1)
         loss_y = loss_y.unsqueeze(1)
@@ -82,4 +84,72 @@ class QuatHyperLoss(nn.Module):
         
         loss = torch.atan2(vec_diff, real_diff) / (torch.tensor(math.pi))
 
+
+        if mask is not None:
+            count = torch.sum(mask)
+            mask = mask[:, 0, :, :].unsqueeze(1)
+            masked_loss = loss * mask
+            return torch.sum(masked_loss) / count, masked_loss
+
         return torch.mean(loss)
+
+
+class Loss():
+
+    def __init__(self, estimate_global_params:bool,geometric_loss_type:str='huber', quaternion_loss_type:str='quat_hyper') -> None:
+        """Loss function for the PPM model.
+
+        Args:
+        -----
+            geometric_loss_type (str, optional): Geometric loss type. Defaults to 'huber'.
+            quaternion_loss_type (str, optional): Quaternion loss type. Defaults to 'quat_hyper'.
+        """
+        csv_data = read_csv('./resources/PPM_params_default_v1.csv', header=None)
+        if estimate_global_params:
+            self.ppm_params_labels = list(csv_data.iloc[:,0].values)
+        else:
+            self.ppm_params_labels = list(csv_data.iloc[:,0].values)[10:]
+
+        if geometric_loss_type == 'huber':
+            self.geometric_loss = nn.HuberLoss()
+        elif geometric_loss_type == 'mse':
+            self.geometric_loss = nn.MSELoss()
+        else:
+            raise NotImplementedError('loss_fn_type %s is not implemented!' % geometric_loss_type)
+
+        if quaternion_loss_type == 'quat_geo':
+            self.quaternion_loss = QuatGeoLoss()
+        elif quaternion_loss_type == 'quat_euc':
+            self.quaternion_loss = QuatEucLoss()
+        elif quaternion_loss_type == 'quat_hyper':
+            self.quaternion_loss = QuatHyperLoss()
+        else:
+            raise NotImplementedError('loss_fn_type %s is not implemented!' % quaternion_loss_type)
+
+
+
+    def calculate(self, prediction, gr_truth) -> float:
+        """Calculate the loss.
+
+        Args:
+        -----
+            prediction (torch.Tensor): Prediction tensor.
+            gr_truth (torch.Tensor): Ground truth tensor.
+
+        Returns:
+        --------
+            float: Loss value.
+        """
+
+        geometric_idx = [i for i, s in enumerate(self.ppm_params_labels) if 'Location' in s]\
+            + [i for i, s in enumerate(self.ppm_params_labels) if 'Scale' in s]\
+            + [i for i, s in enumerate(self.ppm_params_labels) if 'Shape_key' in s]
+        quaternion_idx = [i for i, s in enumerate(self.ppm_params_labels) if 'Rotation' in s]
+
+        geometric_loss = self.geometric_loss(prediction[:, geometric_idx], gr_truth[:, geometric_idx])
+        quaternion_loss = self.quaternion_loss(torch.reshape(prediction[:, quaternion_idx], (prediction.shape[0],4,-1,)), torch.reshape(gr_truth[:, quaternion_idx], (gr_truth.shape[0],4,-1,)))
+
+        loss = geometric_loss + quaternion_loss
+
+        return loss
+
