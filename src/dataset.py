@@ -264,12 +264,13 @@ def to_tensor_and_normalize(imagepil,viewmode,ear):
 
 class SonicomDataNew(Dataset):
 
-    def __init__(self, dataset_dir):
+    def __init__(self, dataset_dir, estimate_global_params):
         self.dataset_dir = dataset_dir
         self.all_fileIDs = []
         for file in os.listdir(self.dataset_dir):
             if 'ppm_params' in file:
                 self.all_fileIDs.append(file[11:-4])
+        self.estimate_global_params = estimate_global_params
 
     def __len__(self):
         return len(self.all_fileIDs)
@@ -281,6 +282,11 @@ class SonicomDataNew(Dataset):
         depth = np.load(os.path.join(self.dataset_dir, 'depth_'+fileID+'.npy'))
         ppm_params = np.load(os.path.join(self.dataset_dir, 'ppm_params_'+fileID+'.npy'))
         pt_cloud = np.load(os.path.join(self.dataset_dir, 'point_cloud_'+fileID+'.npy'))
+
+        if self.estimate_global_params:
+            ppm_params = ppm_params
+        else:
+            ppm_params = ppm_params[10:]
 
         return {
             'img': img.astype(np.float32),

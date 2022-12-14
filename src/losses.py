@@ -1,6 +1,8 @@
 import torch
 import torch.nn as nn
 import math
+from pandas import read_csv
+
 class QuatGeoLoss(nn.Module):
     """Geodesic quaternion-based loss function adapted from
     S. Mahendran, H. Ali, and R. Vidal, 3D Pose Regression using 
@@ -91,3 +93,64 @@ class QuatHyperLoss(nn.Module):
             return torch.sum(masked_loss) / count, masked_loss
 
         return torch.mean(loss)
+
+
+class Loss():
+
+    def __init__(self, estimate_global_params:bool,geometric_loss_type:str='huber', quaternion_loss_type:str='quat_hyper') -> None:
+        """Loss function for the PPM model.
+
+        Args:
+        -----
+            geometric_loss_type (str, optional): Geometric loss type. Defaults to 'huber'.
+            quaternion_loss_type (str, optional): Quaternion loss type. Defaults to 'quat_hyper'.
+        """
+        csv_data = read_csv('./resources/PPM_params_default_v1.csv', header=None)
+        if estimate_global_params:
+            self.ppm_params_labels = list(csv_data.iloc[:,0].values)
+        else:
+            self.ppm_params_labels = list(csv_data.iloc[:,0].values)[10:]
+
+        if geometric_loss_type == 'huber':
+            self.geometric_loss = nn.HuberLoss()
+        elif geometric_loss_type == 'mse':
+            self.geometric_loss = nn.MSELoss()
+        else:
+            raise NotImplementedError('loss_fn_type %s is not implemented!' % geometric_loss_type)
+
+        if quaternion_loss_type == 'quat_geo':
+            self.quaternion_loss = QuatGeoLoss()
+        elif quaternion_loss_type == 'quat_euc':
+            self.quaternion_loss = QuatEucLoss()
+        elif quaternion_loss_type == 'quat_hyper':
+            self.quaternion_loss = QuatHyperLoss()
+        else:
+            raise NotImplementedError('loss_fn_type %s is not implemented!' % quaternion_loss_type)
+
+
+
+    def calculate(self, prediction, gr_truth) -> float:
+        """Calculate the loss.
+
+        Args:
+        -----
+            prediction (torch.Tensor): Prediction tensor.
+            gr_truth (torch.Tensor): Ground truth tensor.
+
+        Returns:
+        --------
+            float: Loss value.
+        """
+
+        geometric_idx = [i for i, s in enumerate(self.ppm_params_labels) if 'Location' in s]\
+            + [i for i, s in enumerate(self.ppm_params_labels) if 'Scale' in s]\
+            + [i for i, s in enumerate(self.ppm_params_labels) if 'Shape_key' in s]
+        quaternion_idx = [i for i, s in enumerate(self.ppm_params_labels) if 'Rotation' in s]
+
+        geometric_loss = self.geometric_loss(prediction[:, geometric_idx], gr_truth[:, geometric_idx])
+        # quaternion_loss = self.quaternion_loss(prediction[:, quaternion_idx], gr_truth[:, quaternion_idx])
+        quaternion_loss = self.geometric_loss(prediction[:, quaternion_idx], gr_truth[:, quaternion_idx])
+
+        loss = geometric_loss + quaternion_loss
+
+        return loss
