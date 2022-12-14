@@ -59,17 +59,17 @@ class QuatHyperLoss(nn.Module):
        
         # normalize quaternions
         prediction_norm = torch.norm(prediction, p=2, dim=1)
-        prediction = prediction / prediction_norm.unsqueeze(1).repeat(1, 4)
+        prediction = prediction / prediction_norm.unsqueeze(1).repeat(1, 4, 1)
 
         gr_truth_norm = torch.norm(gr_truth, p=2, dim=1)
-        gr_truth = gr_truth / gr_truth_norm.unsqueeze(1).repeat(1, 4)
+        gr_truth = gr_truth / gr_truth_norm.unsqueeze(1).repeat(1, 4, 1)
 
         # calculate cross product
         q_pred = -prediction
-        loss_x = gr_truth[:, 1] * q_pred[:, 2] - gr_truth[:, 2] * q_pred[:, 1]
-        loss_y = gr_truth[:, 2] * q_pred[:, 0] - gr_truth[:, 0] * q_pred[:, 2]
-        loss_z = gr_truth[:, 0] * q_pred[:, 1] - gr_truth[:, 1] * q_pred[:, 0]
-        loss_re = -gr_truth[:, 0] * q_pred[:, 0] - gr_truth[:, 1] * q_pred[:, 1] - gr_truth[:, 2] * q_pred[:, 2]
+        loss_x = gr_truth[:, 1, :] * q_pred[:, 2, :] - gr_truth[:, 2, :] * q_pred[:, 1, :]
+        loss_y = gr_truth[:, 2, :] * q_pred[:, 0, :] - gr_truth[:, 0, :] * q_pred[:, 2, :]
+        loss_z = gr_truth[:, 0, :] * q_pred[:, 1, :] - gr_truth[:, 1, :] * q_pred[:, 0, :]
+        loss_re = -gr_truth[:, 0, :] * q_pred[:, 0, :] - gr_truth[:, 1, :] * q_pred[:, 1, :] - gr_truth[:, 2, :] * q_pred[:, 2, :]
 
         loss_x = loss_x.unsqueeze(1)
         loss_y = loss_y.unsqueeze(1)
@@ -148,8 +148,7 @@ class Loss():
         quaternion_idx = [i for i, s in enumerate(self.ppm_params_labels) if 'Rotation' in s]
 
         geometric_loss = self.geometric_loss(prediction[:, geometric_idx], gr_truth[:, geometric_idx])
-        # quaternion_loss = self.quaternion_loss(prediction[:, quaternion_idx], gr_truth[:, quaternion_idx])
-        quaternion_loss = self.geometric_loss(prediction[:, quaternion_idx], gr_truth[:, quaternion_idx])
+        quaternion_loss = self.quaternion_loss(torch.reshape(prediction[:, quaternion_idx], (prediction.shape[0],4,-1,)), torch.reshape(gr_truth[:, quaternion_idx], (gr_truth.shape[0],4,-1,)))
 
         loss = geometric_loss + quaternion_loss
 
