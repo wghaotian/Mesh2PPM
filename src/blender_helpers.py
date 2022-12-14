@@ -272,7 +272,13 @@ class Ear:
             elif transform == "Location":
                 self.bonesLookup[line.split('-')[0]].location(line.split('-')[1].split('_')[0], line.split('_')[-1], value)
             elif transform == "Scale":
-                self.bonesLookup[line.split('-')[0]].scaling(line.split('-')[1].split('_')[0], line.split('_')[-1], value)
+                if 'Size-Bendy' in line:
+                    self.bonesLookup[line.split('-')[0]].scaling(line.split('-')[1].split('_')[0], line.split('_')[-1], value)
+                else:
+                    self.bonesLookup[line.split('-')[0]].scaling(line.split('-')[1].split('_')[0], 'X', value)
+                    self.bonesLookup[line.split('-')[0]].scaling(line.split('-')[1].split('_')[0], 'Y', value)
+                    self.bonesLookup[line.split('-')[0]].scaling(line.split('-')[1].split('_')[0], 'Z', value)
+
             elif transform == "Shape":
                 self.__shapeKey('_'.join(line.split('_')[1:]), value)
 
