@@ -84,13 +84,6 @@ class QuatHyperLoss(nn.Module):
         
         loss = torch.atan2(vec_diff, real_diff) / (torch.tensor(math.pi))
 
-
-        if mask is not None:
-            count = torch.sum(mask)
-            mask = mask[:, 0, :, :].unsqueeze(1)
-            masked_loss = loss * mask
-            return torch.sum(masked_loss) / count, masked_loss
-
         return torch.mean(loss)
 
 
