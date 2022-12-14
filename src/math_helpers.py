@@ -33,6 +33,6 @@ def hausdorff_dist(prediction, target, htype='dir'):
                 dist.append(dist_min)
             dist = np.asarray(dist, dtype=np.float32)
         case other:
-            raise NotImplementedError('type %s is not implemented!' % htype)
+            raise NotImplementedError('htype %s is not implemented!' % htype)
 
     return dist
