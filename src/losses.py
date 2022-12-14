@@ -43,10 +43,9 @@ class QuatHyperLoss(nn.Module):
     https://arxiv.org/pdf/1909.07043.pdf; https://vcl3d.github.io/HyperSphereSurfaceRegression/
 
     \param
-        input       input tensor (model's prediction)
-        target      target tensor (ground truth)
-        use_mask    set True to compute masked loss
-        mask        Binary mask tensor
+        prediction  input tensor (model's prediction)
+        gr_truth    target tensor (ground truth)
+
     \return
         Quaternion loss mean between target and input
         Quaternion loss map betweem target and input
@@ -55,7 +54,7 @@ class QuatHyperLoss(nn.Module):
     def __init__(self):
         super(QuatHyperLoss, self).__init__()
 
-    def forward(self, prediction, gr_truth, use_mask = False, mask = None):
+    def forward(self, prediction, gr_truth):
        
         # normalize quaternions
         prediction_norm = torch.norm(prediction, p=2, dim=1)
@@ -74,7 +73,6 @@ class QuatHyperLoss(nn.Module):
         loss_x = loss_x.unsqueeze(1)
         loss_y = loss_y.unsqueeze(1)
         loss_z = loss_z.unsqueeze(1)
-        # loss_xyz = torch.cat((loss_x, loss_y, loss_z), 1)
         
         # calculate dot product
         dot = loss_x * loss_x + loss_y * loss_y + loss_z * loss_z
@@ -85,6 +83,7 @@ class QuatHyperLoss(nn.Module):
         real_diff = real_diff.unsqueeze(1)
         
         loss = torch.atan2(vec_diff, real_diff) / (torch.tensor(math.pi))
+
 
         if mask is not None:
             count = torch.sum(mask)
@@ -153,3 +152,4 @@ class Loss():
         loss = geometric_loss + quaternion_loss
 
         return loss
+
