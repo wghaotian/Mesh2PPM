@@ -75,20 +75,21 @@ class DataGenerator(Dataset):
         
         return ppm_params
 
-    def __init__(self, num_ears=10, resolution=256, multi_view=True, write_to_disk=True, write_to_disk_dir='out'):
+    def __init__(self, num_ears=10, resolution=256, multi_view=True, write_to_disk=True, write_to_disk_dir='out', split_data=False):
         self.num_ears = num_ears
         self.resolution = resolution
         self.multi_view = multi_view
 
         self.write_to_disk = write_to_disk
         self.write_to_disk_dir = write_to_disk_dir
+        self.split_data = split_data
         # check if directory exists
         if not os.path.exists(self.write_to_disk_dir):
-            os.makedirs(self.write_to_disk_dir)
+            self.make_dirs(split_data)
         else:
             print('WARNING: Directory already exists. Overwriting existing files.')
             shutil.rmtree(self.write_to_disk_dir)
-            os.makedirs(self.write_to_disk_dir)
+            self.make_dirs(split_data)
         
         
         csv_data = read_csv('./resources/PPM_params_default_v1.csv', header=None)
@@ -113,7 +114,41 @@ class DataGenerator(Dataset):
         self.loc_cam_ref = np.array([0, 72, 0])
 
         self.loc_cam = self.loc_cam + self.loc_cam_ref[:,np.newaxis]
-        
+
+        if split_data:
+            self.num_train = int(self.num_ears * 0.8)
+            self.num_val = int(self.num_train  * 0.1)
+            self.num_train = self.num_train - self.num_val
+            self.num_test = self.num_ears - self.num_train - self.num_val
+
+    def make_dirs(self, split_data):
+        os.makedirs(self.write_to_disk_dir)
+
+        if split_data:
+            os.makedirs(self.write_to_disk_dir+'/train')
+            os.makedirs(self.write_to_disk_dir+'/train/img')
+            os.makedirs(self.write_to_disk_dir+'/train/depth')
+            os.makedirs(self.write_to_disk_dir+'/train/ppm_params')
+            os.makedirs(self.write_to_disk_dir+'/train/pt_clouds')
+
+            os.makedirs(self.write_to_disk_dir+'/val')
+            os.makedirs(self.write_to_disk_dir+'/val/img')
+            os.makedirs(self.write_to_disk_dir+'/val/depth')
+            os.makedirs(self.write_to_disk_dir+'/val/ppm_params')
+            os.makedirs(self.write_to_disk_dir+'/val/pt_clouds')
+
+            os.makedirs(self.write_to_disk_dir+'/test')
+            os.makedirs(self.write_to_disk_dir+'/test/img')
+            os.makedirs(self.write_to_disk_dir+'/test/depth')
+            os.makedirs(self.write_to_disk_dir+'/test/ppm_params')
+            os.makedirs(self.write_to_disk_dir+'/test/pt_clouds')
+
+        else:
+            os.makedirs(self.write_to_disk_dir+'/img')
+            os.makedirs(self.write_to_disk_dir+'/depth')
+            os.makedirs(self.write_to_disk_dir+'/ppm_params')
+            os.makedirs(self.write_to_disk_dir+'/pt_clouds')
+
     def __len__(self):
         return self.num_ears
     
@@ -148,11 +183,19 @@ class DataGenerator(Dataset):
             depth = 255 * depth 
             depth = depth.astype(np.uint8)
 
+            if idx < self.num_train and self.split_data:
+                save_dir = self.write_to_disk_dir + '/train'
+            elif idx < self.num_train + self.num_val and self.split_data:
+                save_dir = self.write_to_disk_dir + '/val'
+            elif idx < self.num_train + self.num_val + self.num_test and self.split_data:
+                save_dir = self.write_to_disk_dir + '/test'
+            else:
+                save_dir = self.write_to_disk_dir
 
-            np.save(os.path.join(self.write_to_disk_dir, 'img_{}.npy'.format(id)), img)
-            np.save(os.path.join(self.write_to_disk_dir, 'depth_{}.npy'.format(id)), depth)
-            np.save(os.path.join(self.write_to_disk_dir, 'ppm_params_{}.npy'.format(id)), np.fromiter(self.ppm_params[idx].values(), dtype=np.float32))
-            np.save(os.path.join(self.write_to_disk_dir, 'point_cloud_{}.npy'.format(id)), point_cloud.astype(np.float32))
+            np.save(os.path.join(save_dir+'/img', 'img_{}.npy'.format(id)), img)
+            np.save(os.path.join(save_dir+'/depth', 'depth_{}.npy'.format(id)), depth)
+            np.save(os.path.join(save_dir+'/ppm_params', 'ppm_params_{}.npy'.format(id)), np.fromiter(self.ppm_params[idx].values(), dtype=np.float32))
+            np.save(os.path.join(save_dir+'/pt_clouds', 'point_cloud_{}.npy'.format(id)), point_cloud.astype(np.float32))
 
         return {
             'img': img,
@@ -162,7 +205,7 @@ class DataGenerator(Dataset):
         }
 
 def main():
-    dataset = DataGenerator()
+    dataset = DataGenerator(num_ears=20,split_data=True)
     data = DataLoader(dataset, batch_size=1, shuffle=False)
 
     for i, d in enumerate(tqdm.tqdm(data)):
