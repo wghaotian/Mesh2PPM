@@ -160,3 +160,4 @@ models_all_params
 *.mat
 
 resources/tmp
+out

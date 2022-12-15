@@ -10,7 +10,7 @@ import numpy as np
 import sys
 from pandas import read_csv
 
-from src.dataset import SonicomDataNew
+from src.dataset import SonicomData, EarDataset
 from src.losses import Loss
 from src.helper import initialize_model, initialize_optimizer, check_available_device, load_model_weights
 from src.tensorboard_helpers import create_barplots
@@ -45,8 +45,8 @@ def main(args):
 
     training_params = config['training']
     label_list = config['model']['params']['label_list']
-    semicom_train_data = SonicomDataNew(**config['datasets']['train'], estimate_global_params=estimate_global_params)
-    semicom_val_data = SonicomDataNew(**config['datasets']['val'], estimate_global_params=estimate_global_params)
+    semicom_train_data = EarDataset(**config['datasets']['train'], estimate_global_params=estimate_global_params)
+    semicom_val_data = EarDataset(**config['datasets']['val'], estimate_global_params=estimate_global_params)
     train_dataset = DataLoader(semicom_train_data, batch_size=training_params['num_batch'], shuffle=True)
     val_dataset = DataLoader(semicom_val_data, batch_size=training_params['num_batch'], shuffle=False)    
     
