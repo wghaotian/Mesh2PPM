@@ -262,14 +262,17 @@ def to_tensor_and_normalize(imagepil,viewmode,ear):
 
     return ChosenTransforms(imagepil)
 
-class SonicomDataNew(Dataset):
+class EarDataset(Dataset):
 
-    def __init__(self, dataset_dir, estimate_global_params):
+    def __init__(self, dataset_dir, estimate_global_params, depth=False, point_cloud=False):
         self.dataset_dir = dataset_dir
         self.all_fileIDs = []
         for file in os.listdir(self.dataset_dir+'/ppm_params'):
             self.all_fileIDs.append(file[11:-4])
         self.estimate_global_params = estimate_global_params
+
+        self.depth = depth
+        self.point_cloud = point_cloud
 
     def __len__(self):
         return len(self.all_fileIDs)
@@ -277,24 +280,27 @@ class SonicomDataNew(Dataset):
     def __getitem__(self, idx):
         fileID = self.all_fileIDs[idx]
 
-        img = np.load(os.path.join(self.dataset_dir+'/img', 'img_'+fileID+'.npy'))
-        depth = np.load(os.path.join(self.dataset_dir+'/depth', 'depth_'+fileID+'.npy'))
-        ppm_params = np.load(os.path.join(self.dataset_dir+'/ppm_params', 'ppm_params_'+fileID+'.npy'))
-        pt_cloud = np.load(os.path.join(self.dataset_dir+'/pt_clouds', 'point_cloud_'+fileID+'.npy'))
+        out = {}
 
+        img = np.load(os.path.join(self.dataset_dir+'/img', 'img_'+fileID+'.npy'))
         if img.dtype == np.uint8:
             img = img.astype(np.float32) / 255.0
-        if depth.dtype == np.uint8:
-            depth = depth.astype(np.float32) / 255.0
+        out['img'] = img.astype(np.float32)
 
+        ppm_params = np.load(os.path.join(self.dataset_dir+'/ppm_params', 'ppm_params_'+fileID+'.npy'))
         if self.estimate_global_params:
             ppm_params = ppm_params
         else:
             ppm_params = ppm_params[10:]
+        out['ppm_params'] = ppm_params.astype(np.float32)
 
-        return {
-            'img': img.astype(np.float32),
-            'depth': depth.astype(np.float32),
-            'ppm_params': ppm_params.astype(np.float32),
-            'pt_cloud': pt_cloud.astype(np.float32),
-        }
+        if self.point_cloud:
+            pt_cloud = np.load(os.path.join(self.dataset_dir+'/pt_clouds', 'point_cloud_'+fileID+'.npy'))
+            out['pt_cloud'] = pt_cloud.astype(np.float32)
+        if self.depth:
+            depth = np.load(os.path.join(self.dataset_dir+'/depth', 'depth_'+fileID+'.npy'))
+            if depth.dtype == np.uint8:
+                depth = depth.astype(np.float32) / 255.0
+            out['depth'] = depth.astype(np.float32)
+
+        return out
