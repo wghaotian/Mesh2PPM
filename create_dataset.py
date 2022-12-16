@@ -25,24 +25,15 @@ class DataGenerator(Dataset):
                 if i < 10:
                     params[param_label] = self.ppm_params_default[i]
                 elif param_label in ['Shape_key_Crus_helicis-Prominence', 'Shape_key_Fossa_triangularis-Depth', 'Shape_key_Tragus-Upper_dent', 'Shape_key_Ear_canal-Diameter']:
-                    min = -1.0
-                    max = 1.0
-                    mean = 0.0
-                    std = .25
-                    params[param_label] = truncnorm.rvs((min - mean)/std, (max - mean)/std, loc=mean, scale=std)
+                    params[param_label] = rng.uniform(-.1, .1)
                 elif param_label in ['Shape_key_Cavum_conchae-Depth']:
-                    min = -.5
-                    max = 1.0
-                    mean = 0.0
-                    std = .25
-                    params[param_label] = truncnorm.rvs((min - mean)/std, (max - mean)/std, loc=mean, scale=std)
+                    params[param_label] = rng.uniform(-.15, .15)
                 elif 'Shape_key' in param_label:
-                    while True:
-                        params[param_label] = rng.rayleigh(0.09)
-                        if params[param_label] < 1.0:
-                            break
-                elif 'Location' in param_label or 'Scale' in param_label:
-                    params[param_label] = self.ppm_params_default[i] + rng.normal(0,0.25)
+                    params[param_label] = rng.uniform(0, .2)
+                elif 'Location' in param_label:
+                    params[param_label] = self.ppm_params_default[i] + rng.normal(-.25,.25)
+                elif 'Scale' in param_label:
+                    params[param_label] = self.ppm_params_default[i] + rng.normal(-.1,.1)
                 elif 'Rotation' and 'W' in param_label:
                     # q = Quaternion.random()
                     theta_x = np.deg2rad(rng.uniform(-30, 30))
@@ -205,7 +196,7 @@ class DataGenerator(Dataset):
         }
 
 def main():
-    dataset = DataGenerator(num_ears=20,split_data=True)
+    dataset = DataGenerator(num_ears=1000, write_to_disk_dir='dataset1000', split_data=True)
     data = DataLoader(dataset, batch_size=1, shuffle=False)
 
     for i, d in enumerate(tqdm.tqdm(data)):
