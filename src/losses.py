@@ -145,15 +145,17 @@ class Loss():
             float: Loss value.
         """
 
-        geometric_idx = [i for i, s in enumerate(self.ppm_params_labels) if 'Location' in s]\
-            + [i for i, s in enumerate(self.ppm_params_labels) if 'Scale' in s]\
-            + [i for i, s in enumerate(self.ppm_params_labels) if 'Shape_key' in s]
-        quaternion_idx = [i for i, s in enumerate(self.ppm_params_labels) if 'Rotation' in s]
+        location_idx = [i for i, s in enumerate(self.ppm_params_labels) if 'Location' in s]
+        scale_idx = [i for i, s in enumerate(self.ppm_params_labels) if 'Scale' in s]
+        shape_key_idx = [i for i, s in enumerate(self.ppm_params_labels) if 'Shape_key' in s]
+        rotation_idx = [i for i, s in enumerate(self.ppm_params_labels) if 'Rotation' in s]
 
-        geometric_loss = self.geometric_loss(prediction[:, geometric_idx], gr_truth[:, geometric_idx])
-        quaternion_loss = self.quaternion_loss(torch.reshape(prediction[:, quaternion_idx], (prediction.shape[0],4,-1,)), torch.reshape(gr_truth[:, quaternion_idx], (gr_truth.shape[0],4,-1,)))
+        location_loss = self.geometric_loss(prediction[:, location_idx], gr_truth[:, location_idx])
+        scale_loss = self.geometric_loss(prediction[:, scale_idx], gr_truth[:, scale_idx])
+        shape_key_loss = self.geometric_loss(prediction[:, shape_key_idx], gr_truth[:, shape_key_idx])
+        rotation_loss = self.quaternion_loss(torch.reshape(prediction[:, rotation_idx], (prediction.shape[0],4,-1,)), torch.reshape(gr_truth[:, rotation_idx], (gr_truth.shape[0],4,-1,)))
 
-        loss = geometric_loss + quaternion_loss
+        loss = location_loss + scale_loss + shape_key_loss + rotation_loss
 
         return loss
 
