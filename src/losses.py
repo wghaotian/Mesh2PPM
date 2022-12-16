@@ -63,23 +63,28 @@ class QuatHyperLoss(nn.Module):
         gr_truth_norm = torch.norm(gr_truth, p=2, dim=1)
         gr_truth = gr_truth / gr_truth_norm.unsqueeze(1).repeat(1, 4, 1)
 
-        # calculate cross product
         q_pred = -prediction
+
+        # calculate dot product
+        # loss_re = -gr_truth[:,0,:]*q_pred[:,0,:] - gr_truth[:,1,:]*q_pred[:,1,:] - gr_truth[:,2,:]*q_pred[:,2,:] - gr_truth[:,3,:]*q_pred[:,3,:]
+        loss_re = gr_truth[:,0,:]*q_pred[:,0,:] - gr_truth[:,1,:]*q_pred[:,1,:] - gr_truth[:,2,:]*q_pred[:,2,:] - gr_truth[:,3,:]*q_pred[:,3,:]
+
+        # calculate cross product
         # loss_x = gr_truth[:, 2, :]*q_pred[:, 3, :] - gr_truth[:, 3, :]*q_pred[:, 2, :]
         # loss_y = gr_truth[:, 3, :]*q_pred[:, 1, :] - gr_truth[:, 1, :]*q_pred[:, 3, :]
         # loss_z = gr_truth[:, 1, :]*q_pred[:, 2, :] - gr_truth[:, 2, :]*q_pred[:, 1, :]
-        # loss_xyz = torch.cat((loss_x, loss_y, loss_z), 1)
-        loss_cross = torch.cross(gr_truth[:,1:4], q_pred[:,1:4], dim=1)
 
-        # calculate dot product
-        loss_re = -gr_truth[:,0,:]*q_pred[:,0,:] - gr_truth[:,1,:]*q_pred[:,1,:] - gr_truth[:,2,:]*q_pred[:,2,:] - gr_truth[:,3,:]*q_pred[:,3,:]
+        loss_x = gr_truth[:, 0, :]*q_pred[:, 1, :] + q_pred[:, 0, :]*gr_truth[:, 1, :] + gr_truth[:, 2, :]*q_pred[:, 3, :] - gr_truth[:, 3, :]*q_pred[:, 2, :]
+        loss_y = gr_truth[:, 0, :]*q_pred[:, 2, :] + q_pred[:, 0, :]*gr_truth[:, 2, :] + gr_truth[:, 3, :]*q_pred[:, 1, :] - gr_truth[:, 1, :]*q_pred[:, 3, :]
+        loss_z = gr_truth[:, 0, :]*q_pred[:, 3, :] + q_pred[:, 0, :]*gr_truth[:, 3, :] + gr_truth[:, 1, :]*q_pred[:, 2, :] - gr_truth[:, 2, :]*q_pred[:, 1, :]
+        # loss_cross = torch.cross(gr_truth[:,1:4], q_pred[:,1:4], dim=1)
 
-        # loss_x = loss_x.unsqueeze(1)
-        # loss_y = loss_y.unsqueeze(1)
-        # loss_z = loss_z.unsqueeze(1)
-        loss_x = loss_cross[:, 0].unsqueeze(1)
-        loss_y = loss_cross[:, 1].unsqueeze(1)
-        loss_z = loss_cross[:, 2].unsqueeze(1)    
+        loss_x = loss_x.unsqueeze(1)
+        loss_y = loss_y.unsqueeze(1)
+        loss_z = loss_z.unsqueeze(1)
+        # loss_x = loss_cross[:, 0].unsqueeze(1)
+        # loss_y = loss_cross[:, 1].unsqueeze(1)
+        # loss_z = loss_cross[:, 2].unsqueeze(1)
 
         dot = loss_x*loss_x + loss_y*loss_y + loss_z*loss_z
         eps = torch.ones_like(dot)*1e-8
