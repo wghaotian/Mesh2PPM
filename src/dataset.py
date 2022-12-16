@@ -264,12 +264,13 @@ def to_tensor_and_normalize(imagepil,viewmode,ear):
 
 class SonicomDataNew(Dataset):
 
-    def __init__(self, dataset_dir):
+    def __init__(self, dataset_dir, estimate_global_params):
         self.dataset_dir = dataset_dir
         self.all_fileIDs = []
         for file in os.listdir(self.dataset_dir):
             if 'ppm_params' in file:
                 self.all_fileIDs.append(file[11:-4])
+        self.estimate_global_params = estimate_global_params
 
     def __len__(self):
         return len(self.all_fileIDs)
@@ -282,49 +283,19 @@ class SonicomDataNew(Dataset):
         ppm_params = np.load(os.path.join(self.dataset_dir, 'ppm_params_'+fileID+'.npy'))
         pt_cloud = np.load(os.path.join(self.dataset_dir, 'point_cloud_'+fileID+'.npy'))
 
+        if img.dtype == np.uint8:
+            img = img.astype(np.float32) / 255.0
+        if depth.dtype == np.uint8:
+            depth = depth.astype(np.float32) / 255.0
+
+        if self.estimate_global_params:
+            ppm_params = ppm_params
+        else:
+            ppm_params = ppm_params[10:]
+
         return {
-            'img': img,
-            'depth': depth,
-            'ppm_params': ppm_params,
-            'pt_cloud': pt_cloud
+            'img': img.astype(np.float32),
+            'depth': depth.astype(np.float32),
+            'ppm_params': ppm_params.astype(np.float32),
+            'pt_cloud': pt_cloud.astype(np.float32),
         }
-
-
-if __name__ == '__main__':
-    import random
-    import shutil
-    import tqdm
-
-    dataset_dir = '/Volumes/SONICOM/data'
-    all_fileIDs = []
-    for file in os.listdir(dataset_dir):
-        if 'ppm_params' in file:
-            all_fileIDs.append(file[11:-4])
-
-    train_ids =  set(random.sample(all_fileIDs, np.ceil(len(all_fileIDs)*0.8).astype(int)))
-    test_ids = set(all_fileIDs) - train_ids
-    val_ids = set(random.sample(list(test_ids), np.ceil(len(test_ids)*0.2).astype(int)))
-    test_ids = test_ids - val_ids
-
-    train_ids = list(train_ids)
-    val_ids = list(val_ids)
-    test_ids = list(test_ids)
-
-    os.mkdir('/Volumes/SONICOM/data_new')
-    os.mkdir('/Volumes/SONICOM/data_new/train')
-    os.mkdir('/Volumes/SONICOM/data_new/val')
-    os.mkdir('/Volumes/SONICOM/data_new/test')
-    for fileID in tqdm.tqdm(train_ids):
-        for file in os.listdir(dataset_dir):
-            if fileID in file:
-                shutil.copy(os.path.join(dataset_dir, file), '/Volumes/SONICOM/data_new/train')
-
-    for fileID in tqdm.tqdm(val_ids):
-        for file in os.listdir(dataset_dir):
-            if fileID in file:
-                shutil.copy(os.path.join(dataset_dir, file), '/Volumes/SONICOM/data_new/val')
-
-    for fileID in tqdm.tqdm(test_ids):
-        for file in os.listdir(dataset_dir):
-            if fileID in file:
-                shutil.copy(os.path.join(dataset_dir, file), '/Volumes/SONICOM/data_new/test')

@@ -10,8 +10,8 @@ import numpy as np
 import sys
 from pandas import read_csv
 
-from src.dataset import SonicomData
-from src.losses import QuatGeoLoss, QuatEucLoss, QuatHyperLoss
+from src.dataset import SonicomDataNew
+from src.losses import Loss
 from src.helper import initialize_model, initialize_optimizer, check_available_device, load_model_weights
 from src.tensorboard_helpers import create_barplots
 from src.blender_helpers import Ear
@@ -35,24 +35,28 @@ def main(args):
     tb_writer = SummaryWriter('{}'.format(training_params['general_results_dir']+'/logs'))
     model_weight_dir = training_params['general_results_dir'] + '/model_weights'
 
+
+    estimate_global_params = False
+    ppm_params_labels = read_csv('./resources/PPM_params_default_v1.csv', header=None).iloc[:,0].values
+    if estimate_global_params:
+        ppm_params_labels = list(ppm_params_labels)
+    else:
+        ppm_params_labels = list(ppm_params_labels)[10:]
+
     training_params = config['training']
     label_list = config['model']['params']['label_list']
-    semicom_train_data = SonicomDataNew(**config['datasets']['train'])
-    semicom_val_data = SonicomDataNew(**config['datasets']['val'])
+    semicom_train_data = SonicomDataNew(**config['datasets']['train'], estimate_global_params=estimate_global_params)
+    semicom_val_data = SonicomDataNew(**config['datasets']['val'], estimate_global_params=estimate_global_params)
     train_dataset = DataLoader(semicom_train_data, batch_size=training_params['num_batch'], shuffle=True)
     val_dataset = DataLoader(semicom_val_data, batch_size=training_params['num_batch'], shuffle=False)    
-
-    ppm_params_labels = read_csv('./resources/PPM_params_default_v1.csv', header=None).iloc[:,0].values
     
     val_freq = training_params['val_freq']
 
-    mat = MatlabInterface(global_config['MatlabExecutablePath'])
-
-    loss_fn_type = 'quat_hyper' # '', 'mse', 'huber', 'quat_geo', 'quat_euc', 'quat_hyper'
-    loss_type = '' # '', 'img'
-
     model_config = config['model']
-    model_config['params']['num_ppm_params'] = len(ppm_params_labels)
+    if estimate_global_params:
+        model_config['params']['num_ppm_params'] = 163
+    else:
+        model_config['params']['num_ppm_params'] = 153
     model_config['params']['num_in_chan'] = 25
 
     model = initialize_model(config)
@@ -69,6 +73,8 @@ def main(args):
     val_mse = np.nan
     val_rmse = np.nan
 
+    loss = Loss(estimate_global_params=estimate_global_params)
+
     while epoch in range(training_params['num_epochs']):
         print('EPOCH {}:'.format(epoch + 1))
 
@@ -79,24 +85,10 @@ def main(args):
         train_mse = np.zeros((len(train_dataset), len(ppm_params_labels)))
         train_rmse = np.zeros((len(train_dataset), len(ppm_params_labels)))
         train_mae = np.zeros((len(train_dataset), len(ppm_params_labels)))
-        
-        match loss_fn_type: 
-            case 'mse':
-                loss_fn = nn.MSELoss()
-            case 'huber':
-                loss_fn = nn.HuberLoss()
-            case 'quat_geo':
-                loss_fn = QuatGeoLoss()
-            case 'quat_euc':
-                loss_fn = QuatEucLoss()
-            case 'quat_hyper':
-                loss_fn = QuatHyperLoss()
-            case other:
-                raise NotImplementedError('loss_fn_type %s is not implemented!' % loss_fn_type)
 
         for i, batch in enumerate(tqdm(train_dataset)):
-            data = batch['img'].to(torch.float32).to(device)
-            gr_truth = batch['ppm_params'].to(torch.float32).to(device)
+            data = batch['img'].to(device)
+            gr_truth = batch['ppm_params'].to(device)
             
             if epoch == 0:
                 # add model description to tensorboard
@@ -104,25 +96,12 @@ def main(args):
                 tb_writer.flush()
 
             prediction = model(data)
-            if loss_type == 'img':
-                gr_truth_img = batch['img']
-                
-                if len(label_list) > 0:
-                    prediction_full = batch['all_labels']
-                    prediction_full[:,semicom_train_data.label_index] = prediction.cpu().detach()
-                else:
-                    prediction_full = prediction.cpu().detach()
-                
-                prediction_img = mat.create_img_from_ppm(prediction_full.numpy())
+            train_loss = loss.calculate(prediction, gr_truth)
 
-                loss = loss_fn(prediction_img.to(torch.float32).requires_grad_().to(device), gr_truth_img.to(torch.float32).requires_grad_().to(device))
-            else:
-                loss = loss_fn(prediction, gr_truth)
-
-            running_loss[i] = loss.item()
+            running_loss[i] = train_loss.item()
 
             optimizer.zero_grad()
-            loss.backward()
+            train_loss.backward()
             optimizer.step()
 
             with torch.no_grad():
@@ -172,14 +151,13 @@ def main(args):
                 val_rmse = np.zeros((len(val_dataset), len(ppm_params_labels)))
                 val_mae = np.zeros((len(val_dataset), len(ppm_params_labels)))
                 for i, batch in enumerate(tqdm(val_dataset)):
-                    data = batch['img'].to(torch.float32).to(device)
-                    gr_truth = batch['ppm_params'].to(torch.float32).to(device)
+                    data = batch['img'].to(device)
+                    gr_truth = batch['ppm_params'].to(device)
 
                     prediction = model(data)
-                    vloss = loss_fn(prediction, gr_truth)
+                    val_loss = loss.calculate(prediction, gr_truth)
                         
-
-                    running_vloss[i] = vloss.item()
+                    running_vloss[i] = val_loss.item()
 
                     for param_i, param_description in enumerate(ppm_params_labels):
                         # Calculate error measures
