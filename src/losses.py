@@ -195,7 +195,7 @@ class CoVWeightingLoss(BaseLoss):
             self.device)
         self.running_std_l = None
 
-    def forward(self, pred, target):
+    def forward(self, pred, target, return_alphas=False):
         # Retrieve the unweighted losses.
         unweighted_losses = super(CoVWeightingLoss, self).forward(pred, target)
         # Put the losses in a list. Just for computing the weights.
@@ -249,6 +249,8 @@ class CoVWeightingLoss(BaseLoss):
         # Get the weighted losses and perform a standard back-pass.
         weighted_losses = [self.alphas[i] * unweighted_losses[i] for i in range(len(unweighted_losses))]
         loss = sum(weighted_losses)
+        if return_alphas:
+            return loss, self.alphas
         return loss
 
 
@@ -269,6 +271,6 @@ class Loss(BaseLoss):
         --------
             float: Loss value.
         """
-        loss = torch.sum(super(Loss, self).forward(prediction, gr_truth))
+        losses = torch.tensor(super(CoVWeightingLoss, self).forward(pred, target), requires_grad=False).to(self.device)
 
-        return loss
+        return torch.sum(losses)

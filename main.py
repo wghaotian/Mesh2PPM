@@ -73,24 +73,34 @@ def main(args):
     val_mse = np.nan
     val_rmse = np.nan
 
-    loss = CoVWeightingLoss(device,
+    loss_fct_type = config['loss']['type']
+
+    if loss_fct_type == 'cov_weighting':
+        loss = CoVWeightingLoss(device,
                             estimate_global_params,
                             'huber',
                             'quat_hyper',
                             '',
                             1)
+        if epoch > 0:
+            raise AssertionError('Loss function type needs to start with epoch 0')
+    else:
+        raise NotImplementedError(f'Loss function {loss_fct_type} is not implemented') 
 
     while epoch in range(training_params['num_epochs']):
         print('EPOCH {}:'.format(epoch + 1))
 
         # train the model
         model.train(True)
-        loss.to_train()
+        if loss_fct_type == 'cov_weighting':
+            loss.to_train()
 
         running_loss = np.zeros(len(train_dataset))
         train_mse = np.zeros((len(train_dataset), len(ppm_params_labels)))
         train_rmse = np.zeros((len(train_dataset), len(ppm_params_labels)))
         train_mae = np.zeros((len(train_dataset), len(ppm_params_labels)))
+
+        avg_alphas = []
 
         for i, batch in enumerate(tqdm(train_dataset)):
             data = batch['img'].to(device)
@@ -102,7 +112,11 @@ def main(args):
                 tb_writer.flush()
 
             prediction = model(data)
-            train_loss = loss(prediction, gr_truth)
+            if loss_fct_type == 'cov_weighting':
+                train_loss, alphas = loss(prediction, gr_truth, return_alphas=True)
+                avg_alphas.append(alphas.cpu().numpy())
+            else:
+                train_loss = loss(prediction, gr_truth)
 
             running_loss[i] = train_loss.item()
 
@@ -130,6 +144,14 @@ def main(args):
                     tb_writer.add_image('train/prediction', prediction_img, epoch + 1, dataformats='HW')
                     tb_writer.add_image('train/ground_truth', data.cpu().numpy()[0][12], epoch + 1, dataformats='HW')
     
+        if loss_fct_type == 'cov_weighting':
+            avg_alphas = np.stack(avg_alphas).mean(axis=0)
+            tb_writer.add_scalars('Alphas',
+                                { 'alpha 1' : avg_alphas[0],
+                                'alpha 2' : avg_alphas[1],
+                                'alpha 3' : avg_alphas[2],
+                                'alpha 4' : avg_alphas[3],},
+                                epoch + 1)
 
         train_mse = np.mean(train_mse, axis=0)
         train_rmse = np.mean(train_rmse, axis=0)
@@ -147,7 +169,8 @@ def main(args):
         print('Training Loss: {:.4f}'.format(avg_train_loss))
 
         model.eval()
-        loss.to_eval()
+        if loss_fct_type == 'cov_weighting':
+            loss.to_eval()
 
         # validate model
         if epoch % val_freq == 0:
@@ -232,6 +255,7 @@ def main(args):
             'val_rmse': val_rmse,
             'val_mae': val_mae,
             'label_list': label_list,
+            'loss_fct_type': loss_fct_type,
             }, '{}/model_epoch_{}.pt'.format(model_weight_dir, epoch+1))
 
         epoch += 1
