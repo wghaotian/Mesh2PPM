@@ -3,13 +3,14 @@ import torch.nn as nn
 import math
 from pandas import read_csv
 
+
 class QuatGeoLoss(nn.Module):
     """Geodesic quaternion-based loss function adapted from
-    S. Mahendran, H. Ali, and R. Vidal, 3D Pose Regression using 
-    Convolutional Neural Networks. arXiv, 2017. 
+    S. Mahendran, H. Ali, and R. Vidal, 3D Pose Regression using
+    Convolutional Neural Networks. arXiv, 2017.
     doi: 10.48550/ARXIV.1708.05628."""
 
-    def __init__(self):     
+    def __init__(self):
         super(QuatGeoLoss, self).__init__()
 
     def forward(self, prediction, gr_truth):
@@ -18,11 +19,12 @@ class QuatGeoLoss(nn.Module):
 
         return torch.mean(loss)
 
+
 class QuatEucLoss(nn.Module):
     """Euclidian quaternion-based loss function adapted from
-    A. Kendall and R. Cipolla, “Geometric Loss Functions for Camera 
-    Pose Regression with Deep Learning,” in 2017 IEEE Conference on 
-    Computer Vision and Pattern Recognition (CVPR), 2017, pp. 6555–6564. 
+    A. Kendall and R. Cipolla, “Geometric Loss Functions for Camera
+    Pose Regression with Deep Learning,” in 2017 IEEE Conference on
+    Computer Vision and Pattern Recognition (CVPR), 2017, pp. 6555–6564.
     doi: 10.1109/CVPR.2017.694."""
 
     def __init__(self):
@@ -30,11 +32,12 @@ class QuatEucLoss(nn.Module):
 
     def forward(self, prediction, gr_truth):
         prediction_norm = torch.norm(prediction, p=2, dim=1)
-        gr_truth_norm = torch.norm(gr_truth, p=2, dim=1)      
+        gr_truth_norm = torch.norm(gr_truth, p=2, dim=1)
 
         loss = torch.norm( gr_truth/gr_truth_norm.unsqueeze(1).repeat(1, 4) - prediction/prediction_norm.unsqueeze(1).repeat(1, 4), dim=1, p=2 )
 
         return torch.mean(loss)
+
 
 class QuatHyperLoss(nn.Module):
     """
@@ -55,7 +58,7 @@ class QuatHyperLoss(nn.Module):
         super(QuatHyperLoss, self).__init__()
 
     def forward(self, prediction, gr_truth):
-       
+
         # normalize quaternions
         prediction_norm = torch.norm(prediction, p=2, dim=1)
         prediction = prediction / prediction_norm.unsqueeze(1).repeat(1, 4, 1)
@@ -92,22 +95,26 @@ class QuatHyperLoss(nn.Module):
         vec_diff = torch.sqrt(torch.max(dot, eps))
         # real_diff = torch.sign(loss_re)*torch.abs(loss_re)
         real_diff = loss_re.unsqueeze(1)
-        
+
         loss = torch.atan2(vec_diff, real_diff) / (torch.tensor(math.pi))
 
         return torch.mean(loss)
 
 
-class Loss():
+class BaseLoss(nn.modules.Module):
 
-    def __init__(self, estimate_global_params:bool,geometric_loss_type:str='huber', quaternion_loss_type:str='quat_hyper') -> None:
-        """Loss function for the PPM model.
+    def __init__(self, device, estimate_global_params, geometric_loss_type, quaternion_loss_type):
+        super(BaseLoss, self).__init__()
+        self.device = device
 
-        Args:
-        -----
-            geometric_loss_type (str, optional): Geometric loss type. Defaults to 'huber'.
-            quaternion_loss_type (str, optional): Quaternion loss type. Defaults to 'quat_hyper'.
-        """
+        self.n = 4
+        self.train = False
+
+        # Record the weights.
+        self.num_losses = 4
+        self.alphas = torch.zeros((self.num_losses,), requires_grad=False).type(torch.FloatTensor).to(self.device)
+
+
         csv_data = read_csv('./resources/PPM_params_default_v1.csv', header=None)
         if estimate_global_params:
             self.ppm_params_labels = list(csv_data.iloc[:,0].values)
@@ -130,9 +137,129 @@ class Loss():
         else:
             raise NotImplementedError('loss_fn_type %s is not implemented!' % quaternion_loss_type)
 
+    def to_eval(self):
+        self.train = False
+
+    def to_train(self):
+        self.train = True
+
+    def forward(self, pred, target):
+        """ Computes the basic loss functions, without combining the components
+            into the full objective yet. The loss wrappers take care of those.
+            The predictions can either be a tuple of multi-scaled disps (as in Godard's MonoDepth)
+            or a single disparity.
+            According to our paper 'On the Benefit of Adversarial Learning for Monocular Depth Estimation'
+            performance using a single full-scale disparity yields slightly better performance.
+        Args:
+            pred    [disp1, disp2, disp3, disp4] OR disp
+            target  [left, right]
+        Return:
+            (float): The loss
+        """
+        location_idx = [i for i, s in enumerate(self.ppm_params_labels) if 'Location' in s]
+        scale_idx = [i for i, s in enumerate(self.ppm_params_labels) if 'Scale' in s]
+        shape_key_idx = [i for i, s in enumerate(self.ppm_params_labels) if 'Shape_key' in s]
+        rotation_idx = [i for i, s in enumerate(self.ppm_params_labels) if 'Rotation' in s]
+
+        location_loss = self.geometric_loss(pred[:, location_idx], target[:, location_idx])
+        scale_loss = self.geometric_loss(pred[:, scale_idx], target[:, scale_idx])
+        shape_key_loss = self.geometric_loss(pred[:, shape_key_idx], target[:, shape_key_idx])
+        rotation_loss = self.quaternion_loss(torch.reshape(pred[:, rotation_idx], (pred.shape[0],4,-1,)), torch.reshape(target[:, rotation_idx], (target.shape[0],4,-1,)))
+
+        return [location_loss, scale_loss, shape_key_loss, rotation_loss]
 
 
-    def calculate(self, prediction, gr_truth) -> float:
+class CoVWeightingLoss(BaseLoss):
+
+    """
+        Wrapper of the BaseLoss which weighs the losses to the Cov-Weighting method,
+        where the statistics are maintained through Welford's algorithm. But now for 32 losses.
+    """
+
+    def __init__(self, device, estimate_global_params, geometric_loss_type, quaternion_loss_type, mean_sort, mean_decay_param):
+        super(CoVWeightingLoss, self).__init__(device, estimate_global_params, geometric_loss_type, quaternion_loss_type)
+
+        # How to compute the mean statistics: Full mean or decaying mean.
+        self.mean_decay = True if mean_sort == 'decay' else False
+        self.mean_decay_param = mean_decay_param
+
+        self.current_iter = -1
+        self.alphas = torch.zeros((self.num_losses,), requires_grad=False).type(torch.FloatTensor).to(self.device)
+
+        # Initialize all running statistics at 0.
+        self.running_mean_L = torch.zeros((self.num_losses,), requires_grad=False).type(torch.FloatTensor).to(
+            self.device)
+        self.running_mean_l = torch.zeros((self.num_losses,), requires_grad=False).type(torch.FloatTensor).to(
+            self.device)
+        self.running_S_l = torch.zeros((self.num_losses,), requires_grad=False).type(torch.FloatTensor).to(
+            self.device)
+        self.running_std_l = None
+
+    def forward(self, pred, target, return_alphas=False):
+        # Retrieve the unweighted losses.
+        unweighted_losses = super(CoVWeightingLoss, self).forward(pred, target)
+        # Put the losses in a list. Just for computing the weights.
+        L = torch.tensor(unweighted_losses, requires_grad=False).to(self.device)
+
+        # If we are doing validation, we would like to return an unweighted loss be able
+        # to see if we do not overfit on the training set.
+        if not self.train:
+            return torch.sum(L)
+
+        # Increase the current iteration parameter.
+        self.current_iter += 1
+        # If we are at the zero-th iteration, set L0 to L. Else use the running mean.
+        L0 = L.clone() if self.current_iter == 0 else self.running_mean_L
+        # Compute the loss ratios for the current iteration given the current loss L.
+        l = L / L0
+
+        # If we are in the first iteration set alphas to all 1/32
+        if self.current_iter <= 1:
+            self.alphas = torch.ones((self.num_losses,), requires_grad=False).type(torch.FloatTensor).to(
+                self.device) / self.num_losses
+        # Else, apply the loss weighting method.
+        else:
+            ls = self.running_std_l / self.running_mean_l
+            self.alphas = ls / torch.sum(ls)
+
+        # Apply Welford's algorithm to keep running means, variances of L,l. But only do this throughout
+        # training the model.
+        # 1. Compute the decay parameter the computing the mean.
+        if self.current_iter == 0:
+            mean_param = 0.0
+        elif self.current_iter > 0 and self.mean_decay:
+            mean_param = self.mean_decay_param
+        else:
+            mean_param = (1. - 1 / (self.current_iter + 1))
+
+        # 2. Update the statistics for l
+        x_l = l.clone().detach()
+        new_mean_l = mean_param * self.running_mean_l + (1 - mean_param) * x_l
+        self.running_S_l += (x_l - self.running_mean_l) * (x_l - new_mean_l)
+        self.running_mean_l = new_mean_l
+
+        # The variance is S / (t - 1), but we have current_iter = t - 1
+        running_variance_l = self.running_S_l / (self.current_iter + 1)
+        self.running_std_l = torch.sqrt(running_variance_l + 1e-8)
+
+        # 3. Update the statistics for L
+        x_L = L.clone().detach()
+        self.running_mean_L = mean_param * self.running_mean_L + (1 - mean_param) * x_L
+
+        # Get the weighted losses and perform a standard back-pass.
+        weighted_losses = [self.alphas[i] * unweighted_losses[i] for i in range(len(unweighted_losses))]
+        loss = sum(weighted_losses)
+        if return_alphas:
+            return loss, self.alphas
+        return loss
+
+
+class Loss(BaseLoss):
+
+    def __init__(self, device, estimate_global_params, geometric_loss_type, quaternion_loss_type):
+        super(CoVWeightingLoss, self).__init__(device, estimate_global_params, geometric_loss_type, quaternion_loss_type)
+
+    def forward(self, prediction, gr_truth) -> float:
         """Calculate the loss.
 
         Args:
@@ -144,16 +271,6 @@ class Loss():
         --------
             float: Loss value.
         """
+        losses = torch.tensor(super(CoVWeightingLoss, self).forward(pred, target), requires_grad=False).to(self.device)
 
-        geometric_idx = [i for i, s in enumerate(self.ppm_params_labels) if 'Location' in s]\
-            + [i for i, s in enumerate(self.ppm_params_labels) if 'Scale' in s]\
-            + [i for i, s in enumerate(self.ppm_params_labels) if 'Shape_key' in s]
-        quaternion_idx = [i for i, s in enumerate(self.ppm_params_labels) if 'Rotation' in s]
-
-        geometric_loss = self.geometric_loss(prediction[:, geometric_idx], gr_truth[:, geometric_idx])
-        quaternion_loss = self.quaternion_loss(torch.reshape(prediction[:, quaternion_idx], (prediction.shape[0],4,-1,)), torch.reshape(gr_truth[:, quaternion_idx], (gr_truth.shape[0],4,-1,)))
-
-        loss = geometric_loss + quaternion_loss
-
-        return loss
-
+        return torch.sum(losses)

@@ -196,7 +196,7 @@ class DataGenerator(Dataset):
         }
 
 def main():
-    dataset = DataGenerator(num_ears=1000, write_to_disk_dir='dataset1000', split_data=True)
+    dataset = DataGenerator(num_ears=10000, write_to_disk_dir='dataset10000', split_data=True)
     data = DataLoader(dataset, batch_size=1, shuffle=False)
 
     for i, d in enumerate(tqdm.tqdm(data)):
