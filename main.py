@@ -11,7 +11,7 @@ import sys
 from pandas import read_csv
 
 from src.dataset import SonicomData, EarDataset
-from src.losses import Loss
+from src.losses import Loss, CoVWeightingLoss
 from src.helper import initialize_model, initialize_optimizer, check_available_device, load_model_weights
 from src.tensorboard_helpers import create_barplots
 from src.blender_helpers import Ear
@@ -73,13 +73,19 @@ def main(args):
     val_mse = np.nan
     val_rmse = np.nan
 
-    loss = Loss(estimate_global_params=estimate_global_params)
+    loss = CoVWeightingLoss(device,
+                            estimate_global_params,
+                            'huber',
+                            'quat_hyper',
+                            '',
+                            1)
 
     while epoch in range(training_params['num_epochs']):
         print('EPOCH {}:'.format(epoch + 1))
 
         # train the model
         model.train(True)
+        loss.to_train()
 
         running_loss = np.zeros(len(train_dataset))
         train_mse = np.zeros((len(train_dataset), len(ppm_params_labels)))
@@ -96,7 +102,7 @@ def main(args):
                 tb_writer.flush()
 
             prediction = model(data)
-            train_loss = loss.calculate(prediction, gr_truth)
+            train_loss = loss(prediction, gr_truth)
 
             running_loss[i] = train_loss.item()
 
@@ -141,6 +147,7 @@ def main(args):
         print('Training Loss: {:.4f}'.format(avg_train_loss))
 
         model.eval()
+        loss.to_eval()
 
         # validate model
         if epoch % val_freq == 0:
@@ -155,7 +162,7 @@ def main(args):
                     gr_truth = batch['ppm_params'].to(device)
 
                     prediction = model(data)
-                    val_loss = loss.calculate(prediction, gr_truth)
+                    val_loss = loss(prediction, gr_truth)
                         
                     running_vloss[i] = val_loss.item()
 
