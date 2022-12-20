@@ -212,7 +212,7 @@ def main(args):
                             prediction_pt_cloud = prediceted_ear.get_pc()
 
 
-                            hausdorff_dist_tmp.append(hausdorff_dist(prediction_pt_cloud, batch['pt_cloud'][ear_i].cpu().numpy()))
+                            hausdorff_dist_tmp.append(hausdorff_dist(prediction_pt_cloud, batch['pt_cloud'][ear_i].cpu().numpy(), 'gen'))
                         val_hausdorff_dist[i] = np.mean(hausdorff_dist_tmp)
 
                     if i == 0:
