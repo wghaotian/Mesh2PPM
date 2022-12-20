@@ -85,6 +85,10 @@ def main(args):
                             1)
         if epoch > 0:
             raise AssertionError('Loss function type needs to start with epoch 0')
+    elif loss_fct_type == 'combined':
+        loss = Loss(estimate_global_params,
+                    'huber',
+                    'quat_hyper')
     else:
         raise NotImplementedError(f'Loss function {loss_fct_type} is not implemented') 
 
