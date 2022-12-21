@@ -69,19 +69,21 @@ def main(args):
         checkpoint = torch.load(model_weight_dir + f'/model_epoch_{epoch}.pt')
         optimizer.load_state_dict(checkpoint['optimizer_state_dict'])
 
-    avg_val_vloss = np.nan
-    val_mae = np.nan
-    val_mse = np.nan
-    val_rmse = np.nan
-
     loss_fct_type = config['loss']['type']
     log_figures = {
-        'train_ears': False,
-        'train_params': False,
-        'val_ears': False,
-        'val_params': False,
+        'train_ears': True,
+        'train_params': True,
+        'val_ears': True,
+        'val_params': True,
     }
-    log_val_hausdorff = False
+    log_val_hausdorff = True
+
+    log_metrics = {
+        'train': {
+        },
+        'val': {
+        }
+    }
 
     if loss_fct_type == 'cov_weighting':
         loss = CoVWeightingLoss(device,
@@ -108,14 +110,14 @@ def main(args):
         if loss_fct_type == 'cov_weighting':
             loss.to_train()
 
-        running_loss = np.zeros(len(train_dataset))
-        train_mse = np.zeros((len(train_dataset), len(ppm_params_labels)))
-        train_rmse = np.zeros((len(train_dataset), len(ppm_params_labels)))
-        train_mae = np.zeros((len(train_dataset), len(ppm_params_labels)))
-
+        log_metrics['train']['loss'] = np.zeros(len(train_dataset))
+        if log_figures['train_params']:
+            log_metrics['train']['mse'] = np.zeros((len(train_dataset), len(ppm_params_labels)))
+            log_metrics['train']['rmse'] = np.zeros((len(train_dataset), len(ppm_params_labels)))
+            log_metrics['train']['mae'] = np.zeros((len(train_dataset), len(ppm_params_labels)))
         if loss_fct_type == 'cov_weighting':
-            train_loss_without_alphas = np.zeros(len(train_dataset))
-        avg_alphas = []
+            log_metrics['train']['loss_without_alphas'] = np.zeros(len(train_dataset))
+            log_metrics['train']['alphas'] = np.zeros((len(train_dataset), 4))
 
         for i, batch in enumerate(tqdm(train_dataset)):
             data = batch['img'].to(device)
@@ -129,26 +131,27 @@ def main(args):
             prediction = model(data)
             if loss_fct_type == 'cov_weighting':
                 train_loss, alphas, train_loss_without_alphas_i = loss(prediction, gr_truth, return_alphas=True)
-                train_loss_without_alphas[i] = train_loss_without_alphas_i
-                avg_alphas.append(alphas.cpu().numpy())
+                log_metrics['train']['loss_without_alphas'][i] = train_loss_without_alphas_i
+                log_metrics['train']['alphas'][i,:] = alphas.cpu().numpy()
             else:
                 train_loss = loss(prediction, gr_truth)
 
-            running_loss[i] = train_loss.item()
+            log_metrics['train']['loss'][i] = train_loss.item()
 
             optimizer.zero_grad()
             train_loss.backward()
             optimizer.step()
 
             with torch.no_grad():
-                for param_i, param_description in enumerate(ppm_params_labels):
-                    # Calculate error measures
-                    # MSE
-                    train_mse[i, param_i] = np.mean((prediction.cpu().numpy()[:,param_i] - gr_truth.cpu().numpy()[:,param_i])**2)
-                    # calculate RMSE
-                    train_rmse[i, param_i] = np.sqrt(train_mse[i, param_i])
-                    # MAE
-                    train_mae[i, param_i] = np.mean(np.abs(prediction.cpu().numpy()[:,param_i] - gr_truth.cpu().numpy()[:,param_i]))
+                if log_figures['train_params']:
+                    for param_i, param_description in enumerate(ppm_params_labels):
+                        # Calculate error measures
+                        # MSE
+                        log_metrics['train']['mse'][i, param_i] = np.mean((prediction.cpu().numpy()[:,param_i] - gr_truth.cpu().numpy()[:,param_i])**2)
+                        # calculate RMSE
+                        log_metrics['train']['rmse'][i, param_i] = np.sqrt(log_metrics['train']['mse'][i, param_i])
+                        # MAE
+                        log_metrics['train']['mae'][i, param_i] = np.mean(np.abs(prediction.cpu().numpy()[:,param_i] - gr_truth.cpu().numpy()[:,param_i]))
 
                 if i == 0 and log_figures['train_ears']:
                     prediceted_ear = Ear()
@@ -161,29 +164,32 @@ def main(args):
                     tb_writer.add_image('train/ground_truth', data.cpu().numpy()[0][12], epoch + 1, dataformats='HW')
     
         if loss_fct_type == 'cov_weighting':
-            avg_alphas = np.stack(avg_alphas).mean(axis=0)
+            log_metrics['train']['loss_without_alphas'] = np.mean(log_metrics['train']['loss_without_alphas'])
+
+            log_metrics['train']['alphas'] = np.stack(log_metrics['train']['alphas']).mean(axis=0)
             tb_writer.add_scalars('Alphas',
-                                { 'alpha 1' : avg_alphas[0],
-                                'alpha 2' : avg_alphas[1],
-                                'alpha 3' : avg_alphas[2],
-                                'alpha 4' : avg_alphas[3],},
+                                { 'alpha 1' : log_metrics['train']['alphas'][0],
+                                'alpha 2' : log_metrics['train']['alphas'][1],
+                                'alpha 3' : log_metrics['train']['alphas'][2],
+                                'alpha 4' : log_metrics['train']['alphas'][3],},
                                 epoch + 1)
 
-        train_mse = np.mean(train_mse, axis=0)
-        train_rmse = np.mean(train_rmse, axis=0)
-        train_mae = np.mean(train_mae, axis=0)
 
         if log_figures['train_params']:
-            mse_barplot, rmse_barplot, mae_barplot = create_barplots(epoch, ppm_params_labels, train_mse, train_rmse, train_mae)
+            log_metrics['train']['mse'] = np.mean(log_metrics['train']['mse'], axis=0)
+            log_metrics['train']['rmse'] = np.mean(log_metrics['train']['rmse'], axis=0)
+            log_metrics['train']['mae'] = np.mean(log_metrics['train']['mae'], axis=0)
+
+            mse_barplot, rmse_barplot, mae_barplot = create_barplots(epoch, ppm_params_labels, log_metrics['train']['mse'], log_metrics['train']['rmse'] , log_metrics['train']['mae'])
 
             tb_writer.add_figure('PPM_Parameters_train/MSE', mse_barplot, epoch + 1)
             tb_writer.add_figure('PPM_Parameters_train/RMSE', rmse_barplot, epoch + 1)
             tb_writer.add_figure('PPM_Parameters_train/MAE', mae_barplot, epoch + 1)
             tb_writer.flush()
 
-        avg_train_loss = np.mean(running_loss)
-        tb_writer.add_scalars('Training Loss', { 'Loss' : avg_train_loss, }, epoch + 1)
-        print('Training Loss: {:.4f}'.format(avg_train_loss))
+        log_metrics['train']['loss'] = np.mean(log_metrics['train']['loss'])
+        tb_writer.add_scalars('Training Loss', { 'Loss' : log_metrics['train']['loss'], }, epoch + 1)
+        print('Training Loss: {:.4f}'.format(log_metrics['train']['loss']))
 
         model.eval()
         if loss_fct_type == 'cov_weighting':
@@ -193,12 +199,14 @@ def main(args):
         if epoch % val_freq == 0:
             with torch.no_grad():
                 print('Validating model...')
-                running_vloss = np.zeros(len(val_dataset))
-                val_mse = np.zeros((len(val_dataset), len(ppm_params_labels)))
-                val_rmse = np.zeros((len(val_dataset), len(ppm_params_labels)))
-                val_mae = np.zeros((len(val_dataset), len(ppm_params_labels)))
+                log_metrics['val']['loss'] = np.zeros(len(val_dataset))
+                if log_figures['val_params']:
+                    log_metrics['val']['mse'] = np.zeros((len(val_dataset), len(ppm_params_labels)))
+                    log_metrics['val']['rmse'] = np.zeros((len(val_dataset), len(ppm_params_labels)))
+                    log_metrics['val']['mae'] = np.zeros((len(val_dataset), len(ppm_params_labels)))
 
-                val_hausdorff_dist = np.zeros((len(val_dataset)))
+                if log_val_hausdorff:
+                    log_metrics['val']['hausdorff_dist'] = np.zeros((len(val_dataset)))
                 for i, batch in enumerate(tqdm(val_dataset)):
                     data = batch['img'].to(device)
                     gr_truth = batch['ppm_params'].to(device)
@@ -206,16 +214,17 @@ def main(args):
                     prediction = model(data)
                     val_loss = loss(prediction, gr_truth)
                         
-                    running_vloss[i] = val_loss.item()
+                    log_metrics['val']['loss'][i] = val_loss.item()
 
-                    for param_i, param_description in enumerate(ppm_params_labels):
-                        # Calculate error measures
-                        # MSE
-                        val_mse[i, param_i] = np.mean((prediction.cpu().numpy()[:,param_i] - gr_truth.cpu().numpy()[:,param_i])**2)
-                        # calculate RMSE
-                        val_rmse[i, param_i] = np.sqrt(val_mse[i, param_i])
-                        # MAE
-                        val_mae[i, param_i] = np.mean(np.abs(prediction.cpu().numpy()[:,param_i] - gr_truth.cpu().numpy()[:,param_i]))
+                    if log_figures['val_params']:
+                        for param_i, param_description in enumerate(ppm_params_labels):
+                            # Calculate error measures
+                            # MSE
+                            log_metrics['val']['mse'][i, param_i] = np.mean((prediction.cpu().numpy()[:,param_i] - gr_truth.cpu().numpy()[:,param_i])**2)
+                            # calculate RMSE
+                            log_metrics['val']['rmse'][i, param_i] = np.sqrt(log_metrics['val']['mse'][i, param_i])
+                            # MAE
+                            log_metrics['val']['mae'][i, param_i] = np.mean(np.abs(prediction.cpu().numpy()[:,param_i] - gr_truth.cpu().numpy()[:,param_i]))
 
                     if log_val_hausdorff:
                         hausdorff_dist_tmp = []
@@ -227,7 +236,7 @@ def main(args):
 
 
                             hausdorff_dist_tmp.append(hausdorff_dist(prediction_pt_cloud, batch['pt_cloud'][ear_i].cpu().numpy(), 'gen'))
-                        val_hausdorff_dist[i] = np.mean(hausdorff_dist_tmp)
+                        log_metrics['val']['hausdorff_dist'][i] = np.mean(hausdorff_dist_tmp)
 
                     if i == 0 and log_figures['val_ears']:
                         prediceted_ear = Ear()
@@ -239,28 +248,35 @@ def main(args):
                         tb_writer.add_image('val/prediction', prediction_img, epoch + 1, dataformats='HW')
                         tb_writer.add_image('val/ground_truth', data.cpu().numpy()[0][12], epoch + 1, dataformats='HW')                        
                 
-                val_mse = np.mean(val_mse, axis=0)
-                val_rmse = np.mean(val_rmse, axis=0)
-                val_mae = np.mean(val_mae, axis=0)
 
-                val_hausdorff_dist = np.mean(val_hausdorff_dist)
                 if log_val_hausdorff:
-                    tb_writer.add_scalars('Validation Hausdorff Distance', { 'Hausdorff Distance' : val_hausdorff_dist, }, epoch + 1)
+                    log_metrics['val']['hausdorff_dist'] = np.mean(log_metrics['val']['hausdorff_dist'])
+                    if log_val_hausdorff:
+                        tb_writer.add_scalars('Validation Hausdorff Distance', { 'Hausdorff Distance' : log_metrics['val']['hausdorff_dist'], }, epoch + 1)
 
                 if log_figures['val_params']:
-                    mse_barplot, rmse_barplot, mae_barplot = create_barplots(epoch, ppm_params_labels, val_mse, val_rmse, val_mae)
+                    log_metrics['val']['mse'] = np.mean(log_metrics['val']['mse'], axis=0)
+                    log_metrics['val']['rmse'] = np.mean(log_metrics['val']['rmse'], axis=0)
+                    log_metrics['val']['mae'] = np.mean(log_metrics['val']['mae'], axis=0)
+                    mse_barplot, rmse_barplot, mae_barplot = create_barplots(epoch, ppm_params_labels, log_metrics['val']['mse'], log_metrics['val']['rmse'], log_metrics['val']['mae'])
 
                     tb_writer.add_figure('PPM_Parameters_val/MSE', mse_barplot, epoch + 1)
                     tb_writer.add_figure('PPM_Parameters_val/RMSE', rmse_barplot, epoch + 1)
                     tb_writer.add_figure('PPM_Parameters_val/MAE', mae_barplot, epoch + 1)
                     tb_writer.flush()
 
-                avg_val_vloss = np.mean(running_vloss)
-                print('LOSS train {} valid {}'.format(avg_train_loss, avg_val_vloss))
+                log_metrics['val']['loss'] = np.mean(log_metrics['val']['loss'])
+                if loss_fct_type == 'cov_weighting':
+                    print('LOSS train {} valid {}'.format(log_metrics['train']['loss_without_alphas'], log_metrics['val']['loss']))
+                    tb_writer.add_scalars('Training vs. Validation Loss',
+                                        { 'Training' : log_metrics['train']['loss_without_alphas'], 'Validation' : log_metrics['val']['loss'] },
+                                        epoch + 1)
+                else:
+                    print('LOSS train {} valid {}'.format(log_metrics['train']['loss'], log_metrics['val']['loss']))
+                    tb_writer.add_scalars('Training vs. Validation Loss',
+                                        { 'Training' : log_metrics['train']['loss'], 'Validation' : log_metrics['val']['loss'] },
+                                        epoch + 1)
 
-                tb_writer.add_scalars('Training vs. Validation Loss',
-                                    { 'Training' : avg_train_loss, 'Validation' : avg_val_vloss },
-                                    epoch + 1)
                 tb_writer.flush()
 
         # save model
@@ -270,14 +286,7 @@ def main(args):
             'model_state_dict': model.state_dict(),
             'optimizer_state_dict': optimizer.state_dict(),
             'epoch': epoch+1,
-            'loss': avg_train_loss,
-            'val_loss': avg_val_vloss,
-            'train_mse': train_mse,
-            'train_rmse': train_rmse,
-            'train_mae': train_mae,
-            'val_mse': val_mse,
-            'val_rmse': val_rmse,
-            'val_mae': val_mae,
+            'log_metrics': log_metrics,
             'label_list': label_list,
             'loss_fct_type': loss_fct_type,
             }, '{}/model_epoch_{}.pt'.format(model_weight_dir, epoch+1))
