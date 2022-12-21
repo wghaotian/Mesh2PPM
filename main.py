@@ -237,18 +237,6 @@ def main(args):
                 if log_val_hausdorff:
                     tb_writer.add_scalars('Validation Hausdorff Distance', { 'Hausdorff Distance' : val_hausdorff_dist, }, epoch + 1)
 
-                for param_i, param_description in enumerate(ppm_params_labels):
-                    tb_writer.add_scalars('Validation MSE'f'/{param_description}',
-                                        { 'MSE' : np.mean(val_mse[param_i]) },
-                                        epoch + 1)
-                    tb_writer.add_scalars('Validation RMSE'f'/{param_description}',
-                                        { 'RMSE' : np.mean(val_rmse[param_i]) },
-                                        epoch + 1)
-                    tb_writer.add_scalars('Validation MAE'f'/{param_description}',    
-                                        { 'MAE' : np.mean(val_mae[param_i]) },
-                                        epoch + 1)
-                    tb_writer.flush()
-
                 mse_barplot, rmse_barplot, mae_barplot = create_barplots(epoch, ppm_params_labels, val_mse, val_rmse, val_mae)
 
                 tb_writer.add_figure('PPM_Parameters_val/MSE', mse_barplot, epoch + 1)
