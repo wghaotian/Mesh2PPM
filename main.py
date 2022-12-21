@@ -75,6 +75,13 @@ def main(args):
     val_rmse = np.nan
 
     loss_fct_type = config['loss']['type']
+    log_figures = {
+        'train_ears': False,
+        'train_params': False,
+        'val_ears': False,
+        'val_params': False,
+    }
+    log_val_hausdorff = False
 
     if loss_fct_type == 'cov_weighting':
         loss = CoVWeightingLoss(device,
@@ -92,7 +99,6 @@ def main(args):
     else:
         raise NotImplementedError(f'Loss function {loss_fct_type} is not implemented') 
 
-    log_val_hausdorff = True
 
     while epoch in range(training_params['num_epochs']):
         print('EPOCH {}:'.format(epoch + 1))
@@ -107,6 +113,8 @@ def main(args):
         train_rmse = np.zeros((len(train_dataset), len(ppm_params_labels)))
         train_mae = np.zeros((len(train_dataset), len(ppm_params_labels)))
 
+        if loss_fct_type == 'cov_weighting':
+            train_loss_without_alphas = np.zeros(len(train_dataset))
         avg_alphas = []
 
         for i, batch in enumerate(tqdm(train_dataset)):
@@ -120,7 +128,8 @@ def main(args):
 
             prediction = model(data)
             if loss_fct_type == 'cov_weighting':
-                train_loss, alphas = loss(prediction, gr_truth, return_alphas=True)
+                train_loss, alphas, train_loss_without_alphas_i = loss(prediction, gr_truth, return_alphas=True)
+                train_loss_without_alphas[i] = train_loss_without_alphas_i
                 avg_alphas.append(alphas.cpu().numpy())
             else:
                 train_loss = loss(prediction, gr_truth)
@@ -141,7 +150,7 @@ def main(args):
                     # MAE
                     train_mae[i, param_i] = np.mean(np.abs(prediction.cpu().numpy()[:,param_i] - gr_truth.cpu().numpy()[:,param_i]))
 
-                if i == 0:
+                if i == 0 and log_figures['train_ears']:
                     prediceted_ear = Ear()
                     prediction_ppm_params = {ppm_params_labels[i]: prediction[0][i] for i in range(len(ppm_params_labels))} 
                     prediceted_ear.set_ppm_params(prediction_ppm_params)
@@ -164,12 +173,13 @@ def main(args):
         train_rmse = np.mean(train_rmse, axis=0)
         train_mae = np.mean(train_mae, axis=0)
 
-        mse_barplot, rmse_barplot, mae_barplot = create_barplots(epoch, ppm_params_labels, train_mse, train_rmse, train_mae)
+        if log_figures['train_params']:
+            mse_barplot, rmse_barplot, mae_barplot = create_barplots(epoch, ppm_params_labels, train_mse, train_rmse, train_mae)
 
-        tb_writer.add_figure('PPM_Parameters_train/MSE', mse_barplot, epoch + 1)
-        tb_writer.add_figure('PPM_Parameters_train/RMSE', rmse_barplot, epoch + 1)
-        tb_writer.add_figure('PPM_Parameters_train/MAE', mae_barplot, epoch + 1)
-        tb_writer.flush()
+            tb_writer.add_figure('PPM_Parameters_train/MSE', mse_barplot, epoch + 1)
+            tb_writer.add_figure('PPM_Parameters_train/RMSE', rmse_barplot, epoch + 1)
+            tb_writer.add_figure('PPM_Parameters_train/MAE', mae_barplot, epoch + 1)
+            tb_writer.flush()
 
         avg_train_loss = np.mean(running_loss)
         tb_writer.add_scalars('Training Loss', { 'Loss' : avg_train_loss, }, epoch + 1)
@@ -219,7 +229,7 @@ def main(args):
                             hausdorff_dist_tmp.append(hausdorff_dist(prediction_pt_cloud, batch['pt_cloud'][ear_i].cpu().numpy(), 'gen'))
                         val_hausdorff_dist[i] = np.mean(hausdorff_dist_tmp)
 
-                    if i == 0:
+                    if i == 0 and log_figures['val_ears']:
                         prediceted_ear = Ear()
                         prediction_ppm_params = {ppm_params_labels[i]: prediction[0][i] for i in range(len(ppm_params_labels))} 
                         prediceted_ear.set_ppm_params(prediction_ppm_params)
@@ -237,12 +247,13 @@ def main(args):
                 if log_val_hausdorff:
                     tb_writer.add_scalars('Validation Hausdorff Distance', { 'Hausdorff Distance' : val_hausdorff_dist, }, epoch + 1)
 
-                mse_barplot, rmse_barplot, mae_barplot = create_barplots(epoch, ppm_params_labels, val_mse, val_rmse, val_mae)
+                if log_figures['val_params']:
+                    mse_barplot, rmse_barplot, mae_barplot = create_barplots(epoch, ppm_params_labels, val_mse, val_rmse, val_mae)
 
-                tb_writer.add_figure('PPM_Parameters_val/MSE', mse_barplot, epoch + 1)
-                tb_writer.add_figure('PPM_Parameters_val/RMSE', rmse_barplot, epoch + 1)
-                tb_writer.add_figure('PPM_Parameters_val/MAE', mae_barplot, epoch + 1)
-                tb_writer.flush()
+                    tb_writer.add_figure('PPM_Parameters_val/MSE', mse_barplot, epoch + 1)
+                    tb_writer.add_figure('PPM_Parameters_val/RMSE', rmse_barplot, epoch + 1)
+                    tb_writer.add_figure('PPM_Parameters_val/MAE', mae_barplot, epoch + 1)
+                    tb_writer.flush()
 
                 avg_val_vloss = np.mean(running_vloss)
                 print('LOSS train {} valid {}'.format(avg_train_loss, avg_val_vloss))
