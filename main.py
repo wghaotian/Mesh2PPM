@@ -15,6 +15,7 @@ from src.losses import Loss, CoVWeightingLoss
 from src.helper import initialize_model, initialize_optimizer, check_available_device, load_model_weights
 from src.tensorboard_helpers import create_barplots
 from src.blender_helpers import Ear
+from src.math_helpers import hausdorff_dist
 
 def main(args):
     # check if args[1] is a valid path
@@ -46,7 +47,7 @@ def main(args):
     training_params = config['training']
     label_list = config['model']['params']['label_list']
     semicom_train_data = EarDataset(**config['datasets']['train'], estimate_global_params=estimate_global_params)
-    semicom_val_data = EarDataset(**config['datasets']['val'], estimate_global_params=estimate_global_params)
+    semicom_val_data = EarDataset(**config['datasets']['val'], estimate_global_params=estimate_global_params, point_cloud=True)
     train_dataset = DataLoader(semicom_train_data, batch_size=training_params['num_batch'], shuffle=True)
     val_dataset = DataLoader(semicom_val_data, batch_size=training_params['num_batch'], shuffle=False)    
     
@@ -84,8 +85,14 @@ def main(args):
                             1)
         if epoch > 0:
             raise AssertionError('Loss function type needs to start with epoch 0')
+    elif loss_fct_type == 'combined':
+        loss = Loss(estimate_global_params,
+                    'huber',
+                    'quat_hyper')
     else:
         raise NotImplementedError(f'Loss function {loss_fct_type} is not implemented') 
+
+    log_val_hausdorff = True
 
     while epoch in range(training_params['num_epochs']):
         print('EPOCH {}:'.format(epoch + 1))
@@ -180,6 +187,8 @@ def main(args):
                 val_mse = np.zeros((len(val_dataset), len(ppm_params_labels)))
                 val_rmse = np.zeros((len(val_dataset), len(ppm_params_labels)))
                 val_mae = np.zeros((len(val_dataset), len(ppm_params_labels)))
+
+                val_hausdorff_dist = np.zeros((len(val_dataset)))
                 for i, batch in enumerate(tqdm(val_dataset)):
                     data = batch['img'].to(device)
                     gr_truth = batch['ppm_params'].to(device)
@@ -198,6 +207,18 @@ def main(args):
                         # MAE
                         val_mae[i, param_i] = np.mean(np.abs(prediction.cpu().numpy()[:,param_i] - gr_truth.cpu().numpy()[:,param_i]))
 
+                    if log_val_hausdorff:
+                        hausdorff_dist_tmp = []
+                        for ear_i in range(len(prediction)):
+                            prediceted_ear = Ear()
+                            prediction_ppm_params = {ppm_params_labels[i]: prediction[ear_i][i] for i in range(len(ppm_params_labels))} 
+                            prediceted_ear.set_ppm_params(prediction_ppm_params)
+                            prediction_pt_cloud = prediceted_ear.get_pc()
+
+
+                            hausdorff_dist_tmp.append(hausdorff_dist(prediction_pt_cloud, batch['pt_cloud'][ear_i].cpu().numpy(), 'gen'))
+                        val_hausdorff_dist[i] = np.mean(hausdorff_dist_tmp)
+
                     if i == 0:
                         prediceted_ear = Ear()
                         prediction_ppm_params = {ppm_params_labels[i]: prediction[0][i] for i in range(len(ppm_params_labels))} 
@@ -211,6 +232,10 @@ def main(args):
                 val_mse = np.mean(val_mse, axis=0)
                 val_rmse = np.mean(val_rmse, axis=0)
                 val_mae = np.mean(val_mae, axis=0)
+
+                val_hausdorff_dist = np.mean(val_hausdorff_dist)
+                if log_val_hausdorff:
+                    tb_writer.add_scalars('Validation Hausdorff Distance', { 'Hausdorff Distance' : val_hausdorff_dist, }, epoch + 1)
 
                 for param_i, param_description in enumerate(ppm_params_labels):
                     tb_writer.add_scalars('Validation MSE'f'/{param_description}',
