@@ -15,7 +15,7 @@ from src.losses import Loss, CoVWeightingLoss
 from src.helper import initialize_model, initialize_optimizer, check_available_device, load_model_weights
 from src.tensorboard_helpers import create_barplots
 from src.blender_helpers import Ear
-from src.math_helpers import hausdorff_dist
+from src.math_helpers import hausdorff_dist, angular_distance_of_normal_vectors_of_the_quaternions
 
 def main(args):
     # check if args[1] is a valid path
@@ -111,13 +111,18 @@ def main(args):
             loss.to_train()
 
         log_metrics['train']['loss'] = np.zeros(len(train_dataset))
-        if log_figures['train_params']:
-            log_metrics['train']['mse'] = np.zeros((len(train_dataset), len(ppm_params_labels)))
-            log_metrics['train']['rmse'] = np.zeros((len(train_dataset), len(ppm_params_labels)))
-            log_metrics['train']['mae'] = np.zeros((len(train_dataset), len(ppm_params_labels)))
         if loss_fct_type == 'cov_weighting':
             log_metrics['train']['loss_without_alphas'] = np.zeros(len(train_dataset))
             log_metrics['train']['alphas'] = np.zeros((len(train_dataset), 4))
+
+        if log_figures['train_params']:
+                num_rotation_params = len([i for i, s in enumerate(ppm_params_labels) if 'Rotation' in s])
+                log_metrics['train']['mse'] = np.zeros((len(train_dataset), len(ppm_params_labels)-num_rotation_params))
+                log_metrics['train']['rmse'] = np.zeros((len(train_dataset), len(ppm_params_labels)-num_rotation_params))
+                log_metrics['train']['mae'] = np.zeros((len(train_dataset), len(ppm_params_labels)-num_rotation_params))
+                log_metrics['train']['rotation_angels_diff'] = np.zeros((len(train_dataset), int(num_rotation_params/4)))
+                rotation_angels_diff_labels = [s[:-2] for i, s in enumerate(ppm_params_labels) if 'Rotation' in s and i%4 == 0]
+                ppm_params_labels_barplot = [s for i, s in enumerate(ppm_params_labels) if 'Rotation' not in s]
 
         for i, batch in enumerate(tqdm(train_dataset)):
             data = batch['img'].to(device)
@@ -142,9 +147,13 @@ def main(args):
             train_loss.backward()
             optimizer.step()
 
-            with torch.no_grad():
-                if log_figures['train_params']:
-                    for param_i, param_description in enumerate(ppm_params_labels):
+            if log_figures['train_params']:
+                with torch.no_grad():
+
+                    param_i = 0
+                    for param_description in ppm_params_labels:
+                        if 'Rotation' in param_description:
+                            continue
                         # Calculate error measures
                         # MSE
                         log_metrics['train']['mse'][i, param_i] = np.mean((prediction.cpu().numpy()[:,param_i] - gr_truth.cpu().numpy()[:,param_i])**2)
@@ -152,6 +161,12 @@ def main(args):
                         log_metrics['train']['rmse'][i, param_i] = np.sqrt(log_metrics['train']['mse'][i, param_i])
                         # MAE
                         log_metrics['train']['mae'][i, param_i] = np.mean(np.abs(prediction.cpu().numpy()[:,param_i] - gr_truth.cpu().numpy()[:,param_i]))
+
+                        param_i += 1
+
+
+                    rotation_idx = [i for i, s in enumerate(ppm_params_labels) if 'Rotation' in s]
+                    log_metrics['train']['rotation_angels_diff'][i,:] = torch.mean( torch.squeeze( angular_distance_of_normal_vectors_of_the_quaternions(torch.reshape(prediction.cpu()[:, rotation_idx], (prediction.shape[0],4,-1,)), torch.reshape(gr_truth.cpu()[:, rotation_idx], (gr_truth.shape[0],4,-1,))) ), dim=0 )
 
                 if i == 0 and log_figures['train_ears']:
                     prediceted_ear = Ear()
@@ -173,18 +188,18 @@ def main(args):
                                 'alpha 3' : log_metrics['train']['alphas'][2],
                                 'alpha 4' : log_metrics['train']['alphas'][3],},
                                 epoch + 1)
-
-
+    
         if log_figures['train_params']:
             log_metrics['train']['mse'] = np.mean(log_metrics['train']['mse'], axis=0)
             log_metrics['train']['rmse'] = np.mean(log_metrics['train']['rmse'], axis=0)
             log_metrics['train']['mae'] = np.mean(log_metrics['train']['mae'], axis=0)
-
-            mse_barplot, rmse_barplot, mae_barplot = create_barplots(epoch, ppm_params_labels, log_metrics['train']['mse'], log_metrics['train']['rmse'] , log_metrics['train']['mae'])
+            log_metrics['train']['rotation_angels_diff'] = np.mean(log_metrics['train']['rotation_angels_diff'], axis=0)
+            mse_barplot, rmse_barplot, mae_barplot, angel_barplot = create_barplots(epoch, ppm_params_labels_barplot, rotation_angels_diff_labels, log_metrics['train']['mse'], log_metrics['train']['rmse'] , log_metrics['train']['mae'], log_metrics['train']['rotation_angels_diff'].tolist())
 
             tb_writer.add_figure('PPM_Parameters_train/MSE', mse_barplot, epoch + 1)
             tb_writer.add_figure('PPM_Parameters_train/RMSE', rmse_barplot, epoch + 1)
             tb_writer.add_figure('PPM_Parameters_train/MAE', mae_barplot, epoch + 1)
+            tb_writer.add_figure('PPM_Parameters_train/Angel', angel_barplot, epoch + 1)
             tb_writer.flush()
 
         log_metrics['train']['loss'] = np.mean(log_metrics['train']['loss'])
@@ -200,13 +215,18 @@ def main(args):
             with torch.no_grad():
                 print('Validating model...')
                 log_metrics['val']['loss'] = np.zeros(len(val_dataset))
-                if log_figures['val_params']:
-                    log_metrics['val']['mse'] = np.zeros((len(val_dataset), len(ppm_params_labels)))
-                    log_metrics['val']['rmse'] = np.zeros((len(val_dataset), len(ppm_params_labels)))
-                    log_metrics['val']['mae'] = np.zeros((len(val_dataset), len(ppm_params_labels)))
 
                 if log_val_hausdorff:
                     log_metrics['val']['hausdorff_dist'] = np.zeros((len(val_dataset)))
+                if log_figures['val_params']:
+                    num_rotation_params = len([i for i, s in enumerate(ppm_params_labels) if 'Rotation' in s])
+                    log_metrics['val']['mse'] = np.zeros((len(val_dataset), len(ppm_params_labels)-num_rotation_params))
+                    log_metrics['val']['rmse'] = np.zeros((len(val_dataset), len(ppm_params_labels)-num_rotation_params))
+                    log_metrics['val']['mae'] = np.zeros((len(val_dataset), len(ppm_params_labels)-num_rotation_params))
+                    log_metrics['val']['rotation_angels_diff'] = np.zeros((len(val_dataset), int(num_rotation_params/4)))
+                    rotation_angels_diff_labels = [s[:-2] for i, s in enumerate(ppm_params_labels) if 'Rotation' in s and i%4 == 0]
+                    ppm_params_labels_barplot = [s for i, s in enumerate(ppm_params_labels) if 'Rotation' not in s]
+
                 for i, batch in enumerate(tqdm(val_dataset)):
                     data = batch['img'].to(device)
                     gr_truth = batch['ppm_params'].to(device)
@@ -217,7 +237,11 @@ def main(args):
                     log_metrics['val']['loss'][i] = val_loss.item()
 
                     if log_figures['val_params']:
-                        for param_i, param_description in enumerate(ppm_params_labels):
+
+                        param_i = 0
+                        for param_description in ppm_params_labels:
+                            if 'Rotation' in param_description:
+                                continue
                             # Calculate error measures
                             # MSE
                             log_metrics['val']['mse'][i, param_i] = np.mean((prediction.cpu().numpy()[:,param_i] - gr_truth.cpu().numpy()[:,param_i])**2)
@@ -225,18 +249,11 @@ def main(args):
                             log_metrics['val']['rmse'][i, param_i] = np.sqrt(log_metrics['val']['mse'][i, param_i])
                             # MAE
                             log_metrics['val']['mae'][i, param_i] = np.mean(np.abs(prediction.cpu().numpy()[:,param_i] - gr_truth.cpu().numpy()[:,param_i]))
+                            param_i += 1
 
-                    if log_val_hausdorff:
-                        hausdorff_dist_tmp = []
-                        for ear_i in range(len(prediction)):
-                            prediceted_ear = Ear()
-                            prediction_ppm_params = {ppm_params_labels[i]: prediction[ear_i][i] for i in range(len(ppm_params_labels))} 
-                            prediceted_ear.set_ppm_params(prediction_ppm_params)
-                            prediction_pt_cloud = prediceted_ear.get_pc()
+                        rotation_idx = [i for i, s in enumerate(ppm_params_labels) if 'Rotation' in s]
+                        log_metrics['val']['rotation_angels_diff'][i,:] = torch.mean( torch.squeeze( angular_distance_of_normal_vectors_of_the_quaternions(torch.reshape(prediction.cpu()[:, rotation_idx], (prediction.shape[0],4,-1,)), torch.reshape(gr_truth.cpu()[:, rotation_idx], (gr_truth.shape[0],4,-1,))) ), dim=0 )
 
-
-                            hausdorff_dist_tmp.append(hausdorff_dist(prediction_pt_cloud, batch['pt_cloud'][ear_i].cpu().numpy(), 'gen'))
-                        log_metrics['val']['hausdorff_dist'][i] = np.mean(hausdorff_dist_tmp)
 
                     if i == 0 and log_figures['val_ears']:
                         prediceted_ear = Ear()
@@ -258,11 +275,13 @@ def main(args):
                     log_metrics['val']['mse'] = np.mean(log_metrics['val']['mse'], axis=0)
                     log_metrics['val']['rmse'] = np.mean(log_metrics['val']['rmse'], axis=0)
                     log_metrics['val']['mae'] = np.mean(log_metrics['val']['mae'], axis=0)
-                    mse_barplot, rmse_barplot, mae_barplot = create_barplots(epoch, ppm_params_labels, log_metrics['val']['mse'], log_metrics['val']['rmse'], log_metrics['val']['mae'])
+                    log_metrics['val']['rotation_angels_diff'] = np.mean(log_metrics['val']['rotation_angels_diff'], axis=0)
+                    mse_barplot, rmse_barplot, mae_barplot, angel_barplot = create_barplots(epoch, ppm_params_labels_barplot, rotation_angels_diff_labels, log_metrics['val']['mse'], log_metrics['val']['rmse'] , log_metrics['val']['mae'], log_metrics['train']['rotation_angels_diff'].tolist())
 
                     tb_writer.add_figure('PPM_Parameters_val/MSE', mse_barplot, epoch + 1)
                     tb_writer.add_figure('PPM_Parameters_val/RMSE', rmse_barplot, epoch + 1)
                     tb_writer.add_figure('PPM_Parameters_val/MAE', mae_barplot, epoch + 1)
+                    tb_writer.add_figure('PPM_Parameters_val/Angel', angel_barplot, epoch + 1)
                     tb_writer.flush()
 
                 log_metrics['val']['loss'] = np.mean(log_metrics['val']['loss'])
