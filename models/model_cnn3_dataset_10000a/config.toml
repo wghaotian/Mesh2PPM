@@ -1,0 +1,38 @@
+# Possible config file format
+title = "SONICUM NN Example Config"
+version = "0.1"
+
+[model]
+[model.description]
+type = 'sonicom_cnn3_zhou2021_ext'
+[model.params]
+num_chan = 32
+num_ppm_params = 1
+label_list = []
+
+[optimizer]
+type = 'ADAM'
+[optimizer.params]
+lr = 0.001
+betas = [0.9, 0.999]
+eps = 1e-08
+weight_decay = 0 # L2 regularization I think
+amsgrad = false
+
+
+[datasets]
+[datasets.train]
+dataset_dir = '/Users/felixperfler/Documents/ISF/Mesh2PPM/dataset1000/train'
+[datasets.val]
+dataset_dir = '/Users/felixperfler/Documents/ISF/Mesh2PPM/dataset1000/val'
+
+[training]
+num_epochs = 300
+num_batch = 32
+num_workers = 4
+val_freq = 3
+resume_training_epoch = 300
+
+[loss]
+# type = 'cov_weighting'
+type = 'cov_weighting'
