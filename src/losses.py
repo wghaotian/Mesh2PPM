@@ -203,8 +203,9 @@ class CoVWeightingLoss(BaseLoss):
 
         # If we are doing validation, we would like to return an unweighted loss be able
         # to see if we do not overfit on the training set.
+        linear_loss = torch.sum(L)
         if not self.train:
-            return torch.sum(L)
+            return linear_loss
 
         # Increase the current iteration parameter.
         self.current_iter += 1
@@ -250,7 +251,7 @@ class CoVWeightingLoss(BaseLoss):
         weighted_losses = [self.alphas[i] * unweighted_losses[i] for i in range(len(unweighted_losses))]
         loss = sum(weighted_losses)
         if return_alphas:
-            return loss, self.alphas
+            return loss, self.alphas, linear_loss
         return loss
 
 
