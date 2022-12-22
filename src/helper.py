@@ -43,6 +43,9 @@ def initialize_model(config: dict) -> nn.Module:
     if model_type == 'sonicom_cnn3_zhou2021':
         from src.model import sonicom_cnn3_zhou2021
         model = sonicom_cnn3_zhou2021(config['model']['params'])
+    elif model_type == 'sonicom_cnn3_zhou2021_ext':
+        from src.model import sonicom_cnn3_zhou2021_ext
+        model = sonicom_cnn3_zhou2021_ext(config['model']['params'])
     else:
         raise NotImplementedError(f'model {model_type} is not implemented')
 
