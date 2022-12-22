@@ -217,7 +217,7 @@ def main(args):
                 log_metrics['val']['loss'] = np.zeros(len(val_dataset))
 
                 if log_val_hausdorff:
-                    log_metrics['val']['hausdorff_dist'] = np.zeros((len(val_dataset)))
+                    log_metrics['val']['hausdorff_dist'] = []
                 if log_figures['val_params']:
                     num_rotation_params = len([i for i, s in enumerate(ppm_params_labels) if 'Rotation' in s])
                     log_metrics['val']['mse'] = np.zeros((len(val_dataset), len(ppm_params_labels)-num_rotation_params))
@@ -254,6 +254,15 @@ def main(args):
                         rotation_idx = [i for i, s in enumerate(ppm_params_labels) if 'Rotation' in s]
                         log_metrics['val']['rotation_angels_diff'][i,:] = torch.mean( torch.squeeze( angular_distance_of_normal_vectors_of_the_quaternions(torch.reshape(prediction.cpu()[:, rotation_idx], (prediction.shape[0],4,-1,)), torch.reshape(gr_truth.cpu()[:, rotation_idx], (gr_truth.shape[0],4,-1,))) ), dim=0 )
 
+                    if log_val_hausdorff:
+                        for prediction_i in range(prediction.shape[0]):
+                            prediceted_ear = Ear()
+                            prediction_ppm_params = {ppm_params_labels[i]: prediction[0][i] for i in range(len(ppm_params_labels))} 
+                            prediceted_ear.set_ppm_params(prediction_ppm_params)
+                            prediction_pt_cloud = prediceted_ear.get_pc()
+
+                            log_metrics['val']['hausdorff_dist'].append(hausdorff_dist(prediction_pt_cloud, batch['pt_cloud'][prediction_i].numpy(), 'gen'))
+                            
 
                     if i == 0 and log_figures['val_ears']:
                         prediceted_ear = Ear()
@@ -267,9 +276,12 @@ def main(args):
                 
 
                 if log_val_hausdorff:
-                    log_metrics['val']['hausdorff_dist'] = np.mean(log_metrics['val']['hausdorff_dist'])
-                    if log_val_hausdorff:
-                        tb_writer.add_scalars('Validation Hausdorff Distance', { 'Hausdorff Distance' : log_metrics['val']['hausdorff_dist'], }, epoch + 1)
+                    tb_writer.add_scalars('Validation Hausdorff Distance', { 
+                        'Hausdorff Distance Min' : np.min(log_metrics['val']['hausdorff_dist']),
+                        'Hausdorff Distance Max' : np.max(log_metrics['val']['hausdorff_dist']),
+                        'Hausdorff Distance Mean' : np.mean(log_metrics['val']['hausdorff_dist']),
+                        'Hausdorff Distance Median' : np.median(log_metrics['val']['hausdorff_dist']),
+                        }, epoch + 1)
 
                 if log_figures['val_params']:
                     log_metrics['val']['mse'] = np.mean(log_metrics['val']['mse'], axis=0)
