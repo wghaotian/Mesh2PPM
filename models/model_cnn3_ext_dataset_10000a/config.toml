@@ -22,9 +22,9 @@ amsgrad = false
 
 [datasets]
 [datasets.train]
-dataset_dir = '/Users/felixperfler/Documents/ISF/Mesh2PPM/dataset1000/train'
+dataset_dir = '/users/florian.pausch/Mesh2PPM/dataset10000a/train'
 [datasets.val]
-dataset_dir = '/Users/felixperfler/Documents/ISF/Mesh2PPM/dataset1000/val'
+dataset_dir = '/users/florian.pausch/Mesh2PPM/dataset10000a/val'
 
 [training]
 num_epochs = 300
