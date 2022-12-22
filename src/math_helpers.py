@@ -1,6 +1,7 @@
 from scipy.spatial.distance import directed_hausdorff
 import numpy as np
 import math
+import torch
 
 def hausdorff_dist(prediction, target, htype='dir'):
     """
@@ -36,3 +37,35 @@ def hausdorff_dist(prediction, target, htype='dir'):
             raise NotImplementedError('htype %s is not implemented!' % htype)
 
     return dist
+
+def angular_distance_of_normal_vectors_of_the_quaternions(first_quaternion, second_quaternion):
+
+    # normalize quaternions
+    first_quaternion_norm = torch.norm(first_quaternion, p=2, dim=1)
+    first_quaternion = first_quaternion / first_quaternion_norm.unsqueeze(1).repeat(1, 4, 1)
+
+    second_quaternion_norm = torch.norm(second_quaternion, p=2, dim=1)
+    second_quaternion = second_quaternion / second_quaternion_norm.unsqueeze(1).repeat(1, 4, 1)
+
+    first_quaternion = -first_quaternion
+
+    loss_re = second_quaternion[:,0,:]*first_quaternion[:,0,:] - second_quaternion[:,1,:]*first_quaternion[:,1,:] - second_quaternion[:,2,:]*first_quaternion[:,2,:] - second_quaternion[:,3,:]*first_quaternion[:,3,:]
+
+
+    loss_x = second_quaternion[:, 0, :]*first_quaternion[:, 1, :] + first_quaternion[:, 0, :]*second_quaternion[:, 1, :] + second_quaternion[:, 2, :]*second_quaternion[:, 3, :] - second_quaternion[:, 3, :]*first_quaternion[:, 2, :]
+    loss_y = second_quaternion[:, 0, :]*first_quaternion[:, 2, :] + first_quaternion[:, 0, :]*second_quaternion[:, 2, :] + second_quaternion[:, 3, :]*first_quaternion[:, 1, :] - second_quaternion[:, 1, :]*first_quaternion[:, 3, :]
+    loss_z = second_quaternion[:, 0, :]*first_quaternion[:, 3, :] + first_quaternion[:, 0, :]*second_quaternion[:, 3, :] + second_quaternion[:, 1, :]*first_quaternion[:, 2, :] - second_quaternion[:, 2, :]*first_quaternion[:, 1, :]
+
+    loss_x = loss_x.unsqueeze(1)
+    loss_y = loss_y.unsqueeze(1)
+    loss_z = loss_z.unsqueeze(1)
+
+    dot = loss_x*loss_x + loss_y*loss_y + loss_z*loss_z
+    eps = torch.ones_like(dot)*1e-8
+
+    vec_diff = torch.sqrt(torch.max(dot, eps))
+    real_diff = loss_re.unsqueeze(1)
+
+    angels = torch.atan2(vec_diff, real_diff) / (torch.tensor(math.pi))
+
+    return angels
