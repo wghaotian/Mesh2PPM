@@ -2,7 +2,7 @@ import pandas as pd
 import numpy as np
 import matplotlib.pyplot as plt
 
-def create_barplots(epoch: int, label_meanings: list, mse: list, rmse: list, mae: list) -> tuple:
+def create_barplots(epoch: int, label_meanings: list, label_meanings_rotation:list, mse: list, rmse: list, mae: list, angels_diff:list) -> tuple:
     """
     Creates barplots for the error measures
 
@@ -52,4 +52,13 @@ def create_barplots(epoch: int, label_meanings: list, mse: list, rmse: list, mae
     plt.xticks(np.arange(len(mae)), label_meanings, rotation=90, fontsize=8)
     plt.tight_layout()
 
-    return fig1, fig2, fig3
+    fig4 = plt.figure(figsize=(20,10))
+    plt.bar(np.arange(len(angels_diff)), angels_diff)
+    plt.xlabel('PPM parameter')
+    plt.ylabel('Angel difference')
+    plt.grid(visible=True, which='major', axis='both', )
+    plt.title('Angel difference , Epoch {}'.format(epoch + 1))
+    plt.xticks(np.arange(len(angels_diff)), label_meanings_rotation, rotation=90, fontsize=8)
+    plt.tight_layout()
+
+    return fig1, fig2, fig3, fig4
