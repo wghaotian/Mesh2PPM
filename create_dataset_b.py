@@ -3,6 +3,7 @@ import tqdm
 from torch.utils.data import Dataset
 import os
 os.environ["OPENCV_IO_ENABLE_OPENEXR"]="1"
+os.environ["KMP_DUPLICATE_LIB_OK"]="TRUE"
 import shutil
 from src.blender_helpers import Ear
 import numpy as np
@@ -25,20 +26,20 @@ class DataGenerator(Dataset):
                 if i < 10:
                     params[param_label] = self.ppm_params_default[i]
                 elif param_label in ['Shape_key_Crus_helicis-Prominence', 'Shape_key_Fossa_triangularis-Depth', 'Shape_key_Tragus-Upper_dent', 'Shape_key_Ear_canal-Diameter']:
-                    params[param_label] = rng.uniform(-.1, .1)
+                    params[param_label] = rng.uniform(-.2, .2)
                 elif param_label in ['Shape_key_Cavum_conchae-Depth']:
                     params[param_label] = rng.uniform(-.15, .15)
                 elif 'Shape_key' in param_label:
                     params[param_label] = rng.uniform(0, .2)
                 elif 'Location' in param_label:
-                    params[param_label] = self.ppm_params_default[i] + rng.normal(-.25,.25)
+                    params[param_label] = self.ppm_params_default[i] + rng.uniform(-1, 1)
                 elif 'Scale' in param_label:
-                    params[param_label] = self.ppm_params_default[i] + rng.normal(-.1,.1)
+                    params[param_label] = self.ppm_params_default[i] + rng.uniform(-.1, .1)
                 elif 'Rotation' and 'W' in param_label:
                     # q = Quaternion.random()
-                    theta_x = np.deg2rad(rng.uniform(-30, 30))
-                    theta_y = np.deg2rad(rng.uniform(-30, 30))
-                    theta_z = np.deg2rad(rng.uniform(-30, 30))
+                    theta_x = np.deg2rad(rng.uniform(-2, 2))
+                    theta_y = np.deg2rad(rng.uniform(-2, 2))
+                    theta_z = np.deg2rad(rng.uniform(-2, 2))
 
                     rotation_x = np.array([[1, 0, 0],
                                         [0, np.cos(theta_x), np.sin(theta_x)],
@@ -196,7 +197,7 @@ class DataGenerator(Dataset):
         }
 
 def main():
-    dataset = DataGenerator(num_ears=1000, write_to_disk_dir='dataset1000', split_data=True)
+    dataset = DataGenerator(num_ears=1000, write_to_disk_dir='dataset1000b', split_data=True)
     data = DataLoader(dataset, batch_size=1, shuffle=False)
 
     for i, d in enumerate(tqdm.tqdm(data)):
