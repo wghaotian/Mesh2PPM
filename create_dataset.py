@@ -256,7 +256,7 @@ class DataGenerator(Dataset):
 def main(args):
     DATASET = args[1]
     PARAMS_ONLY = args[2]
-    dataset = DataGenerator(DATASET, num_ears=1000, write_to_disk_dir=f'dataset1000{DATASET}', split_data=True, params_only=PARAMS_ONLY)
+    dataset = DataGenerator(DATASET[-1], num_ears=int(DATASET[:-1]), write_to_disk_dir=f'dataset{DATASET}', split_data=True, params_only=PARAMS_ONLY)
 
     for i in tqdm.tqdm(range(dataset.__len__())):
         dataset[i]
