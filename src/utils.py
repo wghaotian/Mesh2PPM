@@ -1,0 +1,313 @@
+import os
+import sys
+from sys import platform
+from pandas import read_csv
+import numpy as np
+import warnings
+import toml
+import matplotlib.pyplot as plt
+
+import torch
+import torch.nn as nn
+
+from tensorboardX import SummaryWriter
+
+from src.blender_helpers import Ear
+
+def create_barplots(epoch: int, label_meanings: list, label_meanings_rotation:list, mse: list, rmse: list, mae: list, angels_diff:list) -> tuple:
+    """
+    Creates barplots for the error measures
+
+    Parameters
+    ----------
+    epoch : int
+        Current epoch
+    semicom_val_data : pd.DataFrame
+        Dataframe with the validation data
+    mse : list
+        List with the mean squared error values
+    rmse : list
+        List with the root mean squared error values
+    mae : list
+        List with the mean absolute error values
+
+    Returns
+    -------
+    tuple
+        Tuple with the barplots for the error measures
+    """
+
+    fig1 = plt.figure(figsize=(20,10))
+    plt.bar(np.arange(len(mse)), mse)
+    plt.xlabel('PPM parameter')
+    plt.ylabel('MSE')
+    plt.grid(visible=True, which='major', axis='both', )
+    plt.title('Mean squared error (MSE), Epoch {}'.format(epoch + 1))
+    plt.xticks(np.arange(len(mse)), label_meanings, rotation=90, fontsize=8)
+    plt.tight_layout()
+
+    fig2 = plt.figure(figsize=(20,10))
+    plt.bar(np.arange(len(rmse)), rmse)
+    plt.xlabel('PPM parameter')
+    plt.ylabel('RMSE')
+    plt.grid(visible=True, which='major', axis='both', )
+    plt.title('Root mean squared error (RMSE), Epoch {}'.format(epoch + 1))
+    plt.xticks(np.arange(len(rmse)), label_meanings, rotation=90, fontsize=8)
+    plt.tight_layout()
+
+    fig3 = plt.figure(figsize=(20,10))
+    plt.bar(np.arange(len(mae)), mae)
+    plt.xlabel('PPM parameter')
+    plt.ylabel('MAE')
+    plt.grid(visible=True, which='major', axis='both', )
+    plt.title('Mean absolute error (MAE), Epoch {}'.format(epoch + 1))
+    plt.xticks(np.arange(len(mae)), label_meanings, rotation=90, fontsize=8)
+    plt.tight_layout()
+
+    fig4 = plt.figure(figsize=(20,10))
+    plt.bar(np.arange(len(angels_diff)), angels_diff)
+    plt.xlabel('PPM parameter')
+    plt.ylabel('Angel difference')
+    plt.grid(visible=True, which='major', axis='both', )
+    plt.title('Angel difference , Epoch {}'.format(epoch + 1))
+    plt.xticks(np.arange(len(angels_diff)), label_meanings_rotation, rotation=90, fontsize=8)
+    plt.tight_layout()
+
+    return fig1, fig2, fig3, fig4
+
+class TensorboardLogger(object):
+    def __init__(self, log_dir):
+        self.writer = SummaryWriter(logdir=log_dir)
+        self.step = 0
+
+    def add_graph(self, model, input_to_model):
+        self.writer.add_graph(model, input_to_model)
+
+    def add_barplots(self, log_metrics, ppm_params_labels_barplot, rotation_angels_diff_labels, type='train'):
+        log_metrics[type]['mse'] = np.mean(log_metrics[type]['mse'], axis=0)
+        log_metrics[type]['rmse'] = np.mean(log_metrics[type]['rmse'], axis=0)
+        log_metrics[type]['mae'] = np.mean(log_metrics[type]['mae'], axis=0)
+        log_metrics[type]['rotation_angels_diff'] = np.mean(log_metrics[type]['rotation_angels_diff'], axis=0)
+        mse_barplot, rmse_barplot, mae_barplot, angel_barplot = create_barplots(self.step, ppm_params_labels_barplot, rotation_angels_diff_labels, log_metrics[type]['mse'], log_metrics[type]['rmse'] , log_metrics[type]['mae'], log_metrics[type]['rotation_angels_diff'].tolist())
+
+        self.writer.add_figure(f'PPM_Parameters_{type}/MSE', mse_barplot, self.step)
+        self.writer.add_figure(f'PPM_Parameters_{type}/RMSE', rmse_barplot, self.step)
+        self.writer.add_figure(f'PPM_Parameters_{type}/MAE', mae_barplot, self.step)
+        self.writer.add_figure(f'PPM_Parameters_{type}/Angel', angel_barplot, self.step)
+        self.flush()
+
+    def add_ear_img(self, config, prediction, target, type='train'):
+        prediceted_ear = Ear()
+        prediction_ppm_params = {config['training']['ppm_params_labels'][i]: prediction[0][i] for i in range(len(config['training']['ppm_params_labels']))} 
+        prediceted_ear.set_ppm_params(prediction_ppm_params)
+        path_to_img, _ = prediceted_ear.render(arg_res=256)
+        prediction_img = prediceted_ear.get_image(path_to_img)[0]
+        
+        self.writer.add_image(f'{type}/prediction', prediction_img, self.step, dataformats='HW')
+        self.writer.add_image(f'{type}/ground_truth', target.cpu().numpy()[0][12], self.step, dataformats='HW')
+
+    def set_step(self, step=None):
+        if step is not None:
+            self.step = step
+        else:
+            self.step += 1
+
+    def update(self, head='scalar', step=None, **kwargs):
+        for k, v in kwargs.items():
+            if v is None:
+                continue
+            if isinstance(v, torch.Tensor):
+                v = v.item()
+            assert isinstance(v, (float, int))
+            self.writer.add_scalar(head + "/" + k, v, self.step if step is None else step)
+
+    def flush(self):
+        self.writer.flush()
+
+
+def save_model(output_dir, epoch, model, log_metrics, optimizer, label_list, loss_fct_type):
+    if not os.path.exists(output_dir):
+        os.makedirs(output_dir)
+    epoch_name = str(epoch)
+    checkpoint_path = output_dir + '/checkpoint-%s.pth' % epoch_name
+    torch.save({
+        'model_state_dict': model.state_dict(),
+        'optimizer_state_dict': optimizer.state_dict(),
+        'epoch': epoch,
+        'log_metrics': log_metrics,
+        'label_list': label_list,
+        'loss_fct_type': loss_fct_type,
+        }, checkpoint_path)
+
+
+def load_config(config_path):
+    if not os.path.isdir(config_path):
+        print("Invalid path to model directory")
+        sys.exit(1)
+
+    if not os.path.exists(config_path + '/config.toml'):
+        print(f"Config file not found in directory {config_path}")
+        sys.exit(1)
+
+    # load model config
+    with open(config_path + '/config.toml') as f:
+        config = toml.load(f)
+        print("Loaded config file from %s" % config_path)
+
+    config['training']['general_results_dir'] = config_path
+    config['training']['model_dir'] = config_path + '/model_weights'
+    config['training']['log_dir'] = config_path + '/logs'
+
+    if 'estimate_global_params' not in config['training']:
+        config['training']['estimate_global_params'] = False
+
+    ppm_params_labels = read_csv('./resources/PPM_params_default_v1.csv', header=None).iloc[:,0].values
+    if config['training']['estimate_global_params']:
+        config['training']['ppm_params_labels'] = list(ppm_params_labels)
+    else:
+        print('Warning: estimate_global_params not set for training, default is False.')
+        config['training']['ppm_params_labels'] = list(ppm_params_labels)[10:]
+
+    if config['training']['estimate_global_params']:
+        config['model']['params']['num_ppm_params'] = 163
+    else:
+        config['model']['params']['num_ppm_params'] = 153
+    
+    if 'num_in_chan' not in config['model']['params']:
+        print('Warning: num_in_chan not set in model params, default is 25.')
+        config['model']['params']['num_in_chan'] = 25
+
+    return config
+
+
+def initialize_optimizer(model: nn.Module, config: dict, start_epoch:int=0) -> torch.optim.Optimizer:
+    """Initialize optimizer
+
+    Args:
+    -----
+        config (dict): config
+        model (torch.nn.Module): model
+
+    Returns:
+    --------
+        torch.optim.Optimizer: optimizer
+    """
+
+    optizer_type = config['optimizer']['type'].lower()
+    if optizer_type == 'adam':
+        optimizer = torch.optim.Adam(model.parameters(),**config['optimizer']['params'])
+    elif optizer_type == 'sgd':
+        optimizer = torch.optim.SGD(model.parameters(),**config['optimizer']['params'])
+    else:
+        raise NotImplementedError(f'optimizer {optizer_type} is not implemented')
+
+    if start_epoch > 0:
+        checkpoint = torch.load(config['training']['model_dir'] + f'/checkpoint-{start_epoch}.pth')
+        optimizer.load_state_dict(checkpoint['optimizer_state_dict'])
+
+    return optimizer
+
+
+def initialize_model(config: dict, load_weights:bool=False) -> tuple:
+    """Initialize model
+
+    Args:
+    -----
+        config (dict): config
+
+    Returns:
+    --------
+        torch.nn.Module: model
+        int: start epoch
+    """
+
+    model_type = config['model']['description']['type'].lower()
+    if model_type == 'sonicom_cnn3_zhou2021':
+        from src.model import sonicom_cnn3_zhou2021
+        model = sonicom_cnn3_zhou2021(config['model']['params'])
+    elif model_type == 'sonicom_cnn3_zhou2021_ext':
+        from src.model import sonicom_cnn3_zhou2021_ext
+        model = sonicom_cnn3_zhou2021_ext(config['model']['params'])
+    else:
+        raise NotImplementedError(f'model {model_type} is not implemented')
+
+    print('-'*44)
+    print("Model's state_dict:")
+    print('-'*44)
+    for param_tensor in model.state_dict():
+        print(param_tensor, "\t", model.state_dict()[param_tensor].size())
+    print('-'*44)
+    print('-'*44)
+    print(f'The model has {sum(p.numel() for p in model.parameters() if p.requires_grad):,} trainable parameters')
+    print(f'The model has {sum(p.numel() for p in model.parameters() if not p.requires_grad):,} non trainable parameters')
+    print(f'The model has {sum(p.numel() for p in model.parameters()):,} total parameters')
+    print('-'*44)
+    
+    if load_weights:
+        model, start_epoch = load_model_weights(model, config)
+    else:
+        start_epoch = 0
+
+    return model, start_epoch
+
+
+def load_model_weights(model: nn.Module, params: dict) -> tuple:
+    """Load model weights
+
+    Args:
+    -----
+        training_params (dict): training parameters
+        model_weight_dir (str): model weight directory
+
+    Returns:
+    --------
+        tuple(nn.model, int): model, epoch
+    """
+    if 'resume_training_epoch' in params['training']:
+
+        if os.path.exists(params['training']['model_dir']):
+            trained_models = os.listdir(params['training']['model_dir'])
+            if len(trained_models) < params['training']['resume_training_epoch']:
+                warnings.warn(f'No model weights for epoch {params["training"]["resume_training_epoch"]} found')
+                model_file = params['training']['model_dir'] + f'/checkpoint-{len(trained_models)}.pth'
+                epoch = len(trained_models)
+            else:
+                model_file = params['training']['model_dir'] + f'/checkpoint-{params["training"]["resume_training_epoch"]}.pth'
+                epoch = params["training"]['resume_training_epoch']
+                # delete all model weights after the epoch to resume training
+                for i in range(params["training"]['resume_training_epoch']+1, len(trained_models)+1):
+                    os.remove(params['training']['model_dir'] + f'/model_epoch_{i}.pt')
+
+            checkpoint = torch.load(model_file)
+            model.load_state_dict(checkpoint['model_state_dict'])
+
+            print(f'Resuming training from epoch {epoch}')
+            print(f'Loaded model weights from {model_file}')
+        else:
+            warnings.warn(f'No model weights for epoch {params["training"]["resume_training_epoch"]} found')
+            print(f'Starting new training')
+            epoch = 0
+    else:
+        print(f'Starting new training')
+        epoch = 0
+
+    return model, epoch
+
+
+def check_available_device():
+    """Check if GPU is available
+
+    Returns:
+    --------
+        torch.device: device
+    """
+
+    if torch.cuda.is_available():
+        device = torch.device('cuda')
+    elif platform == "darwin":    
+            device = torch.device('mps') if torch.backends.mps.is_available() else torch.device('cpu')
+    else:
+        device = torch.device('cpu')
+    print(f'Using device {device}')
+
+    return device
