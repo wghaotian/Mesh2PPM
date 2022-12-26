@@ -262,7 +262,7 @@ def to_tensor_and_normalize(imagepil,viewmode,ear):
 
     return ChosenTransforms(imagepil)
 
-class EarDataset(Dataset):
+class Mesh2PPMDataset(Dataset):
 
     def __init__(self, dataset_dir, estimate_global_params, depth=False, point_cloud=False):
         self.dataset_dir = dataset_dir
