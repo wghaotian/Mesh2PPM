@@ -180,7 +180,7 @@ def main(args):
                         log_metrics['val']['rotation_angels_diff'][i,:] = torch.mean( torch.squeeze( angular_distance_of_normal_vectors_of_the_quaternions(torch.reshape(prediction.cpu()[:, rotation_idx], (prediction.shape[0],4,-1,)), torch.reshape(gr_truth.cpu()[:, rotation_idx], (gr_truth.shape[0],4,-1,))) ), dim=0 )
 
                     if config['logs']['scalars']['val_hausdorff']:
-                        log_metrics['val']['hausdorff_dist'].append(calc_hausdorff(config, batch, prediction))
+                        log_metrics['val']['hausdorff_dist'].append(calc_hausdorff(config, batch['pt_cloud'], prediction))
                             
 
                     if i == 0 and config['logs']['figures']['val_ears']:

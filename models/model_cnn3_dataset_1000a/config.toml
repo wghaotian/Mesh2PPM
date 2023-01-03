@@ -25,6 +25,7 @@ amsgrad = false
 dataset_dir = '/users/florian.pausch/Mesh2PPM/dataset1000a/train'
 [datasets.val]
 dataset_dir = '/users/florian.pausch/Mesh2PPM/dataset1000a/val'
+point_cloud = true
 
 [training]
 num_epochs = 300
