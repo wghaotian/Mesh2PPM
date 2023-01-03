@@ -7,9 +7,8 @@ from torch.utils.data import DataLoader
 
 from src.dataset import Mesh2PPMDataset
 from src.losses import Loss, CoVWeightingLoss
-from src.blender_helpers import Ear
-from src.math_helpers import hausdorff_dist, angular_distance_of_normal_vectors_of_the_quaternions
-from src.utils import save_model, load_config, initialize_model, initialize_optimizer, check_available_device, TensorboardLogger
+from src.math_helpers import angular_distance_of_normal_vectors_of_the_quaternions
+from src.utils import save_model, load_config, initialize_model, initialize_optimizer, check_available_device, TensorboardLogger, calc_hausdorff
 
 def main(args):
     
@@ -68,9 +67,7 @@ def main(args):
                 log_metrics['train']['rmse'] = np.zeros((len(train_dataset), len(config['training']['ppm_params_labels'])-num_rotation_params))
                 log_metrics['train']['mae'] = np.zeros((len(train_dataset), len(config['training']['ppm_params_labels'])-num_rotation_params))
                 log_metrics['train']['rotation_angels_diff'] = np.zeros((len(train_dataset), int(num_rotation_params/4)))
-                rotation_angels_diff_labels = [s[:-2] for i, s in enumerate(config['training']['ppm_params_labels']) if 'Rotation' in s and i%4 == 0]
-                ppm_params_labels_barplot = [s for i, s in enumerate(config['training']['ppm_params_labels']) if 'Rotation' not in s]
-
+                
         for i, batch in enumerate(tqdm(train_dataset)):
             data = batch['img'].to(device)
             gr_truth = batch['ppm_params'].to(device)
@@ -115,8 +112,8 @@ def main(args):
                     rotation_idx = [i for i, s in enumerate(config['training']['ppm_params_labels']) if 'Rotation' in s]
                     log_metrics['train']['rotation_angels_diff'][i,:] = torch.mean( torch.squeeze( angular_distance_of_normal_vectors_of_the_quaternions(torch.reshape(prediction.cpu()[:, rotation_idx], (prediction.shape[0],4,-1,)), torch.reshape(gr_truth.cpu()[:, rotation_idx], (gr_truth.shape[0],4,-1,))) ), dim=0 )
 
-                if i == 0 and config['logs']['figures']['train_ears']:
-                    logger.add_ear_img(config, prediction, data, type='train')
+            if i == 0 and config['logs']['figures']['train_ears']:
+                logger.add_ear_img(config, prediction, data, type='train')
  
         if config['loss']['type'] == 'cov_weighting':
             log_metrics['train']['loss_without_alphas'] = np.mean(log_metrics['train']['loss_without_alphas'])
@@ -130,7 +127,7 @@ def main(args):
                                 epoch + 1)
     
         if config['logs']['figures']['train_params']:
-            logger.add_barplots(log_metrics, ppm_params_labels_barplot, rotation_angels_diff_labels)
+            logger.add_barplots(log_metrics, [s for i, s in enumerate(config['training']['ppm_params_labels']) if 'Rotation' not in s], [s[:-2] for i, s in enumerate(config['training']['ppm_params_labels']) if 'Rotation' in s and i%4 == 0])
 
         log_metrics['train']['loss'] = np.mean(log_metrics['train']['loss'])
         logger.writer.add_scalars('Training Loss', { 'Loss' : log_metrics['train']['loss'], }, epoch + 1)
@@ -154,8 +151,6 @@ def main(args):
                     log_metrics['val']['rmse'] = np.zeros((len(val_dataset), len(config['training']['ppm_params_labels'])-num_rotation_params))
                     log_metrics['val']['mae'] = np.zeros((len(val_dataset), len(config['training']['ppm_params_labels'])-num_rotation_params))
                     log_metrics['val']['rotation_angels_diff'] = np.zeros((len(val_dataset), int(num_rotation_params/4)))
-                    rotation_angels_diff_labels = [s[:-2] for i, s in enumerate(config['training']['ppm_params_labels']) if 'Rotation' in s and i%4 == 0]
-                    ppm_params_labels_barplot = [s for i, s in enumerate(config['training']['ppm_params_labels']) if 'Rotation' not in s]
 
                 for i, batch in enumerate(tqdm(val_dataset)):
                     data = batch['img'].to(device)
@@ -185,13 +180,7 @@ def main(args):
                         log_metrics['val']['rotation_angels_diff'][i,:] = torch.mean( torch.squeeze( angular_distance_of_normal_vectors_of_the_quaternions(torch.reshape(prediction.cpu()[:, rotation_idx], (prediction.shape[0],4,-1,)), torch.reshape(gr_truth.cpu()[:, rotation_idx], (gr_truth.shape[0],4,-1,))) ), dim=0 )
 
                     if config['logs']['scalars']['val_hausdorff']:
-                        for prediction_i in range(prediction.shape[0]):
-                            prediceted_ear = Ear()
-                            prediction_ppm_params = {config['training']['ppm_params_labels'][i]: prediction[0][i] for i in range(len(config['training']['ppm_params_labels']))} 
-                            prediceted_ear.set_ppm_params(prediction_ppm_params)
-                            prediction_pt_cloud = prediceted_ear.get_pc()
-
-                            log_metrics['val']['hausdorff_dist'].append(hausdorff_dist(prediction_pt_cloud, batch['pt_cloud'][prediction_i].numpy(), 'gen'))
+                        log_metrics['val']['hausdorff_dist'].append(calc_hausdorff(config, log_metrics, batch, prediction))
                             
 
                     if i == 0 and config['logs']['figures']['val_ears']:
@@ -207,7 +196,7 @@ def main(args):
                         }, epoch + 1)
 
                 if config['logs']['figures']['val_params']:
-                    logger.add_barplots(log_metrics, ppm_params_labels_barplot, rotation_angels_diff_labels, 'val')
+                    logger.add_barplots(log_metrics, [s for i, s in enumerate(config['training']['ppm_params_labels']) if 'Rotation' not in s], [s[:-2] for i, s in enumerate(config['training']['ppm_params_labels']) if 'Rotation' in s and i%4 == 0], 'val')
                     logger.flush()
 
                 log_metrics['val']['loss'] = np.mean(log_metrics['val']['loss'])
@@ -221,7 +210,6 @@ def main(args):
                     logger.writer.add_scalars('Training vs. Validation Loss',
                                         { 'Training' : log_metrics['train']['loss'], 'Validation' : log_metrics['val']['loss'] },
                                         epoch + 1)
-
 
         logger.flush()
         epoch += 1
