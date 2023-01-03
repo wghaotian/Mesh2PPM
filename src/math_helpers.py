@@ -23,7 +23,7 @@ def hausdorff_dist(prediction, target, htype='dir'):
             dist = np.asarray(directed_hausdorff(prediction, target)[0], dtype=np.float32)
         case 'gen':
             dist = np.asarray(max(directed_hausdorff(prediction, target)[0], directed_hausdorff(target, prediction)[0]), dtype=np.float32)
-        case 'point':
+        case 'point_old':
             dist = []
             for idx_pred in range(len(prediction)):
                 dist_min = math.inf        
@@ -32,6 +32,12 @@ def hausdorff_dist(prediction, target, htype='dir'):
                     dist_min = min(dist_min, dist_point)
                         
                 dist.append(dist_min)
+            dist = np.asarray(dist, dtype=np.float32)
+        case 'point':
+            dist = []
+            for idx_pred in range(len(prediction)):
+                dist_min = np.linalg.norm(prediction[idx_pred]-target, axis=1)
+                dist.append(np.min(dist_min))
             dist = np.asarray(dist, dtype=np.float32)
         case other:
             raise NotImplementedError('htype %s is not implemented!' % htype)
@@ -69,3 +75,25 @@ def angular_distance_of_normal_vectors_of_the_quaternions(first_quaternion, seco
     angels = torch.atan2(vec_diff, real_diff) / (torch.tensor(math.pi))
 
     return angels
+
+if __name__ == '__main__':
+    import random
+
+    # generate random point clouds
+    num_points = 1000
+    prediction = np.asarray([[random.random(), random.random(), random.random()] for i in range(num_points)], dtype=np.float32)
+    target = np.asarray([[random.random(), random.random(), random.random()] for i in range(num_points)], dtype=np.float32)
+
+    # calculate Hausdorff distances
+    import time
+    start = time.time()
+    dist_point = hausdorff_dist(prediction, target, htype='point_old')
+    end = time.time()
+    print('point-wise directed Hausdorff distance time: %f' % (end - start))
+
+    start = time.time()
+    dist_point_vectorized = hausdorff_dist(prediction, target, htype='point')
+    end = time.time()
+    print('point-wise directed Hausdorff distance (vectorized) time: %f' % (end - start))
+
+    print('point-wise directed Hausdorff distance (vectorized) == point-wise directed Hausdorff distance: %s' % np.all(dist_point == dist_point_vectorized))
