@@ -25,6 +25,7 @@ amsgrad = false
 dataset_dir = '/users/piotr.majdak/Mesh2PPM/dataset10000c/train'
 [datasets.val]
 dataset_dir = '/users/piotr.majdak/Mesh2PPM/dataset10000c/val'
+point_cloud = true
 
 [training]
 num_epochs = 300

@@ -25,6 +25,7 @@ amsgrad = false
 dataset_dir = '/users/felix.perfler/Mesh2PPM/dataset1000b/train'
 [datasets.val]
 dataset_dir = '/users/felix.perfler/Mesh2PPM/dataset1000b/val'
+point_cloud = true
 
 [training]
 num_epochs = 300

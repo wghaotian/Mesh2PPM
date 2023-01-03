@@ -126,7 +126,7 @@ class TensorboardLogger(object):
         self.writer.flush()
 
 
-def calc_hausdorff(config, batch, prediction):
+def calc_hausdorff(config, target, prediction):
     out = np.zeros(prediction.shape[0])
     for prediction_i in range(prediction.shape[0]):
         prediceted_ear = Ear()
@@ -134,7 +134,7 @@ def calc_hausdorff(config, batch, prediction):
         prediceted_ear.set_ppm_params(prediction_ppm_params)
         prediction_pt_cloud = prediceted_ear.get_pc()
 
-        out[prediction_i] = hausdorff_dist(prediction_pt_cloud, batch['pt_cloud'][prediction_i].numpy(), 'gen')
+        out[prediction_i] = hausdorff_dist(prediction_pt_cloud, target[prediction_i].numpy(), 'gen')
 
     return out
 
