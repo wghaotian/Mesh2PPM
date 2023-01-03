@@ -13,6 +13,7 @@ import torch.nn as nn
 from tensorboardX import SummaryWriter
 
 from src.blender_helpers import Ear
+from src.math_helpers import hausdorff_dist
 
 def create_barplots(epoch: int, label_meanings: list, label_meanings_rotation:list, mse: list, rmse: list, mae: list, angels_diff:list) -> tuple:
     """
@@ -123,6 +124,19 @@ class TensorboardLogger(object):
 
     def flush(self):
         self.writer.flush()
+
+
+def calc_hausdorff(config, batch, prediction):
+    out = []
+    for prediction_i in range(prediction.shape[0]):
+        prediceted_ear = Ear()
+        prediction_ppm_params = {config['training']['ppm_params_labels'][i]: prediction[0][i] for i in range(len(config['training']['ppm_params_labels']))} 
+        prediceted_ear.set_ppm_params(prediction_ppm_params)
+        prediction_pt_cloud = prediceted_ear.get_pc()
+
+        out.append(hausdorff_dist(prediction_pt_cloud, batch['pt_cloud'][prediction_i].numpy(), 'gen'))
+
+    return out
 
 
 def save_model(output_dir, epoch, model, log_metrics, optimizer, label_list, loss_fct_type):
