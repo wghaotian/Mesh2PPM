@@ -29,10 +29,19 @@ dataset_dir = '/users/florian.pausch/Mesh2PPM/dataset1000a/val'
 [training]
 num_epochs = 300
 num_batch = 32
-num_workers = 4
 val_freq = 3
-resume_training_epoch = 300
+estimate_global_params = false
 
 [loss]
 # type = 'cov_weighting'
 type = 'cov_weighting'
+
+[logs]
+[logs.figures]
+train_ears= true
+train_params= true
+val_ears= true
+val_params= true
+[logs.scalars]
+train_hausdorff = false
+val_hausdorff = true
