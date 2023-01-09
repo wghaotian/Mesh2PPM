@@ -173,16 +173,16 @@ def load_config(config_path):
     config['training']['log_dir'] = config_path + '/logs'
 
     if 'estimate_global_params' not in config['training']:
-        config['training']['estimate_global_params'] = False
+        config['model']['params']['estimate_global_params'] = False
 
     ppm_params_labels = read_csv('./resources/PPM_params_default_v1.csv', header=None).iloc[:,0].values
-    if config['training']['estimate_global_params']:
+    if config['model']['params']['estimate_global_params']:
         config['training']['ppm_params_labels'] = list(ppm_params_labels)
     else:
         print('Warning: estimate_global_params not set for training, default is False.')
         config['training']['ppm_params_labels'] = list(ppm_params_labels)[10:]
 
-    if config['training']['estimate_global_params']:
+    if config['model']['params']['estimate_global_params']:
         config['model']['params']['num_ppm_params'] = 163
     else:
         config['model']['params']['num_ppm_params'] = 153
@@ -190,6 +190,9 @@ def load_config(config_path):
     if 'num_in_chan' not in config['model']['params']:
         print('Warning: num_in_chan not set in model params, default is 25.')
         config['model']['params']['num_in_chan'] = 25
+    elif config['model']['params']['use_depth'] == True and config['model']['params']['num_in_chan'] == 25:
+        print('Warning: num_in_chan was set to 50 to account for depth images.')
+        config['model']['params']['num_in_chan'] = 50
 
     return config
 
