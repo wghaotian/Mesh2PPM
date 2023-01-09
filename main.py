@@ -13,11 +13,12 @@ from src.utils import save_model, load_config, initialize_model, initialize_opti
 def main(args):
     
     config = load_config(args[1])
-
-    train_data = Mesh2PPMDataset(**config['datasets']['train'], estimate_global_params=config['training']['estimate_global_params'])
-    val_data = Mesh2PPMDataset(**config['datasets']['val'], estimate_global_params=config['training']['estimate_global_params'])
+    train_data = Mesh2PPMDataset(**config['datasets']['train'], estimate_global_params=config['model']['params']['estimate_global_params'],
+                                depth=config['model']['params']['use_depth'])
+    val_data = Mesh2PPMDataset(**config['datasets']['val'], estimate_global_params=config['model']['params']['estimate_global_params'],
+                                depth=config['model']['params']['use_depth'])
     train_dataset = DataLoader(train_data, batch_size=config['training']['num_batch'], shuffle=True)
-    val_dataset = DataLoader(val_data, batch_size=config['training']['num_batch'], shuffle=False) 
+    val_dataset = DataLoader(val_data, batch_size=config['training']['num_batch'], shuffle=False)
 
     device = check_available_device()
 
@@ -32,7 +33,7 @@ def main(args):
 
     if config['loss']['type'] == 'cov_weighting':
         loss = CoVWeightingLoss(device,
-                            config['training']['estimate_global_params'],
+                            config['model']['params']['estimate_global_params'],
                             'huber',
                             'quat_hyper',
                             '',
@@ -40,7 +41,7 @@ def main(args):
         if start_epoch > 0:
             raise AssertionError('Loss function type needs to start with epoch 0')
     elif config['loss']['type'] == 'combined':
-        loss = Loss(config['training']['estimate_global_params'],
+        loss = Loss(config['model']['params']['estimate_global_params'],
                     'huber',
                     'quat_hyper')
     else:
@@ -69,7 +70,10 @@ def main(args):
                 log_metrics['train']['rotation_angels_diff'] = np.zeros((len(train_dataset), int(num_rotation_params/4)))
                 
         for i, batch in enumerate(tqdm(train_dataset)):
-            data = batch['img'].to(device)
+            if config['model']['params']['use_depth'] == True:
+                data = torch.cat([batch['img'], batch['depth']], dim=1).to(device)
+            else:
+                data = batch['img'].to(device)
             gr_truth = batch['ppm_params'].to(device)
 
             prediction = model(data)

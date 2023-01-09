@@ -6,9 +6,12 @@ version = "0.1"
 [model.description]
 type = 'sonicom_cnn3_zhou2021'
 [model.params]
+num_in_chan = 25
 num_chan = 32
 num_ppm_params = 1
 label_list = []
+estimate_global_params = false
+use_depth = true
 
 [optimizer]
 type = 'ADAM'
@@ -31,7 +34,6 @@ point_cloud = true
 num_epochs = 300
 num_batch = 32
 val_freq = 3
-estimate_global_params = false
 
 [loss]
 # type = 'cov_weighting'
