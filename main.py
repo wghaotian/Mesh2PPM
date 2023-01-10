@@ -157,7 +157,10 @@ def main(args):
                     log_metrics['val']['rotation_angels_diff'] = np.zeros((len(val_dataset), int(num_rotation_params/4)))
 
                 for i, batch in enumerate(tqdm(val_dataset)):
-                    data = batch['img'].to(device)
+                    if config['model']['params']['use_depth'] == True:
+                        data = torch.cat([batch['img'], batch['depth']], dim=1).to(device)
+                    else:
+                        data = batch['img'].to(device)
                     gr_truth = batch['ppm_params'].to(device)
 
                     prediction = model(data)
