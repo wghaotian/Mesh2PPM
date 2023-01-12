@@ -1,4 +1,5 @@
 import sys
+import os
 from tqdm import tqdm
 import numpy as np
 import pandas as pd
@@ -38,66 +39,53 @@ def main(args):
     loss.to_eval()
     model.train(False)
 
-    rotation_idx = [i for i, s in enumerate(config['training']['ppm_params_labels']) if 'Rotation' in s]
-    params_idx = [i for i, s in enumerate(config['training']['ppm_params_labels']) if 'Rotation' not in s]
-    num_params = len(config['training']['ppm_params_labels'])
-    num_rotation_params = len(rotation_idx)
-
     params_labels = config['training']['ppm_params_labels']
-    rotation_params_labels = [params_labels[i] for i in rotation_idx]
-    params_labels = [params_labels[i] for i in range(num_params) if i not in rotation_idx]
-    num_params = len(params_labels)
 
-    log_metrics = { 
-                    'file_identifier': [],
-                    'mse': [],
-                    'rmse': [],
-                    'mae': [],
-                    'rotation_angels_diff': [],
-                    'hausdorff': [],
-                    'rotation_params_labels':[],
-                    'params_labels':[],
-                }
+    prediction_log = {
+            'fileID': [],
+    }
+
+    target_log = {
+            'fileID': [],
+    }
+
+    for param in params_labels:
+        prediction_log[param] = []
+        target_log[param] = []
+
+    hausdorff_log = {
+            'fileID': [],
+    }
+
 
     with torch.no_grad():
         for i, batch in enumerate(tqdm(test_dataset)):
-            log_metrics['params_labels'].append(params_labels)
-            log_metrics['rotation_params_labels'].append(rotation_params_labels)
-
-            log_metrics['file_identifier'].append(batch['fileID'][0])
+            prediction_log['fileID'].append(batch['fileID'][0])
+            target_log['fileID'].append(batch['fileID'][0])
+            hausdorff_log['fileID'].append(batch['fileID'][0])
 
             if config['model']['params']['use_depth'] == True:
                     data = torch.cat([batch['img'], batch['depth']], dim=1)
             else:
                 data = batch['img']
-            gr_truth = batch['ppm_params']
+            gr_truth = batch['ppm_params'][0]
 
-            prediction = model(data)
+            prediction = model(data)[0]
 
-            mse = np.zeros(num_params)
-            rmse = np.zeros(num_params)
-            mae = np.zeros(num_params)
+            for j, param in enumerate(params_labels):
+                prediction_log[param].append(prediction[j].item())
+                target_log[param].append(gr_truth[j].item())
 
-            for j, param_i in enumerate(params_idx):
-                # Calculate error measures
-                # MSE
-                mse[j] = np.mean((prediction.numpy()[:,param_i] - gr_truth.numpy()[:,param_i])**2)
-                # calculate RMSE
-                rmse[j] = np.sqrt(np.mean((prediction.numpy()[:,param_i] - gr_truth.numpy()[:,param_i])**2))
-                # MAE
-                mae[j] = np.mean(np.abs(prediction.numpy()[:,param_i] - gr_truth.numpy()[:,param_i]))
-            
-            log_metrics['mse'].append(mse)
-            log_metrics['rmse'].append(rmse)
-            log_metrics['mae'].append(mae)
 
-            rotation_idx = [i for i, s in enumerate(config['training']['ppm_params_labels']) if 'Rotation' in s]
-            log_metrics['rotation_angels_diff'].append(torch.squeeze( angular_distance_of_normal_vectors_of_the_quaternions(torch.reshape(prediction[:, rotation_idx], (prediction.shape[0],4,-1,)), torch.reshape(gr_truth[:, rotation_idx], (gr_truth.shape[0],4,-1,))) ).tolist())
 
-            log_metrics['hausdorff'].append(calc_hausdorff(config, batch['pt_cloud'], prediction, 'point'))
+    pred_df = pd.DataFrame(prediction_log)
+    target_df = pd.DataFrame(target_log)
 
-    log_df = pd.DataFrame(log_metrics)
-    log_df.to_csv(args[2], index=False)
+    if not os.path.exists(args[2]):
+        os.makedirs(args[2])
+
+    pred_df.to_csv(args[2]+'/prediction.csv', index=False)
+    target_df.to_csv(args[2]+'/target.csv', index=False)
 
 if __name__ == '__main__':
     main(sys.argv)
