@@ -126,16 +126,25 @@ class TensorboardLogger(object):
         self.writer.flush()
 
 
-def calc_hausdorff(config, target, prediction):
-    out = np.zeros(prediction.shape[0])
+def calc_hausdorff(config, target, prediction, hausdorff_type='gen'):
+    
+    if hausdorff_type == 'point':
+        out = []
+    else:
+        out = np.zeros(prediction.shape[0])
     for prediction_i in range(prediction.shape[0]):
         prediceted_ear = Ear()
         prediction_ppm_params = {config['training']['ppm_params_labels'][i]: prediction[0][i] for i in range(len(config['training']['ppm_params_labels']))} 
         prediceted_ear.set_ppm_params(prediction_ppm_params)
         prediction_pt_cloud = prediceted_ear.get_pc()
 
-        out[prediction_i] = hausdorff_dist(prediction_pt_cloud, target[prediction_i].numpy(), 'gen')
-
+        dist = hausdorff_dist(prediction_pt_cloud, target[prediction_i].numpy(), hausdorff_type)
+        if hausdorff_type == 'point':
+            out.append(dist)
+        else:
+            out[prediction_i] = dist
+    if hausdorff_type == 'point':
+        out = np.stack(out, axis=0)
     return out
 
 

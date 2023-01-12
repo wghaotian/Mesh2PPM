@@ -264,7 +264,7 @@ def to_tensor_and_normalize(imagepil,viewmode,ear):
 
 class Mesh2PPMDataset(Dataset):
 
-    def __init__(self, dataset_dir, estimate_global_params, depth=False, point_cloud=False):
+    def __init__(self, dataset_dir, estimate_global_params, depth=False, point_cloud=False, return_fileID=False):
         self.dataset_dir = dataset_dir
         self.all_fileIDs = []
         for file in os.listdir(self.dataset_dir+'/ppm_params'):
@@ -273,6 +273,7 @@ class Mesh2PPMDataset(Dataset):
 
         self.depth = depth
         self.point_cloud = point_cloud
+        self.return_fileID = return_fileID
 
     def __len__(self):
         return len(self.all_fileIDs)
@@ -302,5 +303,8 @@ class Mesh2PPMDataset(Dataset):
             if depth.dtype == np.uint8:
                 depth = depth.astype(np.float32) / 255.0
             out['depth'] = depth.astype(np.float32)
+
+        if self.return_fileID:  
+            out['fileID'] = fileID
 
         return out
