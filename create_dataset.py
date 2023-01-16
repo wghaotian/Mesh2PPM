@@ -14,7 +14,7 @@ from pyquaternion import Quaternion
 from pandas import read_csv
 
 
-def create_ppm_params(num_ears, ppm_params_labels, ppm_params_default, dataset, seed=None):
+def create_ppm_params(num_ears, ppm_params_labels, ppm_params_default, ppm_region_params_labels, dataset, seed=None):
 
     if seed:
         np.random.seed(seed)
@@ -24,80 +24,79 @@ def create_ppm_params(num_ears, ppm_params_labels, ppm_params_default, dataset, 
         params = {}
         for i, param_label in enumerate(ppm_params_labels):
             rng = default_rng()
-            if i < 10:
+            if param_label in ppm_region_params_labels:
+                if param_label in ['Shape_key_Crus_helicis-Prominence', 'Shape_key_Fossa_triangularis-Depth', 'Shape_key_Tragus-Upper_dent', 'Shape_key_Ear_canal-Diameter']:
+                    if dataset == 'a':
+                        params[param_label] = rng.uniform(-.1, .1)
+                    elif dataset == 'b':
+                        params[param_label] = rng.uniform(-.2, .2)
+                    elif dataset == 'c':
+                        params[param_label] = rng.uniform(-.4, .4)
+
+                elif param_label in ['Shape_key_Cavum_conchae-Depth']:
+                    if dataset == 'a':
+                        params[param_label] = rng.uniform(-.075, .075)
+                    elif dataset == 'b':
+                        params[param_label] = rng.uniform(-.15, .15)
+                    elif dataset == 'c':
+                        params[param_label] = rng.uniform(-.3, .3)
+
+                elif 'Shape_key' in param_label:
+                    if dataset == 'a':
+                        params[param_label] = rng.uniform(0, .1)
+                    elif dataset == 'b':
+                        params[param_label] = rng.uniform(0, .2)
+                    elif dataset == 'c':
+                        params[param_label] = rng.uniform(0, .4)
+
+                elif 'Location' in param_label:
+                    if dataset == 'a':
+                        params[param_label] = ppm_params_default[i] + rng.uniform(-.5, .5)
+                    elif dataset == 'b':
+                        params[param_label] = ppm_params_default[i] + rng.uniform(-1, 1)
+                    elif dataset == 'c':
+                        params[param_label] = ppm_params_default[i] + rng.uniform(-2, 2)
+
+                elif 'Scale' in param_label:
+                    if dataset == 'a':
+                        params[param_label] = ppm_params_default[i] + rng.uniform(-.05, .05)
+                    elif dataset == 'b':
+                        params[param_label] = ppm_params_default[i] + rng.uniform(-.1, .1)
+                    elif dataset == 'c':
+                        params[param_label] = ppm_params_default[i] + rng.uniform(-.2, .2)
+                elif 'Rotation' and 'W' in param_label:
+                    if dataset == 'a':
+                        theta = 1
+                    elif dataset == 'b':
+                        theta = 2
+                    elif dataset == 'c':
+                        theta = 4
+
+                    theta_x = np.deg2rad(rng.uniform(-theta, theta))
+                    theta_y = np.deg2rad(rng.uniform(-theta, theta))
+                    theta_z = np.deg2rad(rng.uniform(-theta, theta))
+
+                    rotation_x = np.array([[1, 0, 0],
+                                        [0, np.cos(theta_x), np.sin(theta_x)],
+                                        [0, -np.sin(theta_x), np.cos(theta_x)]])
+                    rotation_y = np.array([[np.cos(theta_y), 0, -np.sin(theta_y)],
+                                        [0, 1, 0],
+                                        [np.sin(theta_y), 0, np.cos(theta_y)]])
+                    rotation_z = np.array([[np.cos(theta_z), np.sin(theta_z), 0],
+                                        [-np.sin(theta_z), np.cos(theta_z), 0],
+                                        [0, 0, 1]])
+                    rotation = rotation_z @ rotation_y @ rotation_x
+
+                    q = Quaternion(matrix=rotation) 
+                    q = q.normalised
+
+                    params[param_label] = q[0]
+                    params[param_label[:-1]+'X'] = q[1]
+                    params[param_label[:-1]+'Y'] = q[2]
+                    params[param_label[:-1]+'Z'] = q[3]
+
+            else:
                 params[param_label] = ppm_params_default[i]
-            elif param_label in ['Shape_key_Crus_helicis-Prominence', 'Shape_key_Fossa_triangularis-Depth', 'Shape_key_Tragus-Upper_dent', 'Shape_key_Ear_canal-Diameter']:
-                if dataset == 'a':
-                    params[param_label] = rng.uniform(-.1, .1)
-                elif dataset == 'b':
-                    params[param_label] = rng.uniform(-.2, .2)
-                elif dataset == 'c':
-                    params[param_label] = rng.uniform(-.4, .4)
-
-            elif param_label in ['Shape_key_Cavum_conchae-Depth']:
-                if dataset == 'a':
-                    params[param_label] = rng.uniform(-.075, .075)
-                elif dataset == 'b':
-                    params[param_label] = rng.uniform(-.15, .15)
-                elif dataset == 'c':
-                    params[param_label] = rng.uniform(-.3, .3)
-
-            elif 'Shape_key' in param_label:
-                if dataset == 'a':
-                    params[param_label] = rng.uniform(0, .1)
-                elif dataset == 'b':
-                    params[param_label] = rng.uniform(0, .2)
-                elif dataset == 'c':
-                    params[param_label] = rng.uniform(0, .4)
-
-            elif 'Location' in param_label:
-                if dataset == 'a':
-                    params[param_label] = ppm_params_default[i] + rng.uniform(-.5, .5)
-                elif dataset == 'b':
-                    params[param_label] = ppm_params_default[i] + rng.uniform(-1, 1)
-                elif dataset == 'c':
-                    params[param_label] = ppm_params_default[i] + rng.uniform(-2, 2)
-
-            elif 'Scale' in param_label:
-                if dataset == 'a':
-                    params[param_label] = ppm_params_default[i] + rng.uniform(-.05, .05)
-                elif dataset == 'b':
-                    params[param_label] = ppm_params_default[i] + rng.uniform(-.1, .1)
-                elif dataset == 'c':
-                    params[param_label] = ppm_params_default[i] + rng.uniform(-.2, .2)
-            elif 'Rotation' and 'W' in param_label:
-                if dataset == 'a':
-                    theta = 1
-                elif dataset == 'b':
-                    theta = 2
-                elif dataset == 'c':
-                    theta = 4
-
-                theta_x = np.deg2rad(rng.uniform(-theta, theta))
-                theta_y = np.deg2rad(rng.uniform(-theta, theta))
-                theta_z = np.deg2rad(rng.uniform(-theta, theta))
-
-                rotation_x = np.array([[1, 0, 0],
-                                    [0, np.cos(theta_x), np.sin(theta_x)],
-                                    [0, -np.sin(theta_x), np.cos(theta_x)]])
-                rotation_y = np.array([[np.cos(theta_y), 0, -np.sin(theta_y)],
-                                    [0, 1, 0],
-                                    [np.sin(theta_y), 0, np.cos(theta_y)]])
-                rotation_z = np.array([[np.cos(theta_z), np.sin(theta_z), 0],
-                                    [-np.sin(theta_z), np.cos(theta_z), 0],
-                                    [0, 0, 1]])
-                rotation = rotation_z @ rotation_y @ rotation_x
-
-                q = Quaternion(matrix=rotation) 
-                q = q.normalised
-
-                params[param_label] = q[0]
-                params[param_label[:-1]+'X'] = q[1]
-                params[param_label[:-1]+'Y'] = q[2]
-                params[param_label[:-1]+'Z'] = q[3]
-
-            # else:
-            #     params[param_label] = self.ppm_params_default[i]
 
         ppm_params.append(params)
     
@@ -107,7 +106,8 @@ def create_ppm_params(num_ears, ppm_params_labels, ppm_params_default, dataset, 
 class DataGenerator(Dataset):
 
 
-    def __init__(self, dataset, num_ears=10, resolution=256, multi_view=True, write_to_disk=True, write_to_disk_dir='out', split_data=False, params_only=False):
+    def __init__(self, dataset, ppm_region_csv, num_ears=10, resolution=256, multi_view=True, write_to_disk=True, write_to_disk_dir='out', split_data=False, params_only=False):
+
         self.num_ears = num_ears
         self.resolution = resolution
         self.multi_view = multi_view
@@ -127,9 +127,14 @@ class DataGenerator(Dataset):
         csv_data = read_csv('./resources/PPM_params_default_v1.csv', header=None)
         self.ppm_params_labels = csv_data.iloc[:,0].values
         self.ppm_params_default = csv_data.iloc[:,1].values
+
+        ppm_params_region_labels = read_csv(f'./resources/{ppm_region_csv}.csv', header=None).iloc[:,0].values
+
         self.ppm_params = create_ppm_params(num_ears=self.num_ears, 
                         ppm_params_labels=self.ppm_params_labels, 
                         ppm_params_default=self.ppm_params_default,
+                        ppm_region_params_labels=ppm_params_region_labels,
+
                         dataset=dataset)
 
         phi_start = np.deg2rad(315)
@@ -254,9 +259,15 @@ class DataGenerator(Dataset):
         }
 
 def main(args):
+    import json
     DATASET = args[1]
     PARAMS_ONLY = args[2]
-    dataset = DataGenerator(DATASET[-1], num_ears=int(DATASET[:-1]), write_to_disk_dir=f'dataset{DATASET}', split_data=True, params_only=PARAMS_ONLY)
+    PPM_REGION = args[3]
+
+    if type(PARAMS_ONLY) == str:
+        PARAMS_ONLY = json.loads(PARAMS_ONLY.lower())
+
+    dataset = DataGenerator(DATASET[-1], ppm_region_csv=PPM_REGION, num_ears=int(DATASET[:-1]), write_to_disk_dir=f'dataset{DATASET}', split_data=True, params_only=PARAMS_ONLY)
 
     for i in tqdm.tqdm(range(dataset.__len__())):
         dataset[i]
