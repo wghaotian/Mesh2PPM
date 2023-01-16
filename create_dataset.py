@@ -107,6 +107,7 @@ class DataGenerator(Dataset):
 
 
     def __init__(self, dataset, ppm_region_csv, num_ears=10, resolution=256, multi_view=True, write_to_disk=True, write_to_disk_dir='out', split_data=False, params_only=False):
+
         self.num_ears = num_ears
         self.resolution = resolution
         self.multi_view = multi_view
@@ -133,6 +134,7 @@ class DataGenerator(Dataset):
                         ppm_params_labels=self.ppm_params_labels, 
                         ppm_params_default=self.ppm_params_default,
                         ppm_region_params_labels=ppm_params_region_labels,
+
                         dataset=dataset)
 
         phi_start = np.deg2rad(315)
