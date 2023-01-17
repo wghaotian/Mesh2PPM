@@ -57,6 +57,15 @@ def main(args):
             'fileID': [],
     }
 
+    hausdorff_stat = {
+            'fileID': [],
+            'Min': [],
+            'Max': [],
+            'Mean': [],
+            'Std': [],
+            'Mdn': [],
+    }
+
 
     with torch.no_grad():
         for i, batch in enumerate(tqdm(test_dataset)):
@@ -78,6 +87,13 @@ def main(args):
 
             pt_hausdorff = calc_hausdorff(config, batch['pt_cloud'], prediction, 'point')[0]
 
+            hausdorff_stat["fileID"].append(batch['fileID'][0])
+            hausdorff_stat["Min"].append(np.min(pt_hausdorff))
+            hausdorff_stat["Max"].append(np.max(pt_hausdorff))
+            hausdorff_stat["Mean"].append(np.mean(pt_hausdorff))
+            hausdorff_stat["Std"].append(np.std(pt_hausdorff))
+            hausdorff_stat["Mdn"].append(np.median(pt_hausdorff))
+
             if i == 0:
                 for point_i, point in enumerate(pt_hausdorff):
                     hausdorff_log[f'point_{point_i}'] = [point]
@@ -90,6 +106,7 @@ def main(args):
     pred_df = pd.DataFrame(prediction_log)
     target_df = pd.DataFrame(target_log)
     hausdorff_df = pd.DataFrame(hausdorff_log)
+    hausdorff_stat_df = pd.DataFrame(hausdorff_stat)
 
     if not os.path.exists(args[2]):
         os.makedirs(args[2])
@@ -97,6 +114,7 @@ def main(args):
     pred_df.to_csv(args[2]+'/prediction.csv', index=False)
     target_df.to_csv(args[2]+'/target.csv', index=False)
     hausdorff_df.to_csv(args[2]+'/hausdorff.csv', index=False)
+    hausdorff_stat_df.to_csv(args[2]+'/hausdorff_stat.csv', index=False)
 
 if __name__ == '__main__':
     main(sys.argv)
