@@ -8,7 +8,7 @@ from torch.utils.data import DataLoader
 
 from src.dataset import Mesh2PPMDataset
 from src.losses import Loss, CoVWeightingLoss
-from src.utils import save_model, load_config, initialize_model, initialize_optimizer, check_available_device, TensorboardLogger
+from src.utils import save_model, load_config, initialize_model, initialize_optimizer, check_available_device, TensorboardLogger, calc_hausdorff
 from src.math_helpers import angular_distance_of_normal_vectors_of_the_quaternions
 
 def main(args):
@@ -44,6 +44,8 @@ def main(args):
         raise NotImplementedError(f'Loss function {config["loss"]["type"]} is not implemented') 
 
     epoch = start_epoch
+    epoch_train_loss = []
+    epoch_val_loss = []
     while epoch in range(start_epoch, config['training']['num_epochs']):
         print('EPOCH {}:'.format(epoch + 1))
         logger.set_step()
@@ -94,6 +96,10 @@ def main(args):
         
         train_epoch_loss /= len(train_dataset)
         print('Train loss: {}'.format(train_epoch_loss))
+
+        epoch_train_loss.append(train_epoch_loss)
+        logger.writer.add_scalar('train_loss', train_epoch_loss)
+        logger.flush()
 
         train_predictions = np.concatenate(train_predictions, axis=0)
         train_targets = np.concatenate(train_targets, axis=0)
@@ -160,6 +166,7 @@ def main(args):
                 val_epoch_loss = 0
                 val_predictions = []
                 val_targets = []
+                hausdorff_dist = []
 
                 for i, batch in enumerate(tqdm(val_dataset)):
                     if config['model']['params']['use_depth'] == True:
@@ -175,6 +182,7 @@ def main(args):
                     if i == 0:
                         logger.add_ear_img(config, prediction, data, 'val')
                         logger.flush()
+                    hausdorff_dist.append(calc_hausdorff(config, batch['pt_cloud'], prediction))
 
 
                     if config["loss"]["type"] == 'cov_weighting':
@@ -186,6 +194,10 @@ def main(args):
                 
                 val_epoch_loss /= len(val_dataset)
                 print('Val loss: {}'.format(val_epoch_loss))
+
+                epoch_val_loss.append(val_epoch_loss)
+                logger.writer.add_scalar('Loss/Val', val_epoch_loss, epoch + 1)
+                logger.flush()
 
                 val_predictions = np.concatenate(val_predictions, axis=0)
                 val_targets = np.concatenate(val_targets, axis=0)
@@ -224,9 +236,17 @@ def main(args):
                 logger.writer.add_figure(f'PPM_Parameters_Val/Angular_difference', angel_diff_barplot, epoch+1)
                 logger.flush()
 
+                hausdorff_dist = np.hstack(hausdorff_dist)
+                logger.writer.add_scalars('Validation Hausdorff Distance', { 
+                    'Hausdorff Distance Min' : np.min(hausdorff_dist),
+                    'Hausdorff Distance Max' : np.max(hausdorff_dist),
+                    'Hausdorff Distance Mean' : np.mean(hausdorff_dist),
+                    'Hausdorff Distance Median' : np.median(hausdorff_dist),
+                    }, epoch + 1)
+
         logger.flush()
         epoch += 1
-        save_model(config['training']['model_dir'], epoch, model, {}, optimizer, config['ppm_params_to_estimate'], config['loss']['type'])
+        save_model(config['training']['model_dir'], epoch, model, {'train_loss': epoch_train_loss, 'val_loss': epoch_val_loss}, optimizer, config['ppm_params_to_estimate'], config['loss']['type'])
 
 if __name__ == '__main__':
     main(sys.argv)
