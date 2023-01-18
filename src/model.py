@@ -2,6 +2,9 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
+import pandas as plt
+import numpy as pd
+
 class ResidualBlock(nn.Module):
     """Residual Block
 
@@ -75,6 +78,10 @@ class sonicom_cnn3_zhou2021(nn.Module):
     def __init__(self,cnn3_args):
         super(sonicom_cnn3_zhou2021, self).__init__()
 
+        csv_file = f'resources/{cnn3_args["estimate_params"]}.csv'
+        num_ppm_params = len(plt.read_csv(csv_file, header=None).values)
+        params_labels = pd.squeeze(plt.read_csv(csv_file, header=None).values)
+
         # D = img_size
         # num_chan x D/2 x D/2
         self.block1 = ResidualBlock(in_channels=cnn3_args['num_in_chan'], out_channels=cnn3_args['num_chan'])
@@ -89,7 +96,7 @@ class sonicom_cnn3_zhou2021(nn.Module):
         self.avg = nn.AdaptiveAvgPool2d(1)
 
         # num_ppm_params
-        self.fc = nn.Linear(in_features=cnn3_args['num_chan']*16, out_features=cnn3_args['num_ppm_params'])
+        self.fc = nn.Linear(in_features=cnn3_args['num_chan']*16, out_features=num_ppm_params)
    
     def forward(self, x):
 

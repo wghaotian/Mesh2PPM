@@ -15,14 +15,14 @@ from src.utils import load_config, initialize_model, calc_hausdorff
 def main(args):
 
     config = load_config(args[1])
-    test_data = Mesh2PPMDataset(**config['datasets']['test'], estimate_global_params=config['model']['params']['estimate_global_params'], depth=config['model']['params']['use_depth'], return_fileID=True)
+    test_data = Mesh2PPMDataset(config, type='test', return_fileID=True)
     test_dataset = DataLoader(test_data, batch_size=1, shuffle=False)
 
     model, start_epoch = initialize_model(config, load_weights=True)
 
     if config['loss']['type'] == 'cov_weighting':
         loss = CoVWeightingLoss('cpu',
-                            config['model']['params']['estimate_global_params'],
+                            config['ppm_params_to_estimate'],
                             'huber',
                             'quat_hyper',
                             '',
@@ -30,7 +30,7 @@ def main(args):
         if start_epoch > 0:
             raise AssertionError('Loss function type needs to start with epoch 0')
     elif config['loss']['type'] == 'combined':
-        loss = Loss(config['model']['params']['estimate_global_params'],
+        loss = Loss(config['ppm_params_to_estimate'],
                     'huber',
                     'quat_hyper')
     else:
@@ -39,7 +39,7 @@ def main(args):
     loss.to_eval()
     model.train(False)
 
-    params_labels = config['training']['ppm_params_labels']
+    params_labels = config['ppm_params_to_estimate']
 
     prediction_log = {
             'fileID': [],
