@@ -99,7 +99,7 @@ class TensorboardLogger(object):
 
     def add_ear_img(self, config, prediction, target, type='train'):
         prediceted_ear = Ear()
-        prediction_ppm_params = {config['training']['ppm_params_labels'][i]: prediction[0][i] for i in range(len(config['training']['ppm_params_labels']))} 
+        prediction_ppm_params = {config['ppm_params_to_estimate'][i]: prediction[0][i] for i in range(len(config['ppm_params_to_estimate']))} 
         prediceted_ear.set_ppm_params(prediction_ppm_params)
         path_to_img, _ = prediceted_ear.render(arg_res=256)
         prediction_img = prediceted_ear.get_image(path_to_img)[0]

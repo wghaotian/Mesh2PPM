@@ -39,13 +39,3 @@ val_freq = 3
 
 [loss]
 type = 'cov_weighting'
-
-[logs]
-[logs.figures]
-train_ears= true
-train_params= true
-val_ears= true
-val_params= true
-[logs.scalars]
-train_hausdorff = false
-val_hausdorff = true
