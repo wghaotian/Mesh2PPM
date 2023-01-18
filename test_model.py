@@ -15,7 +15,7 @@ from src.utils import load_config, initialize_model, calc_hausdorff
 def main(args):
 
     config = load_config(args[1])
-    test_data = Mesh2PPMDataset(**config['datasets']['test'], depth=config['model']['params']['use_depth'], ppm_params_to_estimate=config['model']['params']['estimate_params'], return_fileID=True)
+    test_data = Mesh2PPMDataset(config, type='test', return_fileID=True)
     test_dataset = DataLoader(test_data, batch_size=1, shuffle=False)
 
     model, start_epoch = initialize_model(config, load_weights=True)

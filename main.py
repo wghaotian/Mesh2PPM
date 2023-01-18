@@ -12,8 +12,8 @@ from src.utils import save_model, load_config, initialize_model, initialize_opti
 def main(args):
     
     config = load_config(args[1])
-    train_data = Mesh2PPMDataset(**config['datasets']['train'], depth=config['model']['params']['use_depth'], ppm_params_to_estimate=config['model']['params']['estimate_params'])
-    val_data = Mesh2PPMDataset(**config['datasets']['val'], depth=config['model']['params']['use_depth'], ppm_params_to_estimate=config['model']['params']['estimate_params'])
+    train_data = Mesh2PPMDataset(config, type='train')
+    val_data = Mesh2PPMDataset(config, type='val')
     train_dataset = DataLoader(train_data, batch_size=config['training']['num_batch'], shuffle=True)
     val_dataset = DataLoader(val_data, batch_size=config['training']['num_batch'], shuffle=False)
 

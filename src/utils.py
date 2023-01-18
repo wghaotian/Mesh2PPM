@@ -185,7 +185,7 @@ def load_config(config_path):
     config['training']['log_dir'] = config_path + '/logs'
 
     config['ppm_params_labels_full'] = read_csv('./resources/PPM_params_default_v1.csv', header=None).iloc[:,0].values
-    config['ppm_params_labels_full'] = [i[0] for i in config['ppm_params_labels_full'] .tolist()]
+    config['ppm_params_labels_full'] = [i for i in config['ppm_params_labels_full'] .tolist()]
     config['ppm_params_to_estimate'] = read_csv(f"resources/{config['model']['params']['estimate_params']}.csv", header=None).values
     config['ppm_params_to_estimate'] = [i[0] for i in config['ppm_params_to_estimate'].tolist()]
     
