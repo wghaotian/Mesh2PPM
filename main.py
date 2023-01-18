@@ -27,7 +27,7 @@ def main(args):
 
     if config['loss']['type'] == 'cov_weighting':
         loss = CoVWeightingLoss(device,
-                            config['model']['params']['estimate_global_params'],
+                            config['ppm_params_to_estimate'],
                             'huber',
                             'quat_hyper',
                             '',
@@ -35,7 +35,7 @@ def main(args):
         if start_epoch > 0:
             raise AssertionError('Loss function type needs to start with epoch 0')
     elif config['loss']['type'] == 'combined':
-        loss = Loss(config['model']['params']['estimate_global_params'],
+        loss = Loss(config['ppm_params_to_estimate'],
                     'huber',
                     'quat_hyper')
     else:
@@ -75,7 +75,7 @@ def main(args):
 
         logger.flush()
         epoch += 1
-        save_model(config['training']['model_dir'], epoch, model, {}, optimizer, config['training']['ppm_params_labels'], config['loss']['type'])
+        save_model(config['training']['model_dir'], epoch, model, {}, optimizer, config['ppm_params_to_estimate'], config['loss']['type'])
 
 if __name__ == '__main__':
     main(sys.argv)
