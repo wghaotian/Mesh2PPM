@@ -193,11 +193,6 @@ def load_config(config_path):
     else:
         print('Warning: estimate_global_params not set for training, default is False.')
         config['training']['ppm_params_labels'] = list(ppm_params_labels)[10:]
-
-    if config['model']['params']['estimate_global_params']:
-        config['model']['params']['num_ppm_params'] = 163
-    else:
-        config['model']['params']['num_ppm_params'] = 153
     
     if 'num_in_chan' not in config['model']['params']:
         print('Warning: num_in_chan not set in model params, default is 25.')

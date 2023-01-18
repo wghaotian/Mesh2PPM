@@ -264,12 +264,15 @@ def to_tensor_and_normalize(imagepil,viewmode,ear):
 
 class Mesh2PPMDataset(Dataset):
 
-    def __init__(self, dataset_dir, estimate_global_params, depth=False, point_cloud=False, return_fileID=False):
+    def __init__(self, dataset_dir, ppm_params_to_estimate, depth=False, point_cloud=False, return_fileID=False):
         self.dataset_dir = dataset_dir
         self.all_fileIDs = []
         for file in os.listdir(self.dataset_dir+'/ppm_params'):
             self.all_fileIDs.append(file[11:-4])
-        self.estimate_global_params = estimate_global_params
+
+        self.ppm_params_full = pd.read_csv(f'resources/PPM_params_default_v1.csv', header=None).values[:,0]
+        self.ppm_params_to_estimate = np.squeeze(pd.read_csv(f'resources/{ppm_params_to_estimate}.csv', header=None).values)
+        self.ppm_params_to_estimate_idx = [np.where(self.ppm_params_full==param)[0][0] for param in self.ppm_params_to_estimate]
 
         self.depth = depth
         self.point_cloud = point_cloud
@@ -288,12 +291,11 @@ class Mesh2PPMDataset(Dataset):
             img = img.astype(np.float32) / 255.0
         out['img'] = img.astype(np.float32)
 
-        ppm_params = np.load(os.path.join(self.dataset_dir+'/ppm_params', 'ppm_params_'+fileID+'.npy'))
-        if self.estimate_global_params:
-            ppm_params = ppm_params
-        else:
-            ppm_params = ppm_params[10:]
-        out['ppm_params'] = ppm_params.astype(np.float32)
+        ppm_params = np.load(os.path.join(self.dataset_dir+'/ppm_params', 'ppm_params_'+fileID+'.npy')).astype(np.float32)
+        out['ppm_params_full'] = ppm_params
+        ppm_parmas_to_estimate = np.array([ppm_params[i] for i in self.ppm_params_to_estimate_idx])
+        out['ppm_params'] = ppm_parmas_to_estimate
+        
 
         if self.point_cloud:
             pt_cloud = np.load(os.path.join(self.dataset_dir+'/pt_clouds', 'point_cloud_'+fileID+'.npy'))
