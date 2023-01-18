@@ -28,7 +28,7 @@ point_cloud = true
 dataset_dir = 'dataset1000b/val'
 point_cloud = true
 [datasets.test]
-dataset_dir = 'dataset1000b/val'
+dataset_dir = 'dataset1000b/train'
 point_cloud = true
 
 [training]

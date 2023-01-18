@@ -103,7 +103,7 @@ class QuatHyperLoss(nn.Module):
 
 class BaseLoss(nn.modules.Module):
 
-    def __init__(self, device, estimate_global_params, geometric_loss_type, quaternion_loss_type):
+    def __init__(self, device, ppm_params_label, geometric_loss_type, quaternion_loss_type):
         super(BaseLoss, self).__init__()
         self.device = device
 
@@ -116,10 +116,7 @@ class BaseLoss(nn.modules.Module):
 
 
         csv_data = read_csv('./resources/PPM_params_default_v1.csv', header=None)
-        if estimate_global_params:
-            self.ppm_params_labels = list(csv_data.iloc[:,0].values)
-        else:
-            self.ppm_params_labels = list(csv_data.iloc[:,0].values)[10:]
+        self.ppm_params_labels = ppm_params_label
 
         if geometric_loss_type == 'huber':
             self.geometric_loss = nn.HuberLoss()
@@ -176,8 +173,8 @@ class CoVWeightingLoss(BaseLoss):
         where the statistics are maintained through Welford's algorithm. But now for 32 losses.
     """
 
-    def __init__(self, device, estimate_global_params, geometric_loss_type, quaternion_loss_type, mean_sort, mean_decay_param):
-        super(CoVWeightingLoss, self).__init__(device, estimate_global_params, geometric_loss_type, quaternion_loss_type)
+    def __init__(self, device, ppm_params_labels, geometric_loss_type, quaternion_loss_type, mean_sort, mean_decay_param):
+        super(CoVWeightingLoss, self).__init__(device, ppm_params_labels, geometric_loss_type, quaternion_loss_type)
 
         # How to compute the mean statistics: Full mean or decaying mean.
         self.mean_decay = True if mean_sort == 'decay' else False

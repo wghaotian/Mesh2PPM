@@ -136,7 +136,7 @@ def calc_hausdorff(config, target, prediction, hausdorff_type='gen'):
 
     for prediction_i in range(prediction.shape[0]):
         prediceted_ear = Ear()
-        prediction_ppm_params = {config['training']['ppm_params_labels'][i]: prediction[0][i] for i in range(len(config['training']['ppm_params_labels']))} 
+        prediction_ppm_params = {config['ppm_params_to_estimate'][i]: prediction[0][i] for i in range(len(config['ppm_params_to_estimate'] ))} 
         prediceted_ear.set_ppm_params(prediction_ppm_params)
         prediction_pt_cloud = prediceted_ear.get_pc()
 
@@ -184,15 +184,10 @@ def load_config(config_path):
     config['training']['model_dir'] = config_path + '/model_weights'
     config['training']['log_dir'] = config_path + '/logs'
 
-    if 'estimate_global_params' not in config['training']:
-        config['model']['params']['estimate_global_params'] = False
-
-    ppm_params_labels = read_csv('./resources/PPM_params_default_v1.csv', header=None).iloc[:,0].values
-    if config['model']['params']['estimate_global_params']:
-        config['training']['ppm_params_labels'] = list(ppm_params_labels)
-    else:
-        print('Warning: estimate_global_params not set for training, default is False.')
-        config['training']['ppm_params_labels'] = list(ppm_params_labels)[10:]
+    config['ppm_params_labels_full'] = read_csv('./resources/PPM_params_default_v1.csv', header=None).iloc[:,0].values
+    config['ppm_params_labels_full'] = [i[0] for i in config['ppm_params_labels_full'] .tolist()]
+    config['ppm_params_to_estimate'] = read_csv(f"resources/{config['model']['params']['estimate_params']}.csv", header=None).values
+    config['ppm_params_to_estimate'] = [i[0] for i in config['ppm_params_to_estimate'].tolist()]
     
     if 'num_in_chan' not in config['model']['params']:
         print('Warning: num_in_chan not set in model params, default is 25.')
