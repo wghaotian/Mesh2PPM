@@ -1,0 +1,51 @@
+# Possible config file format
+title = "SONICUM NN Example Config"
+version = "0.1"
+
+[model]
+[model.description]
+type = 'sonicom_cnn3_zhou2021'
+[model.params]
+num_chan = 32
+num_in_chan = 25
+estimate_params = 'PPM_params_cavum_conchae_reduced'
+use_depth = false
+
+[optimizer]
+type = 'ADAM'
+[optimizer.params]
+lr = 0.001
+betas = [0.9, 0.999]
+eps = 1e-08
+weight_decay = 0 # L2 regularization I think
+amsgrad = false
+
+
+[datasets]
+[datasets.train]
+dataset_dir = 'dataset100b/train'
+point_cloud = true
+[datasets.val]
+dataset_dir = 'dataset100b/val'
+point_cloud = true
+[datasets.test]
+dataset_dir = 'dataset100b/train'
+point_cloud = true
+
+[training]
+num_epochs = 300
+num_batch = 6
+val_freq = 3
+
+[loss]
+type = 'cov_weighting'
+
+[logs]
+[logs.figures]
+train_ears= true
+train_params= true
+val_ears= true
+val_params= true
+[logs.scalars]
+train_hausdorff = false
+val_hausdorff = true
