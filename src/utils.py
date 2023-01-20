@@ -81,6 +81,27 @@ class TensorboardLogger(object):
         self.writer = SummaryWriter(logdir=log_dir)
         self.step = 0
 
+        phi_start = np.deg2rad(315)
+        phi_end = np.deg2rad(225)
+
+        r = np.ones(25) * 145
+        phi = np.linspace(phi_start,phi_end,5) # azimuth
+        theta = np.linspace(np.deg2rad(50),np.deg2rad(-50),5) # elevation
+        phi_theta = np.array(np.meshgrid(phi, theta)).T.reshape(-1,2)
+
+        Theta = np.concatenate((r[:,np.newaxis],phi_theta), axis=1)
+
+        x, y, z = Theta[:,0] * np.cos(Theta[:,2]) * np.cos(Theta[:,1]), \
+            Theta[:,0] * np.cos(Theta[:,2]) * np.sin(Theta[:,1]), Theta[:,0] * np.sin(Theta[:,2])
+        loc_cam = np.array([x, -y, z])
+        self.loc_cam_ref = np.array([0, 72, 0])
+
+        self.loc_cam = loc_cam + self.loc_cam_ref[:,np.newaxis]
+
+        self.arg_res = 256
+
+        self.ear_index_to_show = 12
+
     def add_graph(self, model, input_to_model):
         self.writer.add_graph(model, input_to_model)
 
@@ -101,11 +122,11 @@ class TensorboardLogger(object):
         prediceted_ear = Ear()
         prediction_ppm_params = {config['ppm_params_to_estimate'][i]: prediction[0][i] for i in range(len(config['ppm_params_to_estimate']))} 
         prediceted_ear.set_ppm_params(prediction_ppm_params)
-        path_to_img, _ = prediceted_ear.render(arg_res=256)
+        path_to_img, _ = prediceted_ear.render(arg_res=self.arg_res,cam_loc=self.loc_cam[:,self.ear_index_to_show], cam_loc_ref=self.loc_cam_ref)
         prediction_img = prediceted_ear.get_image(path_to_img)[0]
         
         self.writer.add_image(f'{type}/prediction', prediction_img, self.step, dataformats='HW')
-        self.writer.add_image(f'{type}/ground_truth', target.cpu().numpy()[0][12], self.step, dataformats='HW')
+        self.writer.add_image(f'{type}/ground_truth', target.cpu().numpy()[0][self.ear_index_to_show], self.step, dataformats='HW')
 
     def set_step(self, step=None):
         if step is not None:
