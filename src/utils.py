@@ -284,7 +284,12 @@ def initialize_model(config: dict, load_weights:bool=False) -> tuple:
     print('-'*44)
     
     if load_weights:
-        model, start_epoch = load_model_weights(model, config)
+        if 'load_model_epoch_weights' in config['model']:
+            model, start_epoch = load_model_weights(model, config)
+        else:
+            start_epoch = 0
+            print(f'No model weights found, starting from scratch')
+            print(f'make sure to set load_model_epoch_weights in config.toml in model node if you want to resume training')
     else:
         start_epoch = 0
 
@@ -303,32 +308,23 @@ def load_model_weights(model: nn.Module, params: dict) -> tuple:
     --------
         tuple(nn.model, int): model, epoch
     """
-    if 'resume_training_epoch' in params['training']:
-
-        if os.path.exists(params['training']['model_dir']):
-            trained_models = os.listdir(params['training']['model_dir'])
-            if len(trained_models) < params['training']['resume_training_epoch']:
-                warnings.warn(f'No model weights for epoch {params["training"]["resume_training_epoch"]} found')
-                model_file = params['training']['model_dir'] + f'/checkpoint-{len(trained_models)}.pth'
-                epoch = len(trained_models)
-            else:
-                model_file = params['training']['model_dir'] + f'/checkpoint-{params["training"]["resume_training_epoch"]}.pth'
-                epoch = params["training"]['resume_training_epoch']
-                # delete all model weights after the epoch to resume training
-                for i in range(params["training"]['resume_training_epoch']+1, len(trained_models)+1):
-                    os.remove(params['training']['model_dir'] + f'/model_epoch_{i}.pt')
-
-            checkpoint = torch.load(model_file)
-            model.load_state_dict(checkpoint['model_state_dict'])
-
-            print(f'Resuming training from epoch {epoch}')
-            print(f'Loaded model weights from {model_file}')
+    if os.path.exists(params['training']['model_dir']):
+        trained_models = os.listdir(params['training']['model_dir'])
+        if len(trained_models) < params['model']['load_model_epoch_weights']:
+            warnings.warn(f'No model weights for epoch {params["training"]["load_model_epoch_weights"]} found')
+            model_file = params['model']['model_dir'] + f'/checkpoint-{len(trained_models)}.pth'
+            epoch = len(trained_models)
         else:
-            warnings.warn(f'No model weights for epoch {params["training"]["resume_training_epoch"]} found')
-            print(f'Starting new training')
-            epoch = 0
+            model_file = params['training']['model_dir'] + f'/checkpoint-{params["model"]["load_model_epoch_weights"]}.pth'
+            epoch = params["model"]['load_model_epoch_weights']
+
+        checkpoint = torch.load(model_file)
+        model.load_state_dict(checkpoint['model_state_dict'])
+
+        print(f'Loaded model weights from {model_file}')
     else:
-        print(f'Starting new training')
+        warnings.warn(f'No model weights for epoch {params["model"]["load_model_epoch_weights"]} found')
+        print(f'No weights loaded.')
         epoch = 0
 
     return model, epoch

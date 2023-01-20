@@ -27,8 +27,7 @@ def main(args):
                             'quat_hyper',
                             '',
                             1)
-        if start_epoch > 0:
-            raise AssertionError('Loss function type needs to start with epoch 0')
+
     elif config['loss']['type'] == 'combined':
         loss = Loss(config['ppm_params_to_estimate'],
                     'huber',
