@@ -18,24 +18,8 @@ def main(args):
     test_data = Mesh2PPMDataset(config, type='test', return_fileID=True)
     test_dataset = DataLoader(test_data, batch_size=1, shuffle=False)
 
-    model, start_epoch = initialize_model(config, load_weights=True)
+    model, _ = initialize_model(config, load_weights=True)
 
-    if config['loss']['type'] == 'cov_weighting':
-        loss = CoVWeightingLoss('cpu',
-                            config['ppm_params_to_estimate'],
-                            'huber',
-                            'quat_hyper',
-                            '',
-                            1)
-
-    elif config['loss']['type'] == 'combined':
-        loss = Loss(config['ppm_params_to_estimate'],
-                    'huber',
-                    'quat_hyper')
-    else:
-        raise NotImplementedError(f'Loss function {config["loss"]["type"]} is not implemented') 
-
-    loss.to_eval()
     model.train(False)
 
     params_labels = config['ppm_params_to_estimate']
