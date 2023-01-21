@@ -98,7 +98,7 @@ def main(args):
         print('Train loss: {}'.format(train_epoch_loss))
 
         epoch_train_loss.append(train_epoch_loss)
-        logger.writer.add_scalar('train_loss', train_epoch_loss)
+        logger.writer.add_scalar('Loss Training', train_epoch_loss, epoch+1)
         logger.flush()
 
         train_predictions = np.concatenate(train_predictions, axis=0)
@@ -196,7 +196,10 @@ def main(args):
                 print('Val loss: {}'.format(val_epoch_loss))
 
                 epoch_val_loss.append(val_epoch_loss)
-                logger.writer.add_scalar('Loss/Val', val_epoch_loss, epoch + 1)
+                logger.writer.add_scalars('Loss', 
+                        {'Val': val_epoch_loss,
+                        'Train': train_epoch_loss,},
+                        epoch + 1)
                 logger.flush()
 
                 val_predictions = np.concatenate(val_predictions, axis=0)
