@@ -293,8 +293,8 @@ class Mesh2PPMDataset(Dataset):
 
         ppm_params = np.load(os.path.join(self.dataset_dir+'/ppm_params', 'ppm_params_'+fileID+'.npy')).astype(np.float32)
         out['ppm_params_full'] = ppm_params
-        ppm_parmas_to_estimate = np.array([ppm_params[i] for i in self.ppm_params_to_estimate_idx])
-        out['ppm_params'] = ppm_parmas_to_estimate
+        ppm_params_to_estimate = np.array([ppm_params[i] for i in self.ppm_params_to_estimate_idx])
+        out['ppm_params'] = ppm_params_to_estimate
         
         if self.point_cloud:
             pt_cloud = np.load(os.path.join(self.dataset_dir+'/pt_clouds', 'point_cloud_'+fileID+'.npy'))
