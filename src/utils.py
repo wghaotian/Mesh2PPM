@@ -119,11 +119,11 @@ class TensorboardLogger(object):
         self.flush()
 
     def add_ear_img(self, config, prediction, target, type='train'):
-        prediceted_ear = Ear()
+        predicted_ear = Ear()
         prediction_ppm_params = {config['ppm_params_to_estimate'][i]: prediction[0][i] for i in range(len(config['ppm_params_to_estimate']))} 
-        prediceted_ear.set_ppm_params(prediction_ppm_params)
-        path_to_img, _ = prediceted_ear.render(arg_res=self.arg_res,cam_loc=self.loc_cam[:,self.ear_index_to_show], cam_loc_ref=self.loc_cam_ref)
-        prediction_img = prediceted_ear.get_image(path_to_img)[0]
+        predicted_ear.set_ppm_params(prediction_ppm_params)
+        path_to_img, _ = predicted_ear.render(arg_res=self.arg_res,cam_loc=self.loc_cam[:,self.ear_index_to_show], cam_loc_ref=self.loc_cam_ref)
+        prediction_img = predicted_ear.get_image(path_to_img)[0]
         
         self.writer.add_image(f'{type}/prediction', prediction_img, self.step, dataformats='HW')
         self.writer.add_image(f'{type}/ground_truth', target.cpu().numpy()[0][self.ear_index_to_show], self.step, dataformats='HW')
@@ -156,10 +156,10 @@ def calc_hausdorff(config, target, prediction, hausdorff_type='gen'):
         out = np.zeros(prediction.shape[0])
 
     for prediction_i in range(prediction.shape[0]):
-        prediceted_ear = Ear()
+        predicted_ear = Ear()
         prediction_ppm_params = {config['ppm_params_to_estimate'][i]: prediction[0][i] for i in range(len(config['ppm_params_to_estimate'] ))} 
-        prediceted_ear.set_ppm_params(prediction_ppm_params)
-        prediction_pt_cloud = prediceted_ear.get_pc()
+        predicted_ear.set_ppm_params(prediction_ppm_params)
+        prediction_pt_cloud = predicted_ear.get_pc()
 
         dist = hausdorff_dist(prediction_pt_cloud, target[prediction_i].numpy(), hausdorff_type)
         if hausdorff_type == 'point':
