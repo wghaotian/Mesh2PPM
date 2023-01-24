@@ -74,10 +74,10 @@ def angular_distance_of_normal_vectors_of_the_quaternions(prediction, gr_truth):
     loss_z = loss_z.unsqueeze(1)
 
     dot = loss_x*loss_x + loss_y*loss_y + loss_z*loss_z
-    # eps = torch.ones_like(dot)*1e-10
+    eps = torch.ones_like(dot)*1e-10
 
-    # vec_diff = torch.sqrt(torch.max(dot, eps))
-    vec_diff = torch.sqrt(dot)
+    vec_diff = torch.sqrt(torch.max(dot, eps))
+    # vec_diff = torch.sqrt(dot)
     real_diff = loss_re.unsqueeze(1)
 
     # loss = torch.atan2(vec_diff, real_diff) / (torch.tensor(math.pi))
