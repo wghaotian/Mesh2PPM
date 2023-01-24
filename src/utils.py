@@ -15,7 +15,7 @@ from tensorboardX import SummaryWriter
 from src.blender_helpers import Ear
 from src.math_helpers import hausdorff_dist
 
-def create_barplots(epoch: int, label_meanings: list, label_meanings_rotation:list, mse: list, rmse: list, mae: list, angels_diff:list) -> tuple:
+def create_barplots(epoch: int, label_meanings: list, label_meanings_rotation:list, mse: list, rmse: list, mae: list, angles_diff:list) -> tuple:
     """
     Creates barplots for the error measures
 
@@ -66,12 +66,12 @@ def create_barplots(epoch: int, label_meanings: list, label_meanings_rotation:li
     plt.tight_layout()
 
     fig4 = plt.figure(figsize=(20,10))
-    plt.bar(np.arange(len(angels_diff)), angels_diff)
+    plt.bar(np.arange(len(angles_diff)), angles_diff)
     plt.xlabel('PPM parameter')
-    plt.ylabel('Angel difference')
+    plt.ylabel('Angle difference')
     plt.grid(visible=True, which='major', axis='both', )
-    plt.title('Angel difference , Epoch {}'.format(epoch + 1))
-    plt.xticks(np.arange(len(angels_diff)), label_meanings_rotation, rotation=90, fontsize=8)
+    plt.title('Angle difference , Epoch {}'.format(epoch + 1))
+    plt.xticks(np.arange(len(angles_diff)), label_meanings_rotation, rotation=90, fontsize=8)
     plt.tight_layout()
 
     return fig1, fig2, fig3, fig4
@@ -105,17 +105,17 @@ class TensorboardLogger(object):
     def add_graph(self, model, input_to_model):
         self.writer.add_graph(model, input_to_model)
 
-    def add_barplots(self, log_metrics, ppm_params_labels_barplot, rotation_angels_diff_labels, type='train'):
+    def add_barplots(self, log_metrics, ppm_params_labels_barplot, rotation_angles_diff_labels, type='train'):
         log_metrics[type]['mse'] = np.mean(log_metrics[type]['mse'], axis=0)
         log_metrics[type]['rmse'] = np.mean(log_metrics[type]['rmse'], axis=0)
         log_metrics[type]['mae'] = np.mean(log_metrics[type]['mae'], axis=0)
-        log_metrics[type]['rotation_angels_diff'] = np.mean(log_metrics[type]['rotation_angels_diff'], axis=0)
-        mse_barplot, rmse_barplot, mae_barplot, angel_barplot = create_barplots(self.step, ppm_params_labels_barplot, rotation_angels_diff_labels, log_metrics[type]['mse'], log_metrics[type]['rmse'] , log_metrics[type]['mae'], log_metrics[type]['rotation_angels_diff'].tolist())
+        log_metrics[type]['rotation_angles_diff'] = np.mean(log_metrics[type]['rotation_angles_diff'], axis=0)
+        mse_barplot, rmse_barplot, mae_barplot, angle_barplot = create_barplots(self.step, ppm_params_labels_barplot, rotation_angles_diff_labels, log_metrics[type]['mse'], log_metrics[type]['rmse'] , log_metrics[type]['mae'], log_metrics[type]['rotation_angles_diff'].tolist())
 
         self.writer.add_figure(f'PPM_Parameters_{type}/MSE', mse_barplot, self.step)
         self.writer.add_figure(f'PPM_Parameters_{type}/RMSE', rmse_barplot, self.step)
         self.writer.add_figure(f'PPM_Parameters_{type}/MAE', mae_barplot, self.step)
-        self.writer.add_figure(f'PPM_Parameters_{type}/Angel', angel_barplot, self.step)
+        self.writer.add_figure(f'PPM_Parameters_{type}/Angle', angle_barplot, self.step)
         self.flush()
 
     def add_ear_img(self, config, prediction, target, type='train'):
