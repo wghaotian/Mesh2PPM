@@ -59,44 +59,42 @@ class QuatHyperLoss(nn.Module):
 
     def forward(self, prediction, gr_truth):
 
-        # normalize quaternions
+        # Normalize quaternions
         prediction_norm = torch.norm(prediction, p=2, dim=1)
         prediction = prediction / prediction_norm.unsqueeze(1).repeat(1, 4, 1)
 
         gr_truth_norm = torch.norm(gr_truth, p=2, dim=1)
         gr_truth = gr_truth / gr_truth_norm.unsqueeze(1).repeat(1, 4, 1)
 
+        # Multiply rotation angles by factor 2 because the original implementation considers q = cos(Theta) + j*sin(Theta) + k*sin(Theta) + l*sin(Theta)
+        prediction[:, 0, :] = torch.cos(torch.acos(prediction[:, 0, :])*2)
+        prediction[:, 1:4, :] = torch.sin(torch.asin(prediction[:, 1:4, :])*2)
+
+        gr_truth[:, 0, :] = torch.cos(torch.acos(gr_truth[:, 0, :])*2)
+        gr_truth[:, 1:4, :] = torch.sin(torch.asin(gr_truth[:, 1:4, :])*2)
+
+        # Calculate dot product
         q_pred = -prediction
+        loss_re = -gr_truth[:,0,:]*q_pred[:,0,:] - gr_truth[:,1,:]*q_pred[:,1,:] - gr_truth[:,2,:]*q_pred[:,2,:] - gr_truth[:,3,:]*q_pred[:,3,:]
 
-        # calculate dot product
-        # loss_re = -gr_truth[:,0,:]*q_pred[:,0,:] - gr_truth[:,1,:]*q_pred[:,1,:] - gr_truth[:,2,:]*q_pred[:,2,:] - gr_truth[:,3,:]*q_pred[:,3,:]
-        loss_re = gr_truth[:,0,:]*q_pred[:,0,:] - gr_truth[:,1,:]*q_pred[:,1,:] - gr_truth[:,2,:]*q_pred[:,2,:] - gr_truth[:,3,:]*q_pred[:,3,:]
-
-        # calculate cross product
-        # loss_x = gr_truth[:, 2, :]*q_pred[:, 3, :] - gr_truth[:, 3, :]*q_pred[:, 2, :]
-        # loss_y = gr_truth[:, 3, :]*q_pred[:, 1, :] - gr_truth[:, 1, :]*q_pred[:, 3, :]
-        # loss_z = gr_truth[:, 1, :]*q_pred[:, 2, :] - gr_truth[:, 2, :]*q_pred[:, 1, :]
-
+        # Calculate cross product
         loss_x = gr_truth[:, 0, :]*q_pred[:, 1, :] + q_pred[:, 0, :]*gr_truth[:, 1, :] + gr_truth[:, 2, :]*q_pred[:, 3, :] - gr_truth[:, 3, :]*q_pred[:, 2, :]
         loss_y = gr_truth[:, 0, :]*q_pred[:, 2, :] + q_pred[:, 0, :]*gr_truth[:, 2, :] + gr_truth[:, 3, :]*q_pred[:, 1, :] - gr_truth[:, 1, :]*q_pred[:, 3, :]
         loss_z = gr_truth[:, 0, :]*q_pred[:, 3, :] + q_pred[:, 0, :]*gr_truth[:, 3, :] + gr_truth[:, 1, :]*q_pred[:, 2, :] - gr_truth[:, 2, :]*q_pred[:, 1, :]
-        # loss_cross = torch.cross(gr_truth[:,1:4], q_pred[:,1:4], dim=1)
 
         loss_x = loss_x.unsqueeze(1)
         loss_y = loss_y.unsqueeze(1)
         loss_z = loss_z.unsqueeze(1)
-        # loss_x = loss_cross[:, 0].unsqueeze(1)
-        # loss_y = loss_cross[:, 1].unsqueeze(1)
-        # loss_z = loss_cross[:, 2].unsqueeze(1)
 
         dot = loss_x*loss_x + loss_y*loss_y + loss_z*loss_z
-        eps = torch.ones_like(dot)*1e-8
+        # eps = torch.ones_like(dot)*1e-8
 
-        vec_diff = torch.sqrt(torch.max(dot, eps))
-        # real_diff = torch.sign(loss_re)*torch.abs(loss_re)
+        # vec_diff = torch.sqrt(torch.max(dot, eps))
+        vec_diff = torch.sqrt(dot)
         real_diff = loss_re.unsqueeze(1)
 
-        loss = torch.atan2(vec_diff, real_diff) / (torch.tensor(math.pi))
+        # loss = torch.atan2(vec_diff, real_diff) / (torch.tensor(math.pi))
+        loss = torch.atan2(vec_diff, real_diff)
 
         return torch.mean(loss)
 
