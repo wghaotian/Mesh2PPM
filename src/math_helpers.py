@@ -72,9 +72,9 @@ def angular_distance_of_normal_vectors_of_the_quaternions(first_quaternion, seco
     vec_diff = torch.sqrt(torch.max(dot, eps))
     real_diff = loss_re.unsqueeze(1)
 
-    angels = torch.atan2(vec_diff, real_diff) / (torch.tensor(math.pi))
+    angles = torch.atan2(vec_diff, real_diff) / (torch.tensor(math.pi))
 
-    return angels
+    return angles
 
 if __name__ == '__main__':
     import random
