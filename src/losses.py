@@ -67,11 +67,11 @@ class QuatHyperLoss(nn.Module):
         gr_truth = gr_truth / gr_truth_norm.unsqueeze(1).repeat(1, 4, 1)
 
         # Multiply rotation angles by factor 2 because the original implementation considers q = cos(Theta) + j*sin(Theta) + k*sin(Theta) + l*sin(Theta)
-        prediction[:, 0, :] = torch.cos(torch.acos(prediction[:, 0, :])*2)
-        prediction[:, 1:4, :] = torch.sin(torch.asin(prediction[:, 1:4, :])*2)
+        prediction[:, 0, :] = torch.cos(torch.acos(prediction[:, 0, :].clone())*2)
+        prediction[:, 1:4, :] = torch.sin(torch.asin(prediction[:, 1:4, :].clone())*2)
 
-        gr_truth[:, 0, :] = torch.cos(torch.acos(gr_truth[:, 0, :])*2)
-        gr_truth[:, 1:4, :] = torch.sin(torch.asin(gr_truth[:, 1:4, :])*2)
+        gr_truth[:, 0, :] = torch.cos(torch.acos(gr_truth[:, 0, :].clone())*2)
+        gr_truth[:, 1:4, :] = torch.sin(torch.asin(gr_truth[:, 1:4, :].clone())*2)
 
         # Calculate dot product
         q_pred = -prediction
@@ -87,7 +87,7 @@ class QuatHyperLoss(nn.Module):
         loss_z = loss_z.unsqueeze(1)
 
         dot = loss_x*loss_x + loss_y*loss_y + loss_z*loss_z
-        # eps = torch.ones_like(dot)*1e-8
+        # eps = torch.ones_like(dot)*1e-10
 
         # vec_diff = torch.sqrt(torch.max(dot, eps))
         vec_diff = torch.sqrt(dot)
