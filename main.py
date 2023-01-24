@@ -130,18 +130,18 @@ def main(args):
         logger.writer.add_figure(f'PPM_Parameters_Train/MAE', mae_barplot, epoch+1)
         logger.flush()
 
-        angel_diff = np.squeeze(torch.mean(angular_distance_of_normal_vectors_of_the_quaternions(torch.reshape(torch.Tensor(train_predictions_rotation), (train_predictions_rotation.shape[0],4,-1,)), torch.reshape(torch.Tensor(train_targets_rotation), (train_targets_rotation.shape[0],4,-1,))), axis=0).numpy())
+        angle_diff = np.squeeze(torch.mean(angular_distance_of_normal_vectors_of_the_quaternions(torch.reshape(torch.Tensor(train_predictions_rotation), (train_predictions_rotation.shape[0],4,-1,)), torch.reshape(torch.Tensor(train_targets_rotation), (train_targets_rotation.shape[0],4,-1,))), axis=0).numpy())
 
-        angel_diff_barplot=plt.figure(figsize=(20,10))
-        plt.bar(np.arange(len(angel_diff)), angel_diff)
+        angle_diff_barplot=plt.figure(figsize=(20,10))
+        plt.bar(np.arange(len(angle_diff)), angle_diff)
         plt.xlabel('PPM parameter')
         plt.ylabel('Angular difference')
         plt.grid(visible=True, which='major', axis='both', )
         plt.title('Angular difference, Epoch {}'.format(epoch + 1))
-        plt.xticks(np.arange(len(angel_diff)), [s[:-2] for i, s in enumerate(np.array(config['ppm_params_to_estimate'])[ppm_params_rotation_idx].tolist()) if 'Rotation' in s and i%4 == 0], rotation=90, fontsize=8)
+        plt.xticks(np.arange(len(angle_diff)), [s[:-2] for i, s in enumerate(np.array(config['ppm_params_to_estimate'])[ppm_params_rotation_idx].tolist()) if 'Rotation' in s and i%4 == 0], rotation=90, fontsize=8)
         plt.tight_layout()
 
-        logger.writer.add_figure(f'PPM_Parameters_Train/Angular_difference', angel_diff_barplot, epoch+1)
+        logger.writer.add_figure(f'PPM_Parameters_Train/Angular_difference', angle_diff_barplot, epoch+1)
         logger.flush()
 
 
@@ -225,18 +225,18 @@ def main(args):
                 logger.writer.add_figure(f'PPM_Parameters_Val/MAE', mae_barplot, epoch+1)
                 logger.flush()
 
-                angel_diff = np.squeeze(torch.mean(angular_distance_of_normal_vectors_of_the_quaternions(torch.reshape(torch.Tensor(val_predictions_rotation), (val_predictions_rotation.shape[0],4,-1,)), torch.reshape(torch.Tensor(val_targets_rotation), (val_targets_rotation.shape[0],4,-1,))), axis=0).numpy())
+                angle_diff = np.squeeze(torch.mean(angular_distance_of_normal_vectors_of_the_quaternions(torch.reshape(torch.Tensor(val_predictions_rotation), (val_predictions_rotation.shape[0],4,-1,)), torch.reshape(torch.Tensor(val_targets_rotation), (val_targets_rotation.shape[0],4,-1,))), axis=0).numpy())
 
-                angel_diff_barplot=plt.figure(figsize=(20,10))
-                plt.bar(np.arange(len(angel_diff)), angel_diff)
+                angle_diff_barplot=plt.figure(figsize=(20,10))
+                plt.bar(np.arange(len(angle_diff)), angle_diff)
                 plt.xlabel('PPM parameter')
                 plt.ylabel('Angular difference')
                 plt.grid(visible=True, which='major', axis='both', )
                 plt.title('Angular difference, Epoch {}'.format(epoch + 1))
-                plt.xticks(np.arange(len(angel_diff)), [s[:-2] for i, s in enumerate(np.array(config['ppm_params_to_estimate'])[ppm_params_rotation_idx].tolist()) if 'Rotation' in s and i%4 == 0], rotation=90, fontsize=8)
+                plt.xticks(np.arange(len(angle_diff)), [s[:-2] for i, s in enumerate(np.array(config['ppm_params_to_estimate'])[ppm_params_rotation_idx].tolist()) if 'Rotation' in s and i%4 == 0], rotation=90, fontsize=8)
                 plt.tight_layout()
 
-                logger.writer.add_figure(f'PPM_Parameters_Val/Angular_difference', angel_diff_barplot, epoch+1)
+                logger.writer.add_figure(f'PPM_Parameters_Val/Angular_difference', angle_diff_barplot, epoch+1)
                 logger.flush()
 
                 hausdorff_dist = np.hstack(hausdorff_dist)
