@@ -137,7 +137,7 @@ def main(args):
         plt.xlabel('PPM parameter')
         plt.ylabel('Rotation error (deg)')
         plt.grid(visible=True, which='major', axis='both', )
-        plt.title('Rotation error, Epoch {}'.format(epoch + 1))
+        plt.title('Epoch {}'.format(epoch + 1))
         plt.xticks(np.arange(len(angle_diff)), [s[:-2] for i, s in enumerate(np.array(config['ppm_params_to_estimate'])[ppm_params_rotation_idx].tolist()) if 'Rotation' in s and i%4 == 0], rotation=90, fontsize=8)
         plt.tight_layout()
 
@@ -228,11 +228,11 @@ def main(args):
                 angle_diff = np.squeeze(torch.mean(angular_distance_of_normal_vectors_of_the_quaternions(torch.reshape(torch.Tensor(val_predictions_rotation), (val_predictions_rotation.shape[0],4,-1,)), torch.reshape(torch.Tensor(val_targets_rotation), (val_targets_rotation.shape[0],4,-1,))), axis=0).numpy())
 
                 angle_diff_barplot=plt.figure(figsize=(20,10))
-                plt.bar(np.arange(len(angle_diff)), angle_diff)
+                plt.bar(np.arange(len(angle_diff)), np.rad2deg(angle_diff))
                 plt.xlabel('PPM parameter')
-                plt.ylabel('Angular difference')
+                plt.ylabel('Rotation error (deg)')
                 plt.grid(visible=True, which='major', axis='both', )
-                plt.title('Angular difference, Epoch {}'.format(epoch + 1))
+                plt.title('Epoch {}'.format(epoch + 1))
                 plt.xticks(np.arange(len(angle_diff)), [s[:-2] for i, s in enumerate(np.array(config['ppm_params_to_estimate'])[ppm_params_rotation_idx].tolist()) if 'Rotation' in s and i%4 == 0], rotation=90, fontsize=8)
                 plt.tight_layout()
 
