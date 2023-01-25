@@ -59,44 +59,7 @@ class QuatHyperLoss(nn.Module):
 
     def forward(self, prediction, gr_truth):
 
-        # Multiply rotation angles by factor 2 because the original implementation considers q = cos(Theta) + j*sin(Theta) + k*sin(Theta) + l*sin(Theta);
-        # Apply clamping using eps_acos because torch.acos() and torch.asin() cause a diverging gradient for arguments of -1 and 1 
-        eps_acos = torch.finfo(torch.float32).eps
-        prediction[:, 0, :] = torch.cos(torch.acos(torch.clamp(prediction[:, 0, :].clone(), -1+eps_acos, 1-eps_acos))*2)
-        prediction[:, 1:4, :] = torch.sin(torch.asin(torch.clamp(prediction[:, 1:4, :].clone(), -1+eps_acos, 1-eps_acos))*2)
-
-        gr_truth[:, 0, :] = torch.cos(torch.acos(torch.clamp(gr_truth[:, 0, :].clone(), -1+eps_acos, 1-eps_acos))*2)
-        gr_truth[:, 1:4, :] = torch.sin(torch.asin(torch.clamp(gr_truth[:, 1:4, :].clone(), -1+eps_acos, 1-eps_acos))*2)
-
-        # Normalize quaternions
-        prediction_norm = torch.norm(prediction, p=2, dim=1)
-        prediction = prediction / prediction_norm.unsqueeze(1).repeat(1, 4, 1)
-
-        gr_truth_norm = torch.norm(gr_truth, p=2, dim=1)
-        gr_truth = gr_truth / gr_truth_norm.unsqueeze(1).repeat(1, 4, 1)
-
-        # Calculate dot product
-        q_pred = -prediction
-        loss_re = -gr_truth[:,0,:]*q_pred[:,0,:] - gr_truth[:,1,:]*q_pred[:,1,:] - gr_truth[:,2,:]*q_pred[:,2,:] - gr_truth[:,3,:]*q_pred[:,3,:]
-
-        # Calculate cross product
-        loss_x = gr_truth[:, 0, :]*q_pred[:, 1, :] + q_pred[:, 0, :]*gr_truth[:, 1, :] + gr_truth[:, 2, :]*q_pred[:, 3, :] - gr_truth[:, 3, :]*q_pred[:, 2, :]
-        loss_y = gr_truth[:, 0, :]*q_pred[:, 2, :] + q_pred[:, 0, :]*gr_truth[:, 2, :] + gr_truth[:, 3, :]*q_pred[:, 1, :] - gr_truth[:, 1, :]*q_pred[:, 3, :]
-        loss_z = gr_truth[:, 0, :]*q_pred[:, 3, :] + q_pred[:, 0, :]*gr_truth[:, 3, :] + gr_truth[:, 1, :]*q_pred[:, 2, :] - gr_truth[:, 2, :]*q_pred[:, 1, :]
-
-        loss_x = loss_x.unsqueeze(1)
-        loss_y = loss_y.unsqueeze(1)
-        loss_z = loss_z.unsqueeze(1)
-
-        dot = loss_x*loss_x + loss_y*loss_y + loss_z*loss_z
-        # eps = torch.ones_like(dot)*1e-10
-
-        # vec_diff = torch.sqrt(torch.max(dot, eps))
-        vec_diff = torch.sqrt(dot)
-        real_diff = loss_re.unsqueeze(1)
-
-        # loss = torch.atan2(vec_diff, real_diff) / (torch.tensor(math.pi))
-        loss = torch.atan2(vec_diff, real_diff)
+        loss = angular_distance_of_normal_vectors_of_the_quaternions(prediction, gr_truth)
 
         return torch.mean(loss)
 
