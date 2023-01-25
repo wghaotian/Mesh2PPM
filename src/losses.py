@@ -1,8 +1,8 @@
 import torch
 import torch.nn as nn
-import math
 from pandas import read_csv
 
+from src.math_helpers import angular_distance_of_normal_vectors_of_the_quaternions
 
 class QuatGeoLoss(nn.Module):
     """Geodesic quaternion-based loss function adapted from
