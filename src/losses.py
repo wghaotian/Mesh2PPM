@@ -59,19 +59,21 @@ class QuatHyperLoss(nn.Module):
 
     def forward(self, prediction, gr_truth):
 
+        # Multiply rotation angles by factor 2 because the original implementation considers q = cos(Theta) + j*sin(Theta) + k*sin(Theta) + l*sin(Theta);
+        # Apply clamping using eps_acos because torch.acos() and torch.asin() cause a diverging gradient for arguments of -1 and 1 
+        eps_acos = torch.finfo(torch.float32).eps
+        prediction[:, 0, :] = torch.cos(torch.acos(torch.clamp(prediction[:, 0, :].clone(), -1+eps_acos, 1-eps_acos))*2)
+        prediction[:, 1:4, :] = torch.sin(torch.asin(torch.clamp(prediction[:, 1:4, :].clone(), -1+eps_acos, 1-eps_acos))*2)
+
+        gr_truth[:, 0, :] = torch.cos(torch.acos(torch.clamp(gr_truth[:, 0, :].clone(), -1+eps_acos, 1-eps_acos))*2)
+        gr_truth[:, 1:4, :] = torch.sin(torch.asin(torch.clamp(gr_truth[:, 1:4, :].clone(), -1+eps_acos, 1-eps_acos))*2)
+
         # Normalize quaternions
         prediction_norm = torch.norm(prediction, p=2, dim=1)
         prediction = prediction / prediction_norm.unsqueeze(1).repeat(1, 4, 1)
 
         gr_truth_norm = torch.norm(gr_truth, p=2, dim=1)
         gr_truth = gr_truth / gr_truth_norm.unsqueeze(1).repeat(1, 4, 1)
-
-        # Multiply rotation angles by factor 2 because the original implementation considers q = cos(Theta) + j*sin(Theta) + k*sin(Theta) + l*sin(Theta)
-        prediction[:, 0, :] = torch.cos(torch.acos(prediction[:, 0, :].clone())*2)
-        prediction[:, 1:4, :] = torch.sin(torch.asin(prediction[:, 1:4, :].clone())*2)
-
-        gr_truth[:, 0, :] = torch.cos(torch.acos(gr_truth[:, 0, :].clone())*2)
-        gr_truth[:, 1:4, :] = torch.sin(torch.asin(gr_truth[:, 1:4, :].clone())*2)
 
         # Calculate dot product
         q_pred = -prediction
@@ -87,10 +89,10 @@ class QuatHyperLoss(nn.Module):
         loss_z = loss_z.unsqueeze(1)
 
         dot = loss_x*loss_x + loss_y*loss_y + loss_z*loss_z
-        eps = torch.ones_like(dot)*1e-10
+        # eps = torch.ones_like(dot)*1e-10
 
-        vec_diff = torch.sqrt(torch.max(dot, eps))
-        # vec_diff = torch.sqrt(dot)
+        # vec_diff = torch.sqrt(torch.max(dot, eps))
+        vec_diff = torch.sqrt(dot)
         real_diff = loss_re.unsqueeze(1)
 
         # loss = torch.atan2(vec_diff, real_diff) / (torch.tensor(math.pi))
@@ -245,6 +247,7 @@ class CoVWeightingLoss(BaseLoss):
         # Get the weighted losses and perform a standard back-pass.
         weighted_losses = [self.alphas[i] * unweighted_losses[i] for i in range(len(unweighted_losses))]
         loss = sum(weighted_losses)
+
         if return_alphas:
             return loss, self.alphas, linear_loss
         return loss
