@@ -159,7 +159,8 @@ models
 models_all_params
 *.mat
 
-resources/tmp
+resources/tmp_*
+resources/img_*
 dataset1000
 dataset1000a
 dataset1000b
