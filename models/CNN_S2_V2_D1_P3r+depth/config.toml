@@ -23,13 +23,13 @@ amsgrad = false
 
 [datasets]
 [datasets.train]
-dataset_dir = 'dataset10000b/train'
+dataset_dir = 'CNN_S2_V2_D1_P3r/train'
 point_cloud = true
 [datasets.val]
-dataset_dir = 'dataset10000b/val'
+dataset_dir = 'CNN_S2_V2_D1_P3r/val'
 point_cloud = true
 [datasets.test]
-dataset_dir = 'dataset10000b/train'
+dataset_dir = 'CNN_S2_V2_D1_P3r/train'
 point_cloud = true
 
 [training]
