@@ -157,8 +157,8 @@ cython_debug/
 models
 *.mat
 
-resources/tmp_*
-resources/img_*
-
+*.exr
+*.png
+*.ply
 *.npy
 
