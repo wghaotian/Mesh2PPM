@@ -281,7 +281,7 @@ def initialize_model(config: dict, load_weights:bool=False) -> tuple:
 
 
         model = ConvNeXt(
-            in_chans=3,
+            in_chans=config['model']['params']['num_in_chan'],
             num_ppm_params=num_ppm_params,
             depths=[3,3,9,3],
             dims=[96,192,384,768],

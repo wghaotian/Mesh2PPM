@@ -233,7 +233,7 @@ class ConvNeXt(nn.Module):
     Args:
     
     """
-    def __init__(self, in_chans=3, num_ppm_params=144, 
+    def __init__(self, in_chans=25, num_ppm_params=144, 
                  depths=[3, 3, 9, 3], dims=[96, 192, 384, 768], drop_path_rate=0., 
                  layer_scale_init_value=1e-6, head_init_scale=1.,
                  ):
