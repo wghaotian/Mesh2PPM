@@ -63,6 +63,9 @@ class DataGenerator(Dataset):
     
     def __getitem__(self, idx):
 
+        if os.path.exists(os.path.join(self.write_to_disk_dir+f"/{self.ppm_params[idx]['dataset_type']}/img", 'img_{}.npy'.format(self.ppm_params[idx]['id']))):
+            return None
+
         ear = Ear()
         ear.set_ppm_params({self.ppm_params_labels[i]: self.ppm_params[idx]['params'].tolist()[i] for i in range(len(self.ppm_params_labels))} )
 
