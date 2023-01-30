@@ -273,8 +273,22 @@ def initialize_model(config: dict, load_weights:bool=False) -> tuple:
     elif model_type == 'sonicom_cnn3_zhou2021_ext':
         from src.model import sonicom_cnn3_zhou2021_ext
         model = sonicom_cnn3_zhou2021_ext(config['model']['params'])
+    elif model_type == 'convnext_l':
+        from src.model import ConvNeXt
+
+        csv_file = f'resources/{config["model"]["params"]["estimate_params"]}.csv'
+        num_ppm_params = len(read_csv(csv_file, header=None).values)
+
+
+        model = ConvNeXt(
+            in_chans=3,
+            num_ppm_params=num_ppm_params,
+            depths=[3,3,9,3],
+            dims=[96,192,384,768],
+        )
     else:
         raise NotImplementedError(f'model {model_type} is not implemented')
+
 
     print('-'*44)
     print("Model's state_dict:")
