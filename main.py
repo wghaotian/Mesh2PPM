@@ -182,7 +182,7 @@ def main(args):
                     if i == 0:
                         logger.add_ear_img(config, prediction, data, 'val')
                         logger.flush()
-                    hausdorff_dist.append(calc_hausdorff(config, batch['pt_cloud'], prediction))
+                    hausdorff_dist.append(calc_hausdorff(config, batch['pt_cloud'], prediction, hausdorff_type=config['log']['hausdorff_type']))
 
 
                     if config["loss"]["type"] == 'cov_weighting':
@@ -239,13 +239,23 @@ def main(args):
                 logger.writer.add_figure(f'PPM_Parameters_Val/Angular_difference', angle_diff_barplot, epoch+1)
                 logger.flush()
 
-                hausdorff_dist = np.hstack(hausdorff_dist)
-                logger.writer.add_scalars('Validation Hausdorff Distance', { 
-                    'Hausdorff Distance Min' : np.min(hausdorff_dist),
-                    'Hausdorff Distance Max' : np.max(hausdorff_dist),
-                    'Hausdorff Distance Mean' : np.mean(hausdorff_dist),
-                    'Hausdorff Distance Median' : np.median(hausdorff_dist),
-                    }, epoch + 1)
+                if config['log']['hausdorff_type'] == 'point':
+                    hausdorff_dist = np.vstack(hausdorff_dist)
+
+                    logger.writer.add_scalars('Validation Hausdorff Distance', {
+                        'Hausdorff Distance Min' : np.min(np.min(hausdorff_dist, axis=1)),
+                        'Hausdorff Distance Max' : np.max(np.max(hausdorff_dist, axis=1)),
+                        'Hausdorff Distance Mean' : np.mean(np.mean(hausdorff_dist, axis=1)),
+                        'Hausdorff Distance Median' : np.median(np.median(hausdorff_dist, axis=1)),
+                        }, epoch + 1)
+                else:
+                    hausdorff_dist = np.hstack(hausdorff_dist)
+                    logger.writer.add_scalars('Validation Hausdorff Distance', { 
+                        'Hausdorff Distance Min' : np.min(hausdorff_dist),
+                        'Hausdorff Distance Max' : np.max(hausdorff_dist),
+                        'Hausdorff Distance Mean' : np.mean(hausdorff_dist),
+                        'Hausdorff Distance Median' : np.median(hausdorff_dist),
+                        }, epoch + 1)
 
         logger.flush()
         epoch += 1

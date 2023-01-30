@@ -217,6 +217,11 @@ def load_config(config_path):
         print('Warning: num_in_chan was set to 50 to account for depth images.')
         config['model']['params']['num_in_chan'] = 50
 
+    if 'log' not in config:
+        config['log'] = {}
+    if 'hausdorff_type' not in config['log']:
+        config['log']['hausdorff_type'] = 'point'
+
     return config
 
 
