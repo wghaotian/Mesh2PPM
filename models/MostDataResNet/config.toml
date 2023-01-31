@@ -40,3 +40,6 @@ val_freq = 3
 
 [loss]
 type = 'cov_weighting'
+
+[log]
+hausdorff_type = 'gen' 
