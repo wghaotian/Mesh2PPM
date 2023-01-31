@@ -241,6 +241,8 @@ def initialize_optimizer(model: nn.Module, config: dict, start_epoch:int=0) -> t
     optizer_type = config['optimizer']['type'].lower()
     if optizer_type == 'adam':
         optimizer = torch.optim.Adam(model.parameters(),**config['optimizer']['params'])
+    if optizer_type == 'adamw':
+        optimizer = torch.optim.AdamW(model.parameters(),**config['optimizer']['params'])
     elif optizer_type == 'sgd':
         optimizer = torch.optim.SGD(model.parameters(),**config['optimizer']['params'])
     else:
