@@ -14,6 +14,7 @@ Code aiming at estimating PPM parameters from geometry (meshes, clouds, images)
 - Pandas
 - pyquaternion (use pip)
 - tensorboardX (use pip)
+- timm (use pip)
 
 tested with python 3.10
 

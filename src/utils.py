@@ -273,8 +273,50 @@ def initialize_model(config: dict, load_weights:bool=False) -> tuple:
     elif model_type == 'sonicom_cnn3_zhou2021_ext':
         from src.model import sonicom_cnn3_zhou2021_ext
         model = sonicom_cnn3_zhou2021_ext(config['model']['params'])
+    elif 'convnext' in model_type:
+        from src.model import ConvNeXt
+
+        csv_file = f'resources/{config["model"]["params"]["estimate_params"]}.csv'
+        num_ppm_params = len(read_csv(csv_file, header=None).values)
+        
+        if model_type == 'convnext-t':
+            model = ConvNeXt(
+                in_chans=config['model']['params']['num_in_chan'],
+                num_ppm_params=num_ppm_params,
+                depths=[3,3,9,3],
+                dims=[96,192,384,768],
+            )
+        elif model_type == 'convnext-s':
+            model = ConvNeXt(
+                in_chans=config['model']['params']['num_in_chan'],
+                num_ppm_params=num_ppm_params,
+                depths=[3,3,27,3],
+                dims=[96,192,384,768],
+            )
+        elif model_type == 'convnext-b':
+            model = ConvNeXt(
+                in_chans=config['model']['params']['num_in_chan'],
+                num_ppm_params=num_ppm_params,
+                depths=[3,3,27,3],
+                dims=[128,256,512,1024],
+            )
+        elif model_type == 'convnext-l':
+            model = ConvNeXt(
+                in_chans=config['model']['params']['num_in_chan'],
+                num_ppm_params=num_ppm_params,
+                depths=[3,3,27,3],
+                dims=[192,384,768,1536],
+            )
+        elif model_type == 'convnext-xl':
+            model = ConvNeXt(
+                in_chans=config['model']['params']['num_in_chan'],
+                num_ppm_params=num_ppm_params,
+                depths=[3,3,27,3],
+                dims=[256,512,1024,2048],
+            )
     else:
         raise NotImplementedError(f'model {model_type} is not implemented')
+
 
     print('-'*44)
     print("Model's state_dict:")
