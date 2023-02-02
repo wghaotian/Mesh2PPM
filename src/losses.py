@@ -67,9 +67,10 @@ class QuatHyperLoss(nn.Module):
 
 class HS_Loss(nn.Module):
 
-    def __init__(self, config):
+    def __init__(self, config, device):
         super(HS_Loss, self).__init__()
         self.ppm_params_to_estimate = config['ppm_params_to_estimate']
+        self.device = device
 
     def forward(self, prediction, gr_truth):
         
@@ -80,7 +81,7 @@ class HS_Loss(nn.Module):
             predicted_ear.set_ppm_params(prediction_ppm_params)
             prediction_pt_cloud = predicted_ear.get_pc()
 
-            loss.data[prediction_i] = hausdorff_dist(prediction_pt_cloud, gr_truth[prediction_i], htype='point').max().data
+            loss.data[prediction_i] = hausdorff_dist(prediction_pt_cloud, gr_truth[prediction_i], htype='point', device=self.device).max().data
         
         return torch.mean(loss)
 

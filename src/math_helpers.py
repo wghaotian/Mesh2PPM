@@ -3,7 +3,7 @@ import numpy as np
 import math
 import torch
 
-def hausdorff_dist(prediction, target, htype='dir'):
+def hausdorff_dist(prediction, target, htype='dir', device='cpu'):
     """
     <prediction>: numpy array of the predicted point cloud in Cartesian coordinates XYZ
     <target>: numpy array of the target point cloud in Cartesian coordinates XYZ
@@ -43,7 +43,7 @@ def hausdorff_dist(prediction, target, htype='dir'):
             target = torch.from_numpy(target)
         dist = torch.zeros(prediction.shape[0], dtype=torch.float32)
         for idx_pred in range(dist.shape[0]):
-            dist_min = torch.linalg.norm(prediction[idx_pred]-target, axis=1)
+            dist_min = torch.linalg.norm(prediction[idx_pred].to(device)-target.to(device), axis=1)
             dist[idx_pred] = torch.min(dist_min)
     else:
         raise NotImplementedError('htype %s is not implemented!' % htype)

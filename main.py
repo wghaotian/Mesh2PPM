@@ -42,7 +42,7 @@ def main(args):
                     'quat_hyper')
 
     elif config['loss']['type'] == 'hausdorff':
-        loss = HS_Loss(config)
+        loss = HS_Loss(config,device)
     elif config['loss']['type'] == 'mse':
         loss = torch.functional.F.mse_loss
     else:
