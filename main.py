@@ -7,7 +7,7 @@ import torch
 from torch.utils.data import DataLoader
 
 from src.dataset import Mesh2PPMDataset
-from src.losses import Loss, CoVWeightingLoss
+from src.losses import Loss, CoVWeightingLoss, HS_Loss
 from src.utils import save_model, load_config, initialize_model, initialize_optimizer, check_available_device, TensorboardLogger, calc_hausdorff
 from src.math_helpers import angular_distance_of_normal_vectors_of_the_quaternions
 
@@ -40,6 +40,9 @@ def main(args):
         loss = Loss(config['ppm_params_to_estimate'],
                     'huber',
                     'quat_hyper')
+
+    elif config['loss']['type'] == 'hausdorff':
+        loss = HS_Loss(config)
     else:
         raise NotImplementedError(f'Loss function {config["loss"]["type"]} is not implemented') 
 
@@ -86,6 +89,10 @@ def main(args):
 
                 train_epoch_loss += train_loss_without_alphas
                 train_alphas.append(alphas.cpu().detach().numpy())
+
+            elif config["loss"]["type"] == 'hausdorff':
+                train_loss = loss(prediction, batch['pt_cloud'].to(device))
+                train_epoch_loss += train_loss.item()
             else:
                 train_loss = loss(prediction, gr_truth)
                 train_epoch_loss += train_loss.item()
@@ -187,6 +194,10 @@ def main(args):
 
                     if config["loss"]["type"] == 'cov_weighting':
                         val_loss = loss(prediction, gr_truth, return_alphas=False)
+                    
+                    elif config["loss"]["type"] == 'hausdorff':
+                        train_loss = loss(prediction, batch['pt_cloud'].to(device))
+                        train_epoch_loss += train_loss.item()
                     else:
                         train_loss = loss(prediction, gr_truth)
 

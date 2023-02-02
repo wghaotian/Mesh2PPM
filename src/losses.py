@@ -2,7 +2,8 @@ import torch
 import torch.nn as nn
 from pandas import read_csv
 
-from src.math_helpers import angular_distance_of_normal_vectors_of_the_quaternions
+from src.blender_helpers import Ear
+from src.math_helpers import angular_distance_of_normal_vectors_of_the_quaternions, hausdorff_dist
 
 class QuatGeoLoss(nn.Module):
     """Geodesic quaternion-based loss function adapted from
@@ -63,6 +64,25 @@ class QuatHyperLoss(nn.Module):
 
         return torch.mean(loss)
 
+
+class HS_Loss(nn.Module):
+
+    def __init__(self, config):
+        super(HS_Loss, self).__init__()
+        self.ppm_params_to_estimate = config['ppm_params_to_estimate']
+
+    def forward(self, prediction, gr_truth):
+        
+        loss = torch.autograd.Variable(torch.zeros((prediction.shape[0],)), requires_grad=True).type(torch.FloatTensor)
+        for prediction_i in range(prediction.shape[0]):
+            predicted_ear = Ear()
+            prediction_ppm_params = {self.ppm_params_to_estimate[i]: prediction[0][i] for i in range(len( self.ppm_params_to_estimate ))} 
+            predicted_ear.set_ppm_params(prediction_ppm_params)
+            prediction_pt_cloud = predicted_ear.get_pc()
+
+            loss.data[prediction_i] = hausdorff_dist(prediction_pt_cloud, gr_truth[prediction_i], htype='point').max().data
+        
+        return torch.mean(loss)
 
 class BaseLoss(nn.modules.Module):
 
