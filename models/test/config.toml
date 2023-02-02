@@ -5,15 +5,15 @@ version = "0.1"
 [model]
 load_model_epoch_weights = 3
 [model.description]
-type = 'ConvNeXT-T'
+type = 'sonicom_cnn3_zhou2021'
 [model.params]
 num_chan = 32
 num_in_chan = 25
-estimate_params = 'PPM_params_cavum_conchae_reduced'
+estimate_params = 'PPM_params_shape_keys'
 use_depth = false
 
 [optimizer]
-type = 'ADAM'
+type = 'ADAMW'
 [optimizer.params]
 lr = 0.001
 betas = [0.9, 0.999]
@@ -39,4 +39,4 @@ num_batch = 6
 val_freq = 3
 
 [loss]
-type = 'cov_weighting'
+type = 'hausdorff'

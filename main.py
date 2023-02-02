@@ -43,6 +43,8 @@ def main(args):
 
     elif config['loss']['type'] == 'hausdorff':
         loss = HS_Loss(config)
+    elif config['loss']['type'] == 'mse':
+        loss = torch.functional.F.mse_loss
     else:
         raise NotImplementedError(f'Loss function {config["loss"]["type"]} is not implemented') 
 
@@ -196,10 +198,9 @@ def main(args):
                         val_loss = loss(prediction, gr_truth, return_alphas=False)
                     
                     elif config["loss"]["type"] == 'hausdorff':
-                        train_loss = loss(prediction, batch['pt_cloud'].to(device))
-                        train_epoch_loss += train_loss.item()
+                        val_loss = loss(prediction, batch['pt_cloud'].to(device))
                     else:
-                        train_loss = loss(prediction, gr_truth)
+                        val_loss = loss(prediction, gr_truth)
 
                     val_epoch_loss += val_loss.item()
                 
