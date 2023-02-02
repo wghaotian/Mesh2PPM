@@ -18,29 +18,35 @@ def hausdorff_dist(prediction, target, htype='dir'):
     if np.all(prediction == target):
         return np.asarray(0.0, dtype=np.float32)
 
-    match htype: 
-        case 'dir':
-            dist = np.asarray(directed_hausdorff(prediction, target)[0], dtype=np.float32)
-        case 'gen':
-            dist = np.asarray(max(directed_hausdorff(prediction, target)[0], directed_hausdorff(target, prediction)[0]), dtype=np.float32)
-        case 'point_old':
-            dist = []
-            for idx_pred in range(len(prediction)):
-                dist_min = math.inf        
-                for idx_targ in range(len(target)):
-                    dist_point = np.linalg.norm(prediction[idx_pred]-target[idx_targ])
-                    dist_min = min(dist_min, dist_point)
-                        
-                dist.append(dist_min)
-            dist = np.asarray(dist, dtype=np.float32)
-        case 'point':
-            dist = []
-            for idx_pred in range(len(prediction)):
-                dist_min = np.linalg.norm(prediction[idx_pred]-target, axis=1)
-                dist.append(np.min(dist_min))
-            dist = np.asarray(dist, dtype=np.float32)
-        case other:
-            raise NotImplementedError('htype %s is not implemented!' % htype)
+    if htype == 'dir':
+        dist = np.asarray(directed_hausdorff(prediction, target)[0], dtype=np.float32)
+    elif htype == 'gen':
+        dist = np.asarray(max(directed_hausdorff(prediction, target)[0], directed_hausdorff(target, prediction)[0]), dtype=np.float32)
+    elif htype == 'point_old':
+        if type(prediction) is not torch.Tensor:
+            prediction = torch.from_numpy(prediction)
+        if type(target) is not torch.Tensor:
+            target = torch.from_numpy(target)
+        dist = []
+        for idx_pred in range(len(prediction)):
+            dist_min = math.inf        
+            for idx_targ in range(len(target)):
+                dist_point = torch.linalg.norm(prediction[idx_pred]-target[idx_targ])
+                dist_min = min(dist_min, dist_point)
+                    
+            dist.append(dist_min)
+        dist = torch.Tensor(dist)
+    elif htype == 'point':
+        if type(prediction) is not torch.Tensor:
+            prediction = torch.from_numpy(prediction)
+        if type(target) is not torch.Tensor:
+            target = torch.from_numpy(target)
+        dist = torch.zeros(prediction.shape[0], dtype=torch.float32)
+        for idx_pred in range(dist.shape[0]):
+            dist_min = torch.linalg.norm(prediction[idx_pred]-target, axis=1)
+            dist[idx_pred] = torch.min(dist_min)
+    else:
+        raise NotImplementedError('htype %s is not implemented!' % htype)
 
     return dist
 
@@ -108,4 +114,4 @@ if __name__ == '__main__':
     end = time.time()
     print('point-wise directed Hausdorff distance (vectorized) time: %f' % (end - start))
 
-    print('point-wise directed Hausdorff distance (vectorized) == point-wise directed Hausdorff distance: %s' % np.all(dist_point == dist_point_vectorized))
+    print('point-wise directed Hausdorff distance (vectorized) == point-wise directed Hausdorff distance: %s' % torch.all(dist_point == dist_point_vectorized))
