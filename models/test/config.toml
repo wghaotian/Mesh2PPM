@@ -5,7 +5,7 @@ version = "0.1"
 [model]
 load_model_epoch_weights = 3
 [model.description]
-type = 'sonicom_cnn3_zhou2021'
+type = 'ConvNeXT-T'
 [model.params]
 num_chan = 32
 num_in_chan = 25
@@ -39,4 +39,4 @@ num_batch = 6
 val_freq = 3
 
 [loss]
-type = 'hausdorff'
+type = 'mse'

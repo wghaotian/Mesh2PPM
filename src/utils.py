@@ -333,7 +333,7 @@ def initialize_model(config: dict, load_weights:bool=False) -> tuple:
     print('-'*44)
     
     if load_weights:
-        if 'load_model_epoch_weights' in config['model']:
+        if 'load_model_epoch_weights' in config['training']:
             model, start_epoch = load_model_weights(model, config)
         else:
             start_epoch = 0
