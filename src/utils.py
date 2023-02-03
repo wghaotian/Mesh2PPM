@@ -149,6 +149,8 @@ class TensorboardLogger(object):
 
 
 def calc_hausdorff(config, target, prediction, hausdorff_type='gen'):
+    target_pt_clouds = target['pt_cloud']
+    target_ppm_params_full = target['ppm_params_full']
     
     if hausdorff_type == 'point':
         out = []
@@ -157,11 +159,14 @@ def calc_hausdorff(config, target, prediction, hausdorff_type='gen'):
 
     for prediction_i in range(prediction.shape[0]):
         predicted_ear = Ear()
+        # set to target ppm params
+        prediction_ppm_params = {config['ppm_params_labels_full'][i]: target_ppm_params_full[prediction_i][i] for i in range(len(config['ppm_params_labels_full']))}
+        # now change the ones predicted by the NN
         prediction_ppm_params = {config['ppm_params_to_estimate'][i]: prediction[0][i] for i in range(len(config['ppm_params_to_estimate'] ))} 
         predicted_ear.set_ppm_params(prediction_ppm_params)
         prediction_pt_cloud = predicted_ear.get_pc()
 
-        dist = hausdorff_dist(prediction_pt_cloud, target[prediction_i].numpy(), hausdorff_type)
+        dist = hausdorff_dist(prediction_pt_cloud, target_pt_clouds[prediction_i].numpy(), hausdorff_type)
         if hausdorff_type == 'point':
             out.append(dist)
         else:

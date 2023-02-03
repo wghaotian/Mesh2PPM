@@ -191,7 +191,7 @@ def main(args):
                     if i == 0:
                         logger.add_ear_img(config, prediction, data, 'val')
                         logger.flush()
-                    hausdorff_dist.append(calc_hausdorff(config, batch['pt_cloud'], prediction, hausdorff_type=config['log']['hausdorff_type']))
+                    hausdorff_dist.append(calc_hausdorff(config, batch, prediction, hausdorff_type=config['log']['hausdorff_type']))
 
 
                     if config["loss"]["type"] == 'cov_weighting':
