@@ -119,14 +119,20 @@ class TensorboardLogger(object):
         self.flush()
 
     def add_ear_img(self, config, prediction, target, type='train'):
+        target_ppm_params_full = target['ppm_params_full'][0]
+        
         predicted_ear = Ear()
+
+        # set to target ppm params
+        prediction_ppm_params = {config['ppm_params_labels_full'][i]: target_ppm_params_full[i] for i in range(len(config['ppm_params_labels_full']))}
+        # now change the ones predicted by the NN
         prediction_ppm_params = {config['ppm_params_to_estimate'][i]: prediction[0][i] for i in range(len(config['ppm_params_to_estimate']))} 
         predicted_ear.set_ppm_params(prediction_ppm_params)
         path_to_img, _ = predicted_ear.render(arg_res=self.arg_res,cam_loc=self.loc_cam[:,self.ear_index_to_show], cam_loc_ref=self.loc_cam_ref)
         prediction_img = predicted_ear.get_image(path_to_img)[0]
         
         self.writer.add_image(f'{type}/prediction', prediction_img, self.step, dataformats='HW')
-        self.writer.add_image(f'{type}/ground_truth', target.cpu().numpy()[0][self.ear_index_to_show], self.step, dataformats='HW')
+        self.writer.add_image(f'{type}/ground_truth', target['img'].cpu().numpy()[0][self.ear_index_to_show], self.step, dataformats='HW')
 
     def set_step(self, step=None):
         if step is not None:

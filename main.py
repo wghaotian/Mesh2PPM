@@ -76,7 +76,7 @@ def main(args):
             prediction = model(data)
 
             if i == 0:
-                logger.add_ear_img(config, prediction, data, type='train')
+                logger.add_ear_img(config, prediction, batch, type='train')
                 logger.flush()
 
             train_predictions.append(prediction.cpu().detach().numpy())
@@ -189,7 +189,7 @@ def main(args):
                     val_targets.append(gr_truth.cpu().numpy())
 
                     if i == 0:
-                        logger.add_ear_img(config, prediction, data, 'val')
+                        logger.add_ear_img(config, prediction, batch, 'val')
                         logger.flush()
                     hausdorff_dist.append(calc_hausdorff(config, batch, prediction, hausdorff_type=config['log']['hausdorff_type']))
 
