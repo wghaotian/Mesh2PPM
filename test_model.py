@@ -68,7 +68,7 @@ def main(args):
                 prediction_log[param].append(prediction[0][j].item())
                 target_log[param].append(gr_truth[0][j].item())
 
-            pt_hausdorff = calc_hausdorff(config, batch['pt_cloud'], prediction, 'point')[0]
+            pt_hausdorff = calc_hausdorff(config, batch, prediction, 'point')[0]
 
             hausdorff_stat["fileID"].append(batch['fileID'][0])
             hausdorff_stat["Min"].append(np.min(pt_hausdorff))
