@@ -126,7 +126,8 @@ class TensorboardLogger(object):
         # set to target ppm params
         prediction_ppm_params = {config['ppm_params_labels_full'][i]: target_ppm_params_full[i] for i in range(len(config['ppm_params_labels_full']))}
         # now change the ones predicted by the NN
-        prediction_ppm_params = {config['ppm_params_to_estimate'][i]: prediction[0][i] for i in range(len(config['ppm_params_to_estimate']))} 
+        for i in range(len(config['ppm_params_to_estimate'])):
+            prediction_ppm_params[config['ppm_params_to_estimate'][i]] = prediction[0][i]
         predicted_ear.set_ppm_params(prediction_ppm_params)
         path_to_img, _ = predicted_ear.render(arg_res=self.arg_res,cam_loc=self.loc_cam[:,self.ear_index_to_show], cam_loc_ref=self.loc_cam_ref)
         prediction_img = predicted_ear.get_image(path_to_img)[0]
@@ -168,7 +169,8 @@ def calc_hausdorff(config, target, prediction, hausdorff_type='gen'):
         # set to target ppm params
         prediction_ppm_params = {config['ppm_params_labels_full'][i]: target_ppm_params_full[prediction_i][i] for i in range(len(config['ppm_params_labels_full']))}
         # now change the ones predicted by the NN
-        prediction_ppm_params = {config['ppm_params_to_estimate'][i]: prediction[0][i] for i in range(len(config['ppm_params_to_estimate'] ))} 
+        for i in range(len(config['ppm_params_to_estimate'])):
+            prediction_ppm_params[config['ppm_params_to_estimate'][i]] = prediction[0][i]
         predicted_ear.set_ppm_params(prediction_ppm_params)
         prediction_pt_cloud = predicted_ear.get_pc()
 
