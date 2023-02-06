@@ -7,7 +7,7 @@ import torch
 from torch.utils.data import DataLoader
 
 from src.dataset import Mesh2PPMDataset
-from src.losses import Loss, CoVWeightingLoss, HS_Loss
+from src.losses import Loss, CoVWeightingLoss, HS_Loss, QuatHyperLoss
 from src.utils import save_model, load_config, initialize_model, initialize_optimizer, check_available_device, TensorboardLogger, calc_hausdorff
 from src.math_helpers import angular_distance_of_normal_vectors_of_the_quaternions
 
@@ -40,7 +40,8 @@ def main(args):
         loss = Loss(config['ppm_params_to_estimate'],
                     'huber',
                     'quat_hyper')
-
+    elif config['loss']['type'] == 'quat_hyper':
+        loss = QuatHyperLoss()
     elif config['loss']['type'] == 'hausdorff':
         loss = HS_Loss(config,device)
     elif config['loss']['type'] == 'mse':
