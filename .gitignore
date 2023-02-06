@@ -161,4 +161,4 @@ models
 *.png
 *.ply
 *.npy
-
+*.stl
