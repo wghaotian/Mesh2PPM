@@ -60,7 +60,7 @@ class QuatHyperLoss(nn.Module):
 
     def forward(self, prediction, gr_truth):
 
-        loss = angular_distance_of_normal_vectors_of_the_quaternions(prediction, gr_truth)
+        loss = angular_distance_of_normal_vectors_of_the_quaternions(torch.reshape(prediction, (prediction.shape[0],4,-1,)), torch.reshape(gr_truth, (gr_truth.shape[0],4,-1,)))
 
         return torch.mean(loss)
 
@@ -145,7 +145,7 @@ class BaseLoss(nn.modules.Module):
         location_loss = self.geometric_loss(pred[:, location_idx], target[:, location_idx])
         scale_loss = self.geometric_loss(pred[:, scale_idx], target[:, scale_idx])
         shape_key_loss = self.geometric_loss(pred[:, shape_key_idx], target[:, shape_key_idx])
-        rotation_loss = self.quaternion_loss(torch.reshape(pred[:, rotation_idx], (pred.shape[0],4,-1,)), torch.reshape(target[:, rotation_idx], (target.shape[0],4,-1,)))
+        rotation_loss = self.quaternion_loss(pred[:, rotation_idx], target[:, rotation_idx])
 
         return [location_loss, scale_loss, shape_key_loss, rotation_loss]
 
