@@ -109,7 +109,7 @@ def angular_distance_of_normal_vectors_of_the_quaternions(prediction, gr_truth):
     
     # Imaginary parts (axis parts) of the difference quaternion 
     loss_x = gr_truth[:, 0, :]*inv_pred[:, 1, :] + gr_truth[:, 1, :]*inv_pred[:, 0, :] + gr_truth[:, 2, :]*inv_pred[:, 3, :] - gr_truth[:, 3, :]*inv_pred[:, 2, :]
-    loss_y = gr_truth[:, 0, :]*inv_pred[:, 2, :] + gr_truth[:, 2, :]*inv_pred[:, 0, :] + gr_truth[:, 3, :]*inv_pred[:, 1, :] - gr_truth[:, 1, :]*prediction[:, 3, :]
+    loss_y = gr_truth[:, 0, :]*inv_pred[:, 2, :] + gr_truth[:, 2, :]*inv_pred[:, 0, :] + gr_truth[:, 3, :]*inv_pred[:, 1, :] - gr_truth[:, 1, :]*inv_pred[:, 3, :]
     loss_z = gr_truth[:, 0, :]*inv_pred[:, 3, :] + gr_truth[:, 3, :]*inv_pred[:, 0, :] + gr_truth[:, 1, :]*inv_pred[:, 2, :] - gr_truth[:, 2, :]*inv_pred[:, 1, :]
 
     # Comment by Nicki: There is probably a reason for doing this
