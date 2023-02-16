@@ -75,21 +75,19 @@ def create_ppm_params(num_ears, ppm_params_labels, ppm_params_default, ppm_regio
                     theta_x = np.deg2rad(rng.uniform(-theta, theta))
                     theta_y = np.deg2rad(rng.uniform(-theta, theta))
                     theta_z = np.deg2rad(rng.uniform(-theta, theta))
-
                     rotation_x = np.array([[1, 0, 0],
-                                        [0, np.cos(theta_x), np.sin(theta_x)],
-                                        [0, -np.sin(theta_x), np.cos(theta_x)]])
-                    rotation_y = np.array([[np.cos(theta_y), 0, -np.sin(theta_y)],
+                                        [0, np.cos(theta_x), -np.sin(theta_x)],
+                                        [0, np.sin(theta_x), np.cos(theta_x)]])
+                    rotation_y = np.array([[np.cos(theta_y), 0, np.sin(theta_y)],
                                         [0, 1, 0],
-                                        [np.sin(theta_y), 0, np.cos(theta_y)]])
-                    rotation_z = np.array([[np.cos(theta_z), np.sin(theta_z), 0],
-                                        [-np.sin(theta_z), np.cos(theta_z), 0],
+                                        [-np.sin(theta_y), 0, np.cos(theta_y)]])
+                    rotation_z = np.array([[np.cos(theta_z), -np.sin(theta_z), 0],
+                                        [np.sin(theta_z), np.cos(theta_z), 0],
                                         [0, 0, 1]])
+                    
                     rotation = rotation_z @ rotation_y @ rotation_x
-
                     q = Quaternion(matrix=rotation) 
-                    q = q.normalised
-
+                    # q = q.normalised
                     params[param_label] = q[0]
                     params[param_label[:-1]+'X'] = q[1]
                     params[param_label[:-1]+'Y'] = q[2]
