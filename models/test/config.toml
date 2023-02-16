@@ -5,7 +5,7 @@ version = "0.1"
 [model]
 load_model_epoch_weights = 3
 [model.description]
-type = 'ConvNeXT-T'
+type = 'sonicom_cnn3_zhou2021'
 [model.params]
 num_chan = 2
 num_in_chan = 25
@@ -24,13 +24,13 @@ amsgrad = false
 
 [datasets]
 [datasets.train]
-dataset_dir = 'dataset100c/train'
+dataset_dir = 'dataset100b/train'
 point_cloud = true
 [datasets.val]
-dataset_dir = 'dataset100c/val'
+dataset_dir = 'dataset100b/val'
 point_cloud = true
 [datasets.test]
-dataset_dir = 'dataset100c/train'
+dataset_dir = 'dataset100b/train'
 point_cloud = true
 
 [training]

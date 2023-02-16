@@ -76,7 +76,7 @@ class sonicom_cnn3_zhou2021(nn.Module):
     pp. 441-445, doi: 10.1109/ICASSP39728.2021.9414042., cf. Figure 1a (w/ images instead of voxelised ear meshes)
     """
 
-    def __init__(self,cnn3_args):
+    def __init__(self,cnn3_args, head_init_scale=1.):
         super(sonicom_cnn3_zhou2021, self).__init__()
 
         csv_file = f'resources/{cnn3_args["estimate_params"]}.csv'
@@ -98,7 +98,18 @@ class sonicom_cnn3_zhou2021(nn.Module):
 
         # num_ppm_params
         self.fc = nn.Linear(in_features=cnn3_args['num_chan']*16, out_features=num_ppm_params)
-   
+
+        self.apply(self._init_weights)
+        self.fc.weight.data.mul_(head_init_scale)
+        self.fc.bias.data.mul_(head_init_scale)
+    
+    
+    def _init_weights(self, m):
+        if isinstance(m, (nn.Conv2d, nn.Linear)):
+            trunc_normal_(m.weight, std=.02)
+            nn.init.constant_(m.bias, 0)  
+
+
     def forward(self, x):
 
         x = self.block1(x)
