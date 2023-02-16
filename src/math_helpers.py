@@ -161,9 +161,9 @@ if __name__ == '__main__':
 
 
     from pyquaternion import Quaternion
-    theta_x = np.deg2rad(180)
-    theta_y = np.deg2rad(180)
-    theta_z = np.deg2rad(180)
+    theta_x = np.deg2rad(90)
+    theta_y = np.deg2rad(90)
+    theta_z = np.deg2rad(90)
     rotation_x = np.array([[1, 0, 0],
                         [0, np.cos(theta_x), -np.sin(theta_x)],
                         [0, np.sin(theta_x), np.cos(theta_x)]])
@@ -191,6 +191,11 @@ if __name__ == '__main__':
     q_test1 = torch.tensor(list(Quaternion(matrix=rotation_test1)))[np.newaxis,:,np.newaxis]
     q_test2 = torch.tensor(list(Quaternion(matrix=rotation_test2)))[np.newaxis,:,np.newaxis]
     q_test3 = torch.tensor(list(Quaternion(matrix=rotation_test3)))[np.newaxis,:,np.newaxis]
+
+    print('q: ', q)
+    print('q_test1: ', q_test1)
+    print('q_test2: ', q_test2)
+    print('q_test3: ', q_test3)
 
     # x = [np.cos(np.pi/4), np.sin(np.pi/4), 0 , 0]
     # y = [np.cos(np.pi/4), 0, np.sin(np.pi/4) , 0]
