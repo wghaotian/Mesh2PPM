@@ -61,7 +61,7 @@ def angular_distance_of_normal_vectors_of_the_quaternions(prediction, gr_truth):
     # eps_acos = torch.finfo(torch.float32).eps
     # prediction[:, 0, :] = torch.cos(torch.acos(torch.clamp(prediction[:, 0, :].clone(), -1+eps_acos, 1-eps_acos))*2)
     # prediction[:, 1:4, :] = torch.sin(torch.asin(torch.clamp(prediction[:, 1:4, :].clone(), -1+eps_acos, 1-eps_acos))*2)
-    #
+    
     # gr_truth[:, 0, :] = torch.cos(torch.acos(torch.clamp(gr_truth[:, 0, :].clone(), -1+eps_acos, 1-eps_acos))*2)
     # gr_truth[:, 1:4, :] = torch.sin(torch.asin(torch.clamp(gr_truth[:, 1:4, :].clone(), -1+eps_acos, 1-eps_acos))*2)
 
@@ -138,23 +138,69 @@ def angular_distance_of_normal_vectors_of_the_quaternions(prediction, gr_truth):
     return angles
 
 if __name__ == '__main__':
-    import random
+    # import random
 
-    # generate random point clouds
-    num_points = 1000
-    prediction = np.asarray([[random.random(), random.random(), random.random()] for i in range(num_points)], dtype=np.float32)
-    target = np.asarray([[random.random(), random.random(), random.random()] for i in range(num_points)], dtype=np.float32)
+    # # generate random point clouds
+    # num_points = 1000
+    # prediction = np.asarray([[random.random(), random.random(), random.random()] for i in range(num_points)], dtype=np.float32)
+    # target = np.asarray([[random.random(), random.random(), random.random()] for i in range(num_points)], dtype=np.float32)
 
-    # calculate Hausdorff distances
-    import time
-    start = time.time()
-    dist_point = hausdorff_dist(prediction, target, htype='point_old')
-    end = time.time()
-    print('point-wise directed Hausdorff distance time: %f' % (end - start))
+    # # calculate Hausdorff distances
+    # import time
+    # start = time.time()
+    # dist_point = hausdorff_dist(prediction, target, htype='point_old')
+    # end = time.time()
+    # print('point-wise directed Hausdorff distance time: %f' % (end - start))
 
-    start = time.time()
-    dist_point_vectorized = hausdorff_dist(prediction, target, htype='point')
-    end = time.time()
-    print('point-wise directed Hausdorff distance (vectorized) time: %f' % (end - start))
+    # start = time.time()
+    # dist_point_vectorized = hausdorff_dist(prediction, target, htype='point')
+    # end = time.time()
+    # print('point-wise directed Hausdorff distance (vectorized) time: %f' % (end - start))
 
-    print('point-wise directed Hausdorff distance (vectorized) == point-wise directed Hausdorff distance: %s' % torch.all(dist_point == dist_point_vectorized))
+    # print('point-wise directed Hausdorff distance (vectorized) == point-wise directed Hausdorff distance: %s' % torch.all(dist_point == dist_point_vectorized))
+
+
+    from pyquaternion import Quaternion
+    theta_x = np.deg2rad(180)
+    theta_y = np.deg2rad(180)
+    theta_z = np.deg2rad(180)
+    rotation_x = np.array([[1, 0, 0],
+                        [0, np.cos(theta_x), -np.sin(theta_x)],
+                        [0, np.sin(theta_x), np.cos(theta_x)]])
+    rotation_y = np.array([[np.cos(theta_y), 0, np.sin(theta_y)],
+                        [0, 1, 0],
+                        [-np.sin(theta_y), 0, np.cos(theta_y)]])
+    rotation_z = np.array([[np.cos(theta_z), -np.sin(theta_z), 0],
+                        [np.sin(theta_z), np.cos(theta_z), 0],
+                        [0, 0, 1]])
+
+    # rotation_x = np.array([[1, 0, 0],
+    #                     [0, np.cos(theta_x), np.sin(theta_x)],
+    #                     [0, -np.sin(theta_x), np.cos(theta_x)]])
+    # rotation_y = np.array([[np.cos(theta_y), 0, -np.sin(theta_y)],
+    #                     [0, 1, 0],
+    #                     [np.sin(theta_y), 0, np.cos(theta_y)]])
+    # rotation_z = np.array([[np.cos(theta_z), np.sin(theta_z), 0],
+    #                     [-np.sin(theta_z), np.cos(theta_z), 0],
+    #                     [0, 0, 1]])
+
+    rotation_test1 = rotation_x
+    rotation_test2 = rotation_y @ rotation_x
+    rotation_test3 = rotation_z @ rotation_y @ rotation_x
+    q = torch.tensor(list(Quaternion()))[np.newaxis,:,np.newaxis]
+    q_test1 = torch.tensor(list(Quaternion(matrix=rotation_test1)))[np.newaxis,:,np.newaxis]
+    q_test2 = torch.tensor(list(Quaternion(matrix=rotation_test2)))[np.newaxis,:,np.newaxis]
+    q_test3 = torch.tensor(list(Quaternion(matrix=rotation_test3)))[np.newaxis,:,np.newaxis]
+
+    # x = [np.cos(np.pi/4), np.sin(np.pi/4), 0 , 0]
+    # y = [np.cos(np.pi/4), 0, np.sin(np.pi/4) , 0]
+
+    # q_test2b = [x[0]*y[0] - x[1]*y[1] - x[2]*y[2] - x[3]*y[3],
+    # x[0]*y[1] + x[1]*y[0] + x[2]*y[3] - x[3]*y[2],
+    # x[0]*y[2] - x[1]*y[3] + x[2]*y[0] + x[3]*y[1],
+    # x[0]*y[3] + x[1]*y[2] - x[2]*y[1] + x[3]*y[0]]
+
+    print('Test 1: ', np.rad2deg(angular_distance_of_normal_vectors_of_the_quaternions(q,q)[0][0][0].numpy()))
+    print('Test 2: ', np.rad2deg(angular_distance_of_normal_vectors_of_the_quaternions(q,q_test1)[0][0][0].numpy()))
+    print('Test 3: ', np.rad2deg(angular_distance_of_normal_vectors_of_the_quaternions(q,q_test2)[0][0][0].numpy()))
+    print('Test 4: ', np.rad2deg(angular_distance_of_normal_vectors_of_the_quaternions(q,q_test3)[0][0][0].numpy()))
