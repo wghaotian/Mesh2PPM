@@ -98,10 +98,11 @@ class sonicom_cnn3_zhou2021(nn.Module):
 
         # num_ppm_params
         self.fc = nn.Linear(in_features=cnn3_args['num_chan']*16, out_features=num_ppm_params)
-
-        self.apply(self._init_weights)
-        self.fc.weight.data.mul_(head_init_scale)
-        self.fc.bias.data.mul_(head_init_scale)
+        
+        if cnn3_args['init_weights']:
+            self.apply(self._init_weights)
+            self.fc.weight.data.mul_(head_init_scale)
+            self.fc.bias.data.mul_(head_init_scale)
     
     
     def _init_weights(self, m):
