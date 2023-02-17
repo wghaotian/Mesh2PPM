@@ -50,6 +50,37 @@ def hausdorff_dist(prediction, target, htype='dir', device='cpu'):
 
     return dist
 
+def angular_distance_of_normal_vectors_of_the_quaternions_old(prediction, gr_truth):
+        # normalize quaternions
+        prediction_norm = torch.norm(prediction, p=2, dim=1)
+        prediction = prediction / prediction_norm.unsqueeze(1).repeat(1, 4, 1)
+
+        gr_truth_norm = torch.norm(gr_truth, p=2, dim=1)
+        gr_truth = gr_truth / gr_truth_norm.unsqueeze(1).repeat(1, 4, 1)
+
+        # calculate cross product
+        q_pred = -prediction
+        loss_x = gr_truth[:, 2, :] * q_pred[:, 3, :] - gr_truth[:, 3, :] * q_pred[:, 2, :]
+        loss_y = gr_truth[:, 3, :] * q_pred[:, 1, :] - gr_truth[:, 1, :] * q_pred[:, 3, :]
+        loss_z = gr_truth[:, 1, :] * q_pred[:, 2, :] - gr_truth[:, 2, :] * q_pred[:, 1, :]
+        loss_re = -gr_truth[:, 1, :] * q_pred[:, 1, :] - gr_truth[:, 2, :] * q_pred[:, 2, :] - gr_truth[:, 3, :] * q_pred[:, 3, :]
+
+        loss_x = loss_x.unsqueeze(1)
+        loss_y = loss_y.unsqueeze(1)
+        loss_z = loss_z.unsqueeze(1)
+        
+        # calculate dot product
+        dot = loss_x * loss_x + loss_y * loss_y + loss_z * loss_z
+        eps = torch.ones_like(dot) * 1e-8
+
+        vec_diff = torch.sqrt(torch.max(dot, eps))
+        real_diff = torch.sign(loss_re) * torch.abs(loss_re)
+        real_diff = real_diff.unsqueeze(1)
+        
+        loss = torch.atan2(vec_diff, real_diff) / (torch.tensor(math.pi))
+
+        return torch.mean(loss)
+
 def angular_distance_of_normal_vectors_of_the_quaternions(prediction, gr_truth):
     # Multiply rotation angles by factor 2 because the original implementation considers q = cos(Theta) + j*sin(Theta) + k*sin(Theta) + l*sin(Theta);
     # Apply clamping using eps_acos because torch.acos() and torch.asin() cause a diverging gradient for arguments of -1 and 1 
@@ -113,7 +144,7 @@ def angular_distance_of_normal_vectors_of_the_quaternions(prediction, gr_truth):
     loss_z = gr_truth[:, 0, :]*inv_pred[:, 3, :] + gr_truth[:, 3, :]*inv_pred[:, 0, :] + gr_truth[:, 1, :]*inv_pred[:, 2, :] - gr_truth[:, 2, :]*inv_pred[:, 1, :]
 
     # Comment by Nicki: There is probably a reason for doing this
-    loss_re = loss_re.unsqueeze(1) # Moved this here for consistency 
+    # loss_re = loss_re.unsqueeze(1) # Moved this here for consistency 
     loss_x = loss_x.unsqueeze(1)
     loss_y = loss_y.unsqueeze(1)
     loss_z = loss_z.unsqueeze(1)
@@ -128,14 +159,24 @@ def angular_distance_of_normal_vectors_of_the_quaternions(prediction, gr_truth):
     # eps = torch.ones_like(dot)*1e-10 # This was already commented, 
     
     # Take square root -> Norm
-    vec_norm = torch.sqrt(vec_norm_squared)
+    vec_norm = torch.sqrt(torch.max(vec_norm_squared, torch.ones_like(vec_norm_squared)*1e-10))
     
     # loss = torch.atan2(vec_diff, real_diff) / (torch.tensor(math.pi))  # This was already commented, 
     # Comment by Nicki: Taking atan here (i.e., considering the angle instead of the raw value) limits the error to a smaller 
     # interval. As a consequence, large deviations are not penalized as strongly. I cannot quite say if this is desired or not, but # it feels like there is no big reason why this would work much better than ||q_diff - (1,0,0,0)||.
-    angles = torch.atan2(vec_norm, loss_re)
+    # angles = torch.atan2(vec_norm, loss_re) / (torch.tensor(math.pi))
 
+    vec_norm=torch.squeeze(vec_norm)
+
+    angles = torch.norm(vec_norm-loss_re, p=2, dim=0)
+
+    # return torch.squeeze(angles)
     return angles
+
+def quaternion_norm(quaternion):
+
+    return torch.norm(quaternion, p=2, dim=1)**2
+
 
 if __name__ == '__main__':
     # import random
@@ -205,7 +246,12 @@ if __name__ == '__main__':
     # x[0]*y[2] - x[1]*y[3] + x[2]*y[0] + x[3]*y[1],
     # x[0]*y[3] + x[1]*y[2] - x[2]*y[1] + x[3]*y[0]]
 
-    print('Test 1: ', np.rad2deg(angular_distance_of_normal_vectors_of_the_quaternions(q,q)[0][0][0].numpy()))
-    print('Test 2: ', np.rad2deg(angular_distance_of_normal_vectors_of_the_quaternions(q,q_test1)[0][0][0].numpy()))
-    print('Test 3: ', np.rad2deg(angular_distance_of_normal_vectors_of_the_quaternions(q,q_test2)[0][0][0].numpy()))
-    print('Test 4: ', np.rad2deg(angular_distance_of_normal_vectors_of_the_quaternions(q,q_test3)[0][0][0].numpy()))
+    print('Test 1: ', np.rad2deg(angular_distance_of_normal_vectors_of_the_quaternions(q,q).numpy()))
+    print('Test 2: ', np.rad2deg(angular_distance_of_normal_vectors_of_the_quaternions(q,q_test1).numpy()))
+    print('Test 3: ', np.rad2deg(angular_distance_of_normal_vectors_of_the_quaternions(q,q_test2).numpy()))
+    print('Test 4: ', np.rad2deg(angular_distance_of_normal_vectors_of_the_quaternions(q,q_test3).numpy()))
+
+    print('Test 1: ', np.rad2deg(angular_distance_of_normal_vectors_of_the_quaternions_old(q,q).numpy()))
+    print('Test 2: ', np.rad2deg(angular_distance_of_normal_vectors_of_the_quaternions_old(q,q_test1).numpy()))
+    print('Test 3: ', np.rad2deg(angular_distance_of_normal_vectors_of_the_quaternions_old(q,q_test2).numpy()))
+    print('Test 4: ', np.rad2deg(angular_distance_of_normal_vectors_of_the_quaternions_old(q,q_test3).numpy()))
