@@ -36,6 +36,15 @@ def main(args):
                             1)
         if start_epoch > 0:
             raise AssertionError('Loss function type needs to start with epoch 0')
+    if config['loss']['type'] == 'cov_weighting_penalized':
+        loss = CoVWeightingLoss(device,
+                            config['ppm_params_to_estimate'],
+                            'huber',
+                            'quat_hyper_penalized',
+                            '',
+                            1)
+        if start_epoch > 0:
+            raise AssertionError('Loss function type needs to start with epoch 0')
     elif config['loss']['type'] == 'combined':
         loss = Loss(config['ppm_params_to_estimate'],
                     'huber',
@@ -58,13 +67,13 @@ def main(args):
 
         # train the model
         model.train(True)
-        if config["loss"]["type"] == 'cov_weighting':
+        if 'cov_weighting' in config["loss"]["type"]:
             loss.to_train()
 
         train_epoch_loss = 0
         train_predictions = []
         train_targets = []
-        if config["loss"]["type"] == 'cov_weighting':
+        if 'cov_weighting' in config["loss"]["type"]:
             train_alphas = []
 
         for i, batch in enumerate(tqdm(train_dataset)):
@@ -87,7 +96,7 @@ def main(args):
                 logger.add_graph(model, data)
                 logger.flush()
 
-            if config["loss"]["type"] == 'cov_weighting':
+            if 'cov_weighting' in config["loss"]["type"]:
                 train_loss, alphas, train_loss_without_alphas = loss(prediction, gr_truth, return_alphas=True)
 
                 train_epoch_loss += train_loss_without_alphas
@@ -155,7 +164,7 @@ def main(args):
         logger.flush()
 
 
-        if config["loss"]["type"] == 'cov_weighting':
+        if 'cov_weighting' in config["loss"]["type"]:
             train_alphas = np.mean(np.reshape( np.concatenate(train_alphas, axis=-1), (4, len(train_dataset))), axis=1)
             
             logger.writer.add_scalars('Alphas',
@@ -170,7 +179,7 @@ def main(args):
             
             if epoch % config['training']['val_freq'] == 0:
                 model.eval()
-                if config["loss"]["type"] == 'cov_weighting':
+                if 'cov_weighting' in config["loss"]["type"]:
                     loss.to_eval()
                 
                 val_epoch_loss = 0

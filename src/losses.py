@@ -3,7 +3,7 @@ import torch.nn as nn
 from pandas import read_csv
 
 from src.blender_helpers import Ear
-from src.math_helpers import angular_distance_of_normal_vectors_of_the_quaternions, hausdorff_dist
+from src.math_helpers import angular_distance_of_normal_vectors_of_the_quaternions, hausdorff_dist, quaternion_norm
 
 class QuatGeoLoss(nn.Module):
     """Geodesic quaternion-based loss function adapted from
@@ -39,6 +39,19 @@ class QuatEucLoss(nn.Module):
 
         return torch.mean(loss)
 
+class QuatHyperLossPenalized(nn.Module):
+
+    def __init__(self):
+        super(QuatHyperLossPenalized, self).__init__()
+    def forward(self, prediction, gr_truth):
+
+        loss = angular_distance_of_normal_vectors_of_the_quaternions(torch.reshape(prediction.clone(), (prediction.shape[0],4,-1,)), torch.reshape(gr_truth, (gr_truth.shape[0],4,-1,)))
+
+        # Penalize the loss if the predicted quaternion is not unitary
+        prediction_norm = quaternion_norm(torch.reshape(prediction.clone(), (prediction.shape[0],4,-1,)))
+        loss = loss / torch.ones_like(loss)*torch.pi + torch.abs(1-prediction_norm)
+
+        return torch.mean(loss)
 
 class QuatHyperLoss(nn.Module):
     """
@@ -115,6 +128,8 @@ class BaseLoss(nn.modules.Module):
             self.quaternion_loss = QuatEucLoss()
         elif quaternion_loss_type == 'quat_hyper':
             self.quaternion_loss = QuatHyperLoss()
+        elif quaternion_loss_type == 'quat_hyper_penalized':
+            self.quaternion_loss = QuatHyperLossPenalized()
         else:
             raise NotImplementedError('loss_fn_type %s is not implemented!' % quaternion_loss_type)
 
@@ -261,6 +276,8 @@ class Loss(nn.Module):
             self.quaternion_loss = QuatEucLoss()
         elif quaternion_loss_type == 'quat_hyper':
             self.quaternion_loss = QuatHyperLoss()
+        elif quaternion_loss_type == 'quat_hyper_penalized':
+            self.quaternion_loss = QuatHyperPenalizedLoss()
         else:
             raise NotImplementedError('loss_fn_type %s is not implemented!' % quaternion_loss_type)
 
