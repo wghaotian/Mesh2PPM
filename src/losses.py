@@ -45,11 +45,11 @@ class QuatHyperLossPenalized(nn.Module):
         super(QuatHyperLossPenalized, self).__init__()
     def forward(self, prediction, gr_truth):
 
-        loss = angular_distance_of_normal_vectors_of_the_quaternions(torch.reshape(prediction.clone(), (prediction.shape[0],4,-1,)), torch.reshape(gr_truth, (gr_truth.shape[0],4,-1,)))
+        loss = angular_distance_of_normal_vectors_of_the_quaternions(torch.reshape(prediction, (prediction.shape[0],4,-1,)), torch.reshape(gr_truth, (gr_truth.shape[0],4,-1,)))
 
         # Penalize the loss if the predicted quaternion is not unitary
-        prediction_norm = quaternion_norm(torch.reshape(prediction.clone(), (prediction.shape[0],4,-1,)))
-        loss = loss / torch.ones_like(loss)*torch.pi + torch.abs(1-prediction_norm)
+        prediction_norm = quaternion_norm(torch.reshape(prediction, (prediction.shape[0],4,-1,)))
+        loss = loss + torch.abs(1-prediction_norm)
 
         return torch.mean(loss)
 

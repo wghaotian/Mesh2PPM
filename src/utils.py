@@ -14,6 +14,7 @@ from tensorboardX import SummaryWriter
 
 from src.blender_helpers import Ear
 from src.math_helpers import hausdorff_dist
+from src.losses import *
 
 def create_barplots(epoch: int, label_meanings: list, label_meanings_rotation:list, mse: list, rmse: list, mae: list, angles_diff:list) -> tuple:
     """
@@ -95,28 +96,10 @@ class TensorboardLogger(object):
             Theta[:,0] * np.cos(Theta[:,2]) * np.sin(Theta[:,1]), Theta[:,0] * np.sin(Theta[:,2])
         loc_cam = np.array([x, -y, z])
         self.loc_cam_ref = np.array([0, 72, 0])
-
         self.loc_cam = loc_cam + self.loc_cam_ref[:,np.newaxis]
-
         self.arg_res = 256
-
         self.ear_index_to_show = 12
 
-    def add_graph(self, model, input_to_model):
-        self.writer.add_graph(model, input_to_model)
-
-    def add_barplots(self, log_metrics, ppm_params_labels_barplot, rotation_angles_diff_labels, type='train'):
-        log_metrics[type]['mse'] = np.mean(log_metrics[type]['mse'], axis=0)
-        log_metrics[type]['rmse'] = np.mean(log_metrics[type]['rmse'], axis=0)
-        log_metrics[type]['mae'] = np.mean(log_metrics[type]['mae'], axis=0)
-        log_metrics[type]['rotation_angles_diff'] = np.mean(log_metrics[type]['rotation_angles_diff'], axis=0)
-        mse_barplot, rmse_barplot, mae_barplot, angle_barplot = create_barplots(self.step, ppm_params_labels_barplot, rotation_angles_diff_labels, log_metrics[type]['mse'], log_metrics[type]['rmse'] , log_metrics[type]['mae'], log_metrics[type]['rotation_angles_diff'].tolist())
-
-        self.writer.add_figure(f'PPM_Parameters_{type}/MSE', mse_barplot, self.step)
-        self.writer.add_figure(f'PPM_Parameters_{type}/RMSE', rmse_barplot, self.step)
-        self.writer.add_figure(f'PPM_Parameters_{type}/MAE', mae_barplot, self.step)
-        self.writer.add_figure(f'PPM_Parameters_{type}/Angle', angle_barplot, self.step)
-        self.flush()
 
     def add_ear_img(self, config, prediction, target, type='train'):
         target_ppm_params_full = target['ppm_params_full'][0]
@@ -135,6 +118,8 @@ class TensorboardLogger(object):
         self.writer.add_image(f'{type}/prediction', prediction_img, self.step, dataformats='HW')
         self.writer.add_image(f'{type}/ground_truth', target['img'].cpu().numpy()[0][self.ear_index_to_show], self.step, dataformats='HW')
 
+        self.flush()
+
     def set_step(self, step=None):
         if step is not None:
             self.step = step
@@ -147,8 +132,13 @@ class TensorboardLogger(object):
                 continue
             if isinstance(v, torch.Tensor):
                 v = v.item()
-            assert isinstance(v, (float, int))
-            self.writer.add_scalar(head + "/" + k, v, self.step if step is None else step)
+            assert isinstance(v, (float, int, dict))
+            if isinstance(v, dict):
+                self.writer.add_scalars(head + "/" + k, v, self.step if step is None else step)
+            else:
+                self.writer.add_scalar(head + "/" + k, v, self.step if step is None else step)
+
+            self.flush()        
 
     def flush(self):
         self.writer.flush()
@@ -267,6 +257,43 @@ def initialize_optimizer(model: nn.Module, config: dict, start_epoch:int=0) -> t
 
     return optimizer
 
+def initialize_loss(config: dict, device: torch.device) -> torch.nn.Module:
+    """Initializes the loss function.
+    Args:
+        config (dict): The configuration.
+        device (torch.device): The device.
+    Returns:
+        torch.nn.Module: The loss function.
+    """
+
+    if config['loss']['type'] == 'cov_weighting':
+        loss = CoVWeightingLoss(device,
+                            config['ppm_params_to_estimate'],
+                            'huber',
+                            'quat_hyper',
+                            '',
+                            1)
+                            
+    elif config['loss']['type'] == 'cov_weighting_penalized':
+        loss = CoVWeightingLoss(device,
+                            config['ppm_params_to_estimate'],
+                            'huber',
+                            'quat_hyper_penalized',
+                            '',
+                            1)
+                            
+    elif config['loss']['type'] == 'combined':
+        loss = Loss(config['ppm_params_to_estimate'],
+                    'huber',
+                    'quat_hyper')
+    elif config['loss']['type'] == 'quat_hyper':
+        loss = QuatHyperLoss()
+    elif config['loss']['type'] == 'mse':
+        loss = torch.functional.F.mse_loss
+    else:
+        raise NotImplementedError(f'Loss function {config["loss"]["type"]} is not implemented') 
+    
+    return loss
 
 def initialize_model(config: dict, load_weights:bool=False) -> tuple:
     """Initialize model

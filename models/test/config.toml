@@ -7,10 +7,10 @@ load_model_epoch_weights = 3
 [model.description]
 type = 'sonicom_cnn3_zhou2021'
 [model.params]
-num_chan = 2
+num_chan = 32
 num_in_chan = 25
 estimate_params = 'PPM_params_all'
-use_depth = false
+use_depth = true
 init_weights = true
 
 [optimizer]
@@ -40,4 +40,4 @@ num_batch = 3
 val_freq = 3
 
 [loss]
-type = 'cov_weighting_penalized'
+type = 'cov_weighting'
