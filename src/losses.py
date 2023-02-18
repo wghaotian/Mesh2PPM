@@ -112,8 +112,6 @@ class BaseLoss(nn.modules.Module):
         self.num_losses = 4
         self.alphas = torch.zeros((self.num_losses,), requires_grad=False).type(torch.FloatTensor).to(self.device)
 
-
-        csv_data = read_csv('./resources/PPM_params_default_v1.csv', header=None)
         self.ppm_params_labels = ppm_params_label
 
         if geometric_loss_type == 'huber':
@@ -253,16 +251,12 @@ class CoVWeightingLoss(BaseLoss):
         return loss
 
 
-class Loss(nn.Module):
+class Loss(BaseLoss):
 
-    def __init__(self, estimate_global_params, geometric_loss_type, quaternion_loss_type):
-        super(Loss, self).__init__()
-
-        csv_data = read_csv('./resources/PPM_params_default_v1.csv', header=None)
-        if estimate_global_params:
-            self.ppm_params_labels = list(csv_data.iloc[:,0].values)
-        else:
-            self.ppm_params_labels = list(csv_data.iloc[:,0].values)[10:]
+    def __init__(self, device, ppm_params_labels, geometric_loss_type, quaternion_loss_type):
+        super(Loss, self).__init__(device, ppm_params_labels, geometric_loss_type, quaternion_loss_type)
+                
+        self.ppm_params_labels = ppm_params_labels
 
         if geometric_loss_type == 'huber':
             self.geometric_loss = nn.HuberLoss()
@@ -278,22 +272,11 @@ class Loss(nn.Module):
         elif quaternion_loss_type == 'quat_hyper':
             self.quaternion_loss = QuatHyperLoss()
         elif quaternion_loss_type == 'quat_hyper_penalized':
-            self.quaternion_loss = QuatHyperPenalizedLoss()
+            self.quaternion_loss = QuatHyperLossPenalized()
         else:
             raise NotImplementedError('loss_fn_type %s is not implemented!' % quaternion_loss_type)
 
-    def forward(self, pred, target) -> float:
-        """Calculate the loss.
-
-        Args:
-        -----
-            prediction (torch.Tensor): Prediction tensor.
-            gr_truth (torch.Tensor): Ground truth tensor.
-
-        Returns:
-        --------
-            float: Loss value.
-        """
+    def forward(self, pred, target):
         location_idx = [i for i, s in enumerate(self.ppm_params_labels) if 'Location' in s]
         scale_idx = [i for i, s in enumerate(self.ppm_params_labels) if 'Scale' in s]
         shape_key_idx = [i for i, s in enumerate(self.ppm_params_labels) if 'Shape_key' in s]
@@ -302,8 +285,6 @@ class Loss(nn.Module):
         location_loss = self.geometric_loss(pred[:, location_idx], target[:, location_idx])
         scale_loss = self.geometric_loss(pred[:, scale_idx], target[:, scale_idx])
         shape_key_loss = self.geometric_loss(pred[:, shape_key_idx], target[:, shape_key_idx])
-        rotation_loss = self.quaternion_loss(torch.reshape(pred[:, rotation_idx], (pred.shape[0],4,-1,)), torch.reshape(target[:, rotation_idx], (target.shape[0],4,-1,)))
+        rotation_loss = self.quaternion_loss(pred[:, rotation_idx], target[:, rotation_idx])
 
-        loss = location_loss + scale_loss + shape_key_loss + rotation_loss
-
-        return loss
+        return torch.sum(location_loss + scale_loss + shape_key_loss + rotation_loss)
