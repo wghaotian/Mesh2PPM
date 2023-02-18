@@ -26,7 +26,7 @@ def main(args):
 
     params_rotation_idx = [i for i, param in enumerate(config['ppm_params_to_estimate']) if 'rotation' in param.lower()]
     params_labels_rotation = [params_labels[i] for i in params_rotation_idx] 
-    params_labels_rotation = list(set([sub[: -2] for sub in params_labels_rotation]))
+    params_labels_rotation = list(dict.fromkeys([sub[: -2] for sub in params_labels_rotation]))
 
     prediction_log = {
             'fileID': [],
@@ -93,7 +93,7 @@ def main(args):
 
             quat_error = angular_distance_of_normal_vectors_of_the_quaternions(torch.reshape(prediction[:,params_rotation_idx], (prediction.shape[0],4,-1,)), 
                                                                   torch.reshape(gr_truth[:,params_rotation_idx], (gr_truth.shape[0],4,-1,))
-                                                                  ).cpu().detach().numpy()
+                                                                  )[0].cpu().detach().numpy()
 
             quat_error_log["fileID"].append(batch['fileID'][0])
 
