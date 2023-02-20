@@ -206,8 +206,10 @@ if __name__ == '__main__':
 
     from pyquaternion import Quaternion
 
-    theta = 65
+    theta = 90
     print('Test cases 1/2/3: theta =', theta, 'deg')
+    print('Test cases 1a/2a/3a: 2*theta =', 2*theta, 'deg \n')
+    print('Test cases 1b/2b/3b: Multiplication in quaternion domain with rotated quaternion (theta = ', theta, 'deg) \n')
 
     theta_x = np.deg2rad(theta)
     theta_y = np.deg2rad(theta)
@@ -222,7 +224,6 @@ if __name__ == '__main__':
                         [np.sin(theta_z), np.cos(theta_z), 0],
                         [0, 0, 1]])
 
-    print('Test cases 1a/2a/3a: 2*theta =', 2*theta, 'deg \n')
     theta_x2 = np.deg2rad(2*theta)
     theta_y2 = np.deg2rad(2*theta)
     theta_z2 = np.deg2rad(2*theta)
@@ -247,10 +248,15 @@ if __name__ == '__main__':
     rotation_test1a = rotation_x2
     rotation_test2a = rotation_y2 @ rotation_x2
     rotation_test3a = rotation_z2 @ rotation_y2 @ rotation_x2
-    # q_a = torch.tensor(list(Quaternion()))[np.newaxis,:,np.newaxis]
     q_test1a = torch.tensor(list(Quaternion(matrix=rotation_test1a)))[np.newaxis,:,np.newaxis]
     q_test2a = torch.tensor(list(Quaternion(matrix=rotation_test2a)))[np.newaxis,:,np.newaxis]
     q_test3a = torch.tensor(list(Quaternion(matrix=rotation_test3a)))[np.newaxis,:,np.newaxis]
+
+    q_ref = torch.tensor(list(Quaternion()))[np.newaxis,:,np.newaxis]
+
+    q_test1b = torch.tensor(list(Quaternion(matrix=rotation_test1)*Quaternion(matrix=rotation_test1)))[np.newaxis,:,np.newaxis]
+    q_test2b = torch.tensor(list(Quaternion(matrix=rotation_test2)*Quaternion(matrix=rotation_test2)))[np.newaxis,:,np.newaxis]
+    q_test3b = torch.tensor(list(Quaternion(matrix=rotation_test3)*Quaternion(matrix=rotation_test3)))[np.newaxis,:,np.newaxis]
 
     print('q_ref: ', q_ref, '\n')
     
@@ -262,15 +268,23 @@ if __name__ == '__main__':
     print('q_test2a: ', q_test2a, '\n')
     print('q_test3a: ', q_test3a, '\n')
 
-    print('Test ref: ', np.rad2deg(angular_distance_of_normal_vectors_of_the_quaternions(q_ref,q_ref).numpy()),'(not zero because of added eps) \n')
-    print('Test 1 (theta, x-rot): ', np.rad2deg(angular_distance_of_normal_vectors_of_the_quaternions(q_ref,q_test1).numpy()))
-    print('Test 2 (theta, yx-rot): ', np.rad2deg(angular_distance_of_normal_vectors_of_the_quaternions(q_ref,q_test2).numpy()))
-    print('Test 3 (theta, zyx-rot): ', np.rad2deg(angular_distance_of_normal_vectors_of_the_quaternions(q_ref,q_test3).numpy()),'\n')
+    print('q_test1b: ', q_test1b, '\n')
+    print('q_test2b: ', q_test2b, '\n')
+    print('q_test3b: ', q_test3b, '\n')
 
-    print('Test 1a (2*theta, x-rot): ', np.rad2deg(angular_distance_of_normal_vectors_of_the_quaternions(q_ref,q_test1a).numpy()))
-    print('Test 2a (2*theta, yx-rot): ', np.rad2deg(angular_distance_of_normal_vectors_of_the_quaternions(q_ref,q_test2a).numpy()))
-    print('Test 3a (2*theta, zyx-rot): ', np.rad2deg(angular_distance_of_normal_vectors_of_the_quaternions(q_ref,q_test3a).numpy()), '\n')
+    print('Test ref: ', np.rad2deg(angular_distance_of_normal_vectors_of_the_quaternions(q_ref,q_ref).numpy()*torch.pi),'(not zero because of added eps) \n')
+    print('Test 1 (theta, x-rot): ', np.rad2deg(angular_distance_of_normal_vectors_of_the_quaternions(q_ref,q_test1).numpy()*torch.pi))
+    print('Test 2 (theta, yx-rot): ', np.rad2deg(angular_distance_of_normal_vectors_of_the_quaternions(q_ref,q_test2).numpy()*torch.pi))
+    print('Test 3 (theta, zyx-rot): ', np.rad2deg(angular_distance_of_normal_vectors_of_the_quaternions(q_ref,q_test3).numpy()*torch.pi),'\n')
 
-    print('Test 1 (doubled function output, x-rot): ', np.rad2deg(2*angular_distance_of_normal_vectors_of_the_quaternions(q_ref,q_test1).numpy()))
-    print('Test 2 (doubled function output, yx-rot): ', np.rad2deg(2*angular_distance_of_normal_vectors_of_the_quaternions(q_ref,q_test2).numpy()))
-    print('Test 3 (doubled function output, zyx-rot): ', np.rad2deg(2*angular_distance_of_normal_vectors_of_the_quaternions(q_ref,q_test3).numpy()), '\n')
+    print('Test 1a (2*theta, x-rot): ', np.rad2deg(angular_distance_of_normal_vectors_of_the_quaternions(q_ref,q_test1a).numpy())*torch.pi)
+    print('Test 2a (2*theta, yx-rot): ', np.rad2deg(angular_distance_of_normal_vectors_of_the_quaternions(q_ref,q_test2a).numpy())*torch.pi)
+    print('Test 3a (2*theta, zyx-rot): ', np.rad2deg(angular_distance_of_normal_vectors_of_the_quaternions(q_ref,q_test3a).numpy()*torch.pi), '\n')
+
+    print('Test 1b (q_test1*q_test1, x-rot): ', np.rad2deg(angular_distance_of_normal_vectors_of_the_quaternions(q_ref,q_test1b).numpy())*torch.pi)
+    print('Test 2b (q_test2*q_test2, yx-rot): ', np.rad2deg(angular_distance_of_normal_vectors_of_the_quaternions(q_ref,q_test2b).numpy())*torch.pi)
+    print('Test 3b (q_test3*q_test3, zyx-rot): ', np.rad2deg(angular_distance_of_normal_vectors_of_the_quaternions(q_ref,q_test3b).numpy())*torch.pi, '\n')
+
+    print('Test 1 (doubled function output, x-rot): ', np.rad2deg(2*angular_distance_of_normal_vectors_of_the_quaternions(q_ref,q_test1).numpy())*torch.pi)
+    print('Test 2 (doubled function output, yx-rot): ', np.rad2deg(2*angular_distance_of_normal_vectors_of_the_quaternions(q_ref,q_test2).numpy())*torch.pi)
+    print('Test 3 (doubled function output, zyx-rot): ', np.rad2deg(2*angular_distance_of_normal_vectors_of_the_quaternions(q_ref,q_test3).numpy()*torch.pi), '\n')
