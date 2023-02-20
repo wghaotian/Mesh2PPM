@@ -374,7 +374,7 @@ def initialize_model(config: dict, load_weights:bool=False) -> tuple:
     print("Model's state_dict:")
     print('-'*44)
     for param_tensor in model.state_dict():
-        print(param_tensor, "\t", model.state_dict()[param_tensor].size())
+        print('{:40s} {:40s}'.format(param_tensor, str(model.state_dict()[param_tensor].size())))
     print('-'*44)
     print('-'*44)
     print(f'The model has {sum(p.numel() for p in model.parameters() if p.requires_grad):,} trainable parameters')
