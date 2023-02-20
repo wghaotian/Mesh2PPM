@@ -151,19 +151,25 @@ def main(args):
         train_predictions = np.concatenate(train_predictions, axis=0)
         train_targets = np.concatenate(train_targets, axis=0)
         
-        log_dict = {param: np.mean(np.abs(train_predictions[:,i] - train_targets[:,i])) for i, param in enumerate(config['ppm_params_to_estimate']) if 'shape_key' in param.lower()}
+        log_dict = {param: np.mean(np.abs(train_predictions[:,i] - train_targets[:,i])) 
+                    for i, param in enumerate(config['ppm_params_to_estimate']) if 'shape_key' in param.lower()}
         if len(log_dict) > 0:
             logger.update(head='MAE Shape Keys', Train=log_dict)
 
-        log_dict = {param: np.mean(np.abs(train_predictions[:,i] - train_targets[:,i])) for i, param in enumerate(config['ppm_params_to_estimate']) if 'location' in param.lower()}
+        log_dict = {param: np.mean(np.abs(train_predictions[:,i] - train_targets[:,i])) 
+                    for i, param in enumerate(config['ppm_params_to_estimate']) if 'location' in param.lower()}
         if len(log_dict) > 0:
             logger.update(head='MAE Location', Train=log_dict)
         
-        log_dict = {param: np.mean(np.abs(train_predictions[:,i] - train_targets[:,i])) for i, param in enumerate(config['ppm_params_to_estimate']) if 'scale' in param.lower()}
+        log_dict = {param: np.mean(np.abs(train_predictions[:,i] - train_targets[:,i])) 
+                    for i, param in enumerate(config['ppm_params_to_estimate']) if 'scale' in param.lower()}
         if len(log_dict) > 0:
             logger.update(head='MAE Scale', Train=log_dict)
 
-        log_dict = {param: torch.mean(angular_distance_of_normal_vectors_of_the_quaternions(torch.reshape(torch.tensor(train_predictions[:,i]), (4,-1,)).unsqueeze(0), torch.reshape(torch.tensor(train_targets[:,i]), (4,-1,)).unsqueeze(0))).numpy()for i, param in enumerate(config['ppm_params_to_estimate']) if 'rotation' in param.lower()}
+        log_dict = {param: torch.mean(angular_distance_of_normal_vectors_of_the_quaternions(
+                                    torch.reshape(torch.tensor(train_predictions[:,i]), (4,-1,)).unsqueeze(0), 
+                                    torch.reshape(torch.tensor(train_targets[:,i]), (4,-1,)).unsqueeze(0))).numpy()
+                    for i, param in enumerate(config['ppm_params_to_estimate']) if 'rotation' in param.lower()}
         if len(log_dict) > 0:
             logger.update(head='Angular Rotation Error', Train=log_dict)
 
