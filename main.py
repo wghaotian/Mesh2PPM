@@ -163,10 +163,13 @@ def main(args):
         if len(log_dict) > 0:
             logger.update(head='MAE Scale', Train=log_dict)
 
-        log_dict = {param: torch.mean(angular_distance_of_normal_vectors_of_the_quaternions(torch.reshape(torch.tensor(train_predictions[:,i]), (4,-1,)).unsqueeze(0), torch.reshape(torch.tensor(train_targets[:,i]), (4,-1,)).unsqueeze(0))).numpy()for i, param in enumerate(config['ppm_params_to_estimate']) if 'rotation' in param.lower()}
+        log_dict = {param[:-2]: torch.mean(angular_distance_of_normal_vectors_of_the_quaternions(
+            torch.tensor(train_predictions[:,i:i+4]).unsqueeze(2).permute((2,1,0)), 
+            torch.tensor(train_targets[:,i:i+4]).unsqueeze(2).permute((2,1,0)))).numpy()
+            for i, param in enumerate(config['ppm_params_to_estimate']) if (('rotation' in param.lower()) and ('_W' in param))}
         if len(log_dict) > 0:
             logger.update(head='Angular Rotation Error', Train=log_dict)
-
+            
         if epoch % config['training']['val_freq'] == 0:
             val_predictions = np.concatenate(val_predictions, axis=0)
             val_targets = np.concatenate(val_targets, axis=0)
@@ -183,7 +186,10 @@ def main(args):
             if len(log_dict) > 0:
                 logger.update(head='MAE Scale', Validation=log_dict)
         
-            log_dict = {param: torch.mean(angular_distance_of_normal_vectors_of_the_quaternions(torch.reshape(torch.tensor(val_predictions[:,i]), (4,-1,)).unsqueeze(0), torch.reshape(torch.tensor(val_targets[:,i]), (4,-1,)).unsqueeze(0))).numpy()for i, param in enumerate(config['ppm_params_to_estimate']) if 'rotation' in param.lower()}
+            log_dict = {param[:-2]: torch.mean(angular_distance_of_normal_vectors_of_the_quaternions(
+                                    torch.tensor(val_predictions[:,i:i+4]).unsqueeze(2).permute((2,1,0)), 
+                                    torch.tensor(val_targets[:,i:i+4]).unsqueeze(2).permute((2,1,0)))).numpy()
+                        for i, param in enumerate(config['ppm_params_to_estimate']) if (('rotation' in param.lower()) and ('_W' in param))}            
             if len(log_dict) > 0:
                 logger.update(head='Angular Rotation Error', Validation=log_dict)
         epoch += 1
