@@ -287,10 +287,19 @@ def initialize_loss(config: dict, device: torch.device) -> torch.nn.Module:
                     config['ppm_params_to_estimate'],
                     'huber',
                     'quat_hyper')
+
+    elif config['loss']['type'] == 'combined_penalized':
+        loss = Loss(device,
+                    config['ppm_params_to_estimate'],
+                    'huber',
+                    'quat_hyper_penalized')
+
     elif config['loss']['type'] == 'quat_hyper':
         loss = QuatHyperLoss()
+
     elif config['loss']['type'] == 'mse':
         loss = torch.functional.F.mse_loss
+    
     else:
         raise NotImplementedError(f'Loss function {config["loss"]["type"]} is not implemented') 
     
