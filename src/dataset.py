@@ -18,7 +18,7 @@ class Mesh2PPMDataset(Dataset):
         return_file_identifier (bool): If True, the file_identifier of the image is returned.
     """
 
-    def __init__(self, config, type, return_file_identifier=False):
+    def __init__(self, config: dict, type: str, return_file_identifier: bool=False):
         self.dataset_dir = config['datasets'][type]['dataset_dir']
         self.all_file_identifiers = []
         for file in os.listdir(self.dataset_dir+'/ppm_params'):
@@ -36,7 +36,7 @@ class Mesh2PPMDataset(Dataset):
     def __len__(self):
         return len(self.all_file_identifiers)
 
-    def __getitem__(self, idx):
+    def __getitem__(self, idx: int) -> Tensor:
         file_identifier = self.all_file_identifiers[idx]
 
         out = {}
