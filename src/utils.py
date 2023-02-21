@@ -393,13 +393,13 @@ def initialize_loss(config: dict, device: torch.device) -> torch.nn.Module:
                             1)
                             
     elif config['loss']['type'] == 'combined':
-        loss = Loss(device,
+        loss = LinearCombinedLoss(device,
                     config['ppm_params_to_estimate'],
                     'huber',
                     'quat_hyper')
 
     elif config['loss']['type'] == 'combined_penalized':
-        loss = Loss(device,
+        loss = LinearCombinedLoss(device,
                     config['ppm_params_to_estimate'],
                     'huber',
                     'quat_hyper_penalized')

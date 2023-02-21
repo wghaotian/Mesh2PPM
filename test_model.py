@@ -15,7 +15,7 @@ from src.utils import load_config, initialize_model, calc_hausdorff
 def main(args):
 
     config = load_config(args[1])
-    test_data = Mesh2PPMDataset(config, type='test', return_fileID=True)
+    test_data = Mesh2PPMDataset(config, dataset_type='test', return_fileID=True)
     test_dataset = DataLoader(test_data, batch_size=1, shuffle=False)
 
     model, _ = initialize_model(config, load_weights=True)

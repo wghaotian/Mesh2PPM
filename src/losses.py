@@ -1,9 +1,8 @@
 import torch
 import torch.nn as nn
-from pandas import read_csv
 
 from src.blender_helpers import Ear
-from src.math_helpers import angular_distance_of_normal_vectors_of_the_quaternions, hausdorff_dist, quaternion_norm
+from src.math_helpers import angular_distance_of_normal_vectors_of_the_quaternions, quaternion_norm
 
 class QuatGeoLoss(nn.Module):
     r"""Geodesic quaternion-based loss function.
@@ -21,7 +20,7 @@ class QuatGeoLoss(nn.Module):
     """
 
     def __init__(self):
-        super(QuatGeoLoss, self).__init__()
+        super().__init__()
 
     def forward(self, prediction, gr_truth):
         q_dot = torch.sum(gr_truth*prediction, dim=-1)
@@ -47,7 +46,7 @@ class QuatEucLoss(nn.Module):
     """
 
     def __init__(self):
-        super(QuatEucLoss, self).__init__()
+        super().__init__()
 
     def forward(self, prediction, gr_truth):
         prediction_norm = torch.norm(prediction, p=2, dim=1)
@@ -69,7 +68,7 @@ class QuatHyperLossPenalized(nn.Module):
     """
 
     def __init__(self):
-        super(QuatHyperLossPenalized, self).__init__()
+        super().__init__()
 
     def forward(self, prediction, gr_truth):
 
@@ -97,7 +96,7 @@ class QuatHyperLoss(nn.Module):
     """
 
     def __init__(self):
-        super(QuatHyperLoss, self).__init__()
+        super().__init__()
 
     def forward(self, prediction, gr_truth):
 
@@ -117,7 +116,7 @@ class BaseLoss(nn.modules.Module):
     """
 
     def __init__(self, device, ppm_params_label, geometric_loss_type, quaternion_loss_type):
-        super(BaseLoss, self).__init__()
+        super().__init__()
         self.device = device
 
         self.n = 4
@@ -198,7 +197,7 @@ class CoVWeightingLoss(BaseLoss):
     """
 
     def __init__(self, device, ppm_params_labels, geometric_loss_type, quaternion_loss_type, mean_sort, mean_decay_param):
-        super(CoVWeightingLoss, self).__init__(device, ppm_params_labels, geometric_loss_type, quaternion_loss_type)
+        super().__init__(device, ppm_params_labels, geometric_loss_type, quaternion_loss_type)
 
         # How to compute the mean statistics: Full mean or decaying mean.
         self.mean_decay = True if mean_sort == 'decay' else False
@@ -269,7 +268,8 @@ class CoVWeightingLoss(BaseLoss):
         self.running_mean_L = mean_param * self.running_mean_L + (1 - mean_param) * x_L
 
         # Get the weighted losses and perform a standard back-pass.
-        weighted_losses = [self.alphas[i] * unweighted_losses[i] for i in range(len(unweighted_losses))]
+        weighted_losses = [self.alphas[i] * unweighted_losses[i]
+                            for i in range(len(unweighted_losses))]
         loss = sum(weighted_losses)
 
         if return_alphas:
@@ -277,11 +277,22 @@ class CoVWeightingLoss(BaseLoss):
         return loss
 
 
-class Loss(BaseLoss):
+class LinearCombinedLoss(BaseLoss):
+    r"""Linear combination of the losses.
+
+    Args:
+        device (torch.device): device to use
+        ppm_params_label (str): label of the PPM parameters
+        geometric_loss_type (str): type of geometric loss
+        quaternion_loss_type (str): type of quaternion loss
+    """
 
     def __init__(self, device, ppm_params_labels, geometric_loss_type, quaternion_loss_type):
-        super(Loss, self).__init__(device, ppm_params_labels, geometric_loss_type, quaternion_loss_type)
-                
+        super().__init__(device,
+            ppm_params_labels,
+            geometric_loss_type,
+            quaternion_loss_type)
+
         self.ppm_params_labels = ppm_params_labels
 
         if geometric_loss_type == 'huber':
@@ -289,7 +300,7 @@ class Loss(BaseLoss):
         elif geometric_loss_type == 'mse':
             self.geometric_loss = nn.MSELoss()
         else:
-            raise NotImplementedError('loss_fn_type %s is not implemented!' % geometric_loss_type)
+            raise NotImplementedError(f'loss_fn_type {geometric_loss_type} is not implemented!')
 
         if quaternion_loss_type == 'quat_geo':
             self.quaternion_loss = QuatGeoLoss()
@@ -300,7 +311,7 @@ class Loss(BaseLoss):
         elif quaternion_loss_type == 'quat_hyper_penalized':
             self.quaternion_loss = QuatHyperLossPenalized()
         else:
-            raise NotImplementedError('loss_fn_type %s is not implemented!' % quaternion_loss_type)
+            raise NotImplementedError(f'loss_fn_type {quaternion_loss_type} is not implemented!')
 
     def forward(self, pred, target):
         location_idx = [i for i, s in enumerate(self.ppm_params_labels) if 'Location' in s]

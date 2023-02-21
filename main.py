@@ -15,10 +15,11 @@ from src.utils import save_model, load_config, initialize_model, \
 
 
 def main(args):
+    r"""Main function for training the model."""
 
     config = load_config(args[1])
-    train_data = Mesh2PPMDataset(config, type='train')
-    val_data = Mesh2PPMDataset(config, type='val')
+    train_data = Mesh2PPMDataset(config, dataset_type='train')
+    val_data = Mesh2PPMDataset(config, dataset_type='val')
     train_dataset = torch.utils.data.DataLoader(train_data,
                         batch_size=config['training']['num_batch'],
                         shuffle=True)
@@ -33,7 +34,7 @@ def main(args):
     optimizer = initialize_optimizer(model, config, start_epoch)
 
     logger = TensorboardLogger(config['training']['log_dir'])
-    
+
     loss = initialize_loss(config, device)
 
     epoch = start_epoch
@@ -114,11 +115,11 @@ def main(args):
 
                     if i == 0:
                         logger.add_ear_img(config, prediction, batch, 'Validation')
-                    
+
                     val_epoch_hausdorff_distance.append(calc_hausdorff(config,
-                                                            batch,
-                                                            prediction,
-                                                            hausdorff_type=config['log']['hausdorff_type']))
+                        batch,
+                        prediction,
+                        hausdorff_type=config['log']['hausdorff_type']))
 
                     val_loss = loss(prediction, gr_truth)
                     val_epoch_loss += val_loss.item()

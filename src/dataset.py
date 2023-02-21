@@ -1,36 +1,32 @@
-import cv2
+r"""Dataset for Mesh2PPM."""
+import os
+import numpy as np
 from torch.utils.data import Dataset
 import torch
-import os
 os.environ["OPENCV_IO_ENABLE_OPENEXR"]="1"
-import pandas as pd
-import torchvision
-from torchvision import transforms
-# import pyroexr
-import numpy as np
 
 class Mesh2PPMDataset(Dataset):
     r"""Dataset for Mesh2PPM.
 
     Args:
         config (dict): Config file.
-        type (str): Type of dataset. Can be 'train' or 'val'.
+        dataset_type (str): Type of dataset. Can be 'train', 'val' or 'test'.
         return_file_identifier (bool): If True, the file_identifier of the image is returned.
     """
 
-    def __init__(self, config: dict, type: str, return_file_identifier: bool=False):
-        self.dataset_dir = config['datasets'][type]['dataset_dir']
+    def __init__(self, config: dict, dataset_type: str, return_file_identifier: bool=False):
+        self.dataset_dir = config['datasets'][dataset_type]['dataset_dir']
         self.all_file_identifiers = []
         for file in os.listdir(self.dataset_dir+'/ppm_params'):
             self.all_file_identifiers.append(file[11:-4])
 
         self.ppm_params_full = config['ppm_params_labels_full']
-        self.ppm_params_to_estimate = config['ppm_params_to_estimate'] 
+        self.ppm_params_to_estimate = config['ppm_params_to_estimate']
         self.ppm_params_to_estimate_idx = [self.ppm_params_full.index(param)
                                             for param in self.ppm_params_to_estimate]
 
         self.depth = config['model']['params']['use_depth']
-        self.point_cloud = config['datasets'][type]['point_cloud']
+        self.point_cloud = config['datasets'][dataset_type]['point_cloud']
         self.return_file_identifier = return_file_identifier
 
     def __len__(self):
@@ -63,7 +59,7 @@ class Mesh2PPMDataset(Dataset):
                 depth = depth.astype(np.float32) / 255.0
             out['depth'] = depth.astype(np.float32)
 
-        if self.return_file_identifier:  
+        if self.return_file_identifier:
             out['fileID'] = file_identifier
 
         return out
