@@ -1,11 +1,10 @@
 r"""Dataset for Mesh2PPM."""
 import os
 import numpy as np
-from torch.utils.data import Dataset
 import torch
 os.environ["OPENCV_IO_ENABLE_OPENEXR"]="1"
 
-class Mesh2PPMDataset(Dataset):
+class Mesh2PPMDataset(torch.utils.data.Dataset):
     r"""Dataset for Mesh2PPM.
 
     Args:
