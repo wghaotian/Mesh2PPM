@@ -171,8 +171,8 @@ def angular_distance_of_normal_vectors_of_the_quaternions(prediction, gr_truth):
     vec_norm=torch.squeeze(vec_norm)
 
     # angles = torch.norm(vec_norm-loss_re, p=2, dim=0)
-    # angles = (2*torch.atan2(vec_norm, loss_re)) / torch.pi
-    angles = (2*torch.acos(loss_re)) / torch.pi
+    angles = (2*torch.atan2(vec_norm, loss_re)) / torch.pi
+    # angles = (2*torch.acos(abs(loss_re))) / torch.pi
 
     # return torch.squeeze(angles)
     return angles
