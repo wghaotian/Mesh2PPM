@@ -6,10 +6,19 @@ from src.blender_helpers import Ear
 from src.math_helpers import angular_distance_of_normal_vectors_of_the_quaternions, hausdorff_dist, quaternion_norm
 
 class QuatGeoLoss(nn.Module):
-    """Geodesic quaternion-based loss function adapted from
+    r"""Geodesic quaternion-based loss function.
+
     S. Mahendran, H. Ali, and R. Vidal, 3D Pose Regression using
     Convolutional Neural Networks. arXiv, 2017.
-    doi: 10.48550/ARXIV.1708.05628."""
+    doi: 10.48550/ARXIV.1708.05628.
+    
+    Args:
+        prediction (torch.Tensor): input tensor (model's prediction)
+        gr_truth (torch.Tensor): target tensor (ground truth)
+
+    Returns:
+        torch.Tensor: loss
+    """
 
     def __init__(self):
         super(QuatGeoLoss, self).__init__()
@@ -22,11 +31,20 @@ class QuatGeoLoss(nn.Module):
 
 
 class QuatEucLoss(nn.Module):
-    """Euclidian quaternion-based loss function adapted from
+    r"""Euclidian quaternion-based loss function.
+
     A. Kendall and R. Cipolla, “Geometric Loss Functions for Camera
     Pose Regression with Deep Learning,” in 2017 IEEE Conference on
     Computer Vision and Pattern Recognition (CVPR), 2017, pp. 6555–6564.
-    doi: 10.1109/CVPR.2017.694."""
+    doi: 10.1109/CVPR.2017.694.
+    
+    Args:
+        prediction (torch.Tensor): input tensor (model's prediction)
+        gr_truth (torch.Tensor): target tensor (ground truth)
+
+    Returns:
+        torch.Tensor: loss
+    """
 
     def __init__(self):
         super(QuatEucLoss, self).__init__()
@@ -40,6 +58,15 @@ class QuatEucLoss(nn.Module):
         return torch.mean(loss)
 
 class QuatHyperLossPenalized(nn.Module):
+    r"""Quaternion-based hyper-sphere loss function.
+
+    Args:
+        prediction (torch.Tensor): input tensor (model's prediction)
+        gr_truth (torch.Tensor): target tensor (ground truth)
+
+    Returns:
+        torch.Tensor: loss
+    """
 
     def __init__(self):
         super(QuatHyperLossPenalized, self).__init__()
@@ -55,16 +82,16 @@ class QuatHyperLossPenalized(nn.Module):
         return torch.mean(loss)
 
 class QuatHyperLoss(nn.Module):
-    """
-    Quaternion-based hyper-sphere loss function adapted from
+    r"""Quaternion-based hyper-sphere loss function.
+
     Karakottas et al., “360 Surface Regression with a Hyper-Sphere Loss,” Sep. 2019,
     https://arxiv.org/pdf/1909.07043.pdf; https://vcl3d.github.io/HyperSphereSurfaceRegression/
 
-    \param
+    Args:
         prediction  input tensor (model's prediction)
         gr_truth    target tensor (ground truth)
 
-    \return
+    Returns:
         Quaternion loss mean between target and input
         Quaternion loss map betweem target and input
     """
@@ -79,27 +106,15 @@ class QuatHyperLoss(nn.Module):
         return torch.mean(loss)
 
 
-class HS_Loss(nn.Module):
-
-    def __init__(self, config, device):
-        super(HS_Loss, self).__init__()
-        self.ppm_params_to_estimate = config['ppm_params_to_estimate']
-        self.device = device
-
-    def forward(self, prediction, gr_truth):
-        
-        loss = torch.autograd.Variable(torch.zeros((prediction.shape[0],)), requires_grad=True).type(torch.FloatTensor)
-        for prediction_i in range(prediction.shape[0]):
-            predicted_ear = Ear()
-            prediction_ppm_params = {self.ppm_params_to_estimate[i]: prediction[0][i] for i in range(len( self.ppm_params_to_estimate ))} 
-            predicted_ear.set_ppm_params(prediction_ppm_params)
-            prediction_pt_cloud = predicted_ear.get_pc()
-
-            loss.data[prediction_i] = hausdorff_dist(prediction_pt_cloud, gr_truth[prediction_i], htype='point', device=self.device).max().data
-        
-        return torch.mean(loss)
-
 class BaseLoss(nn.modules.Module):
+    """ Base class for all losses. 
+    
+    Args:
+        device (torch.device): device to use
+        ppm_params_label (str): label of the PPM parameters
+        geometric_loss_type (str): type of geometric loss
+        quaternion_loss_type (str): type of quaternion loss
+    """
 
     def __init__(self, device, ppm_params_label, geometric_loss_type, quaternion_loss_type):
         super(BaseLoss, self).__init__()
@@ -110,7 +125,8 @@ class BaseLoss(nn.modules.Module):
 
         # Record the weights.
         self.num_losses = 4
-        self.alphas = torch.zeros((self.num_losses,), requires_grad=False).type(torch.FloatTensor).to(self.device)
+        self.alphas = torch.zeros((self.num_losses,), 
+                        requires_grad=False).type(torch.FloatTensor).to(self.device)
 
         self.ppm_params_labels = ppm_params_label
 
@@ -133,23 +149,27 @@ class BaseLoss(nn.modules.Module):
             raise NotImplementedError('loss_fn_type %s is not implemented!' % quaternion_loss_type)
 
     def to_eval(self):
+        r""" Set the loss to evaluation mode. """
         self.train = False
 
     def to_train(self):
+        r""" Set the loss to training mode. """
         self.train = True
 
     def forward(self, pred, target):
-        """ Computes the basic loss functions, without combining the components
+        r""" Computes the basic loss functions, without combining the components
             into the full objective yet. The loss wrappers take care of those.
             The predictions can either be a tuple of multi-scaled disps (as in Godard's MonoDepth)
             or a single disparity.
             According to our paper 'On the Benefit of Adversarial Learning for Monocular Depth Estimation'
             performance using a single full-scale disparity yields slightly better performance.
+
         Args:
-            pred    [disp1, disp2, disp3, disp4] OR disp
-            target  [left, right]
-        Return:
-            (float): The loss
+            pred (torch.Tensor): input tensor (model's prediction)
+            target (torch.Tensor): target tensor (ground truth)
+
+        Returns:
+            list: losses
         """
         location_idx = [i for i, s in enumerate(self.ppm_params_labels) if 'Location' in s]
         scale_idx = [i for i, s in enumerate(self.ppm_params_labels) if 'Scale' in s]
@@ -165,10 +185,16 @@ class BaseLoss(nn.modules.Module):
 
 
 class CoVWeightingLoss(BaseLoss):
+    r"""Wrapper of the BaseLoss which weighs the losses to the Cov-Weighting method,
+        where the statistics are maintained through Welford's algorithm. But now for 4 losses.
 
-    """
-        Wrapper of the BaseLoss which weighs the losses to the Cov-Weighting method,
-        where the statistics are maintained through Welford's algorithm. But now for 32 losses.
+    Args:
+        device (torch.device): device to use
+        ppm_params_label (str): label of the PPM parameters
+        geometric_loss_type (str): type of geometric loss
+        quaternion_loss_type (str): type of quaternion loss
+        mean_sort (str): how to compute the mean statistics: Full mean or decaying mean.
+        mean_decay_param (float): decay parameter for the decaying mean.
     """
 
     def __init__(self, device, ppm_params_labels, geometric_loss_type, quaternion_loss_type, mean_sort, mean_decay_param):
