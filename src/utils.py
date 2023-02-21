@@ -13,7 +13,7 @@ import torch.nn as nn
 from tensorboardX import SummaryWriter
 
 from src.blender_helpers import Ear
-from src.math_helpers import hausdorff_dist
+from src.math_helpers import hausdorff_dist, angular_distance_of_normal_vectors_of_the_quaternions
 from src.losses import *
 
 def create_barplots(epoch: int, label_meanings: list, label_meanings_rotation:list, mse: list, rmse: list, mae: list, angles_diff:list) -> tuple:
