@@ -1,23 +1,30 @@
-import sys
-from tqdm import tqdm
-import numpy as np
-import matplotlib.pyplot as plt
+"""Main script for training the model."""
 
+__author__ = "Florian Pausch, Felix Perfler"
+__email__ = "florian.pausch@oeaw.ac.at, felix.perfler@oeaw.ac.at"
+__version__ = "0.1.0"
+
+import sys
+import numpy as np
 import torch
-from torch.utils.data import DataLoader
+from tqdm import tqdm
 
 from src.dataset import Mesh2PPMDataset
-from src.losses import Loss, CoVWeightingLoss, HS_Loss, QuatHyperLoss
-from src.utils import save_model, load_config, initialize_model, initialize_optimizer, check_available_device, TensorboardLogger, calc_hausdorff, initialize_loss
-from src.math_helpers import angular_distance_of_normal_vectors_of_the_quaternions
+from src.utils import save_model, load_config, initialize_model, \
+    initialize_optimizer, check_available_device, TensorboardLogger, calc_hausdorff, initialize_loss
+
 
 def main(args):
-    
+
     config = load_config(args[1])
     train_data = Mesh2PPMDataset(config, type='train')
     val_data = Mesh2PPMDataset(config, type='val')
-    train_dataset = DataLoader(train_data, batch_size=config['training']['num_batch'], shuffle=True)
-    val_dataset = DataLoader(val_data, batch_size=config['training']['num_batch'], shuffle=False)
+    train_dataset = torch.utils.data.DataLoader(train_data,
+                        batch_size=config['training']['num_batch'],
+                        shuffle=True)
+    val_dataset = torch.utils.data.DataLoader(val_data,
+                    batch_size=config['training']['num_batch'],
+                    shuffle=False)
 
     device = check_available_device()
 
@@ -32,7 +39,7 @@ def main(args):
     epoch = start_epoch
     train_loss_over_epochs = []
     val_loss_over_epochs = []
-    
+    lowest_val_loss = {'value': np.Inf, 'epoch': 0}
 
     while epoch in range(start_epoch, config['training']['num_epochs']):
         logger.set_step()
@@ -50,11 +57,11 @@ def main(args):
             train_epoch_alphas = []
 
         for i, batch in enumerate(tqdm(train_dataset)):
-            if config['model']['params']['use_depth'] == True:
+            if config['model']['params']['use_depth']:
                 data = torch.cat([batch['img'], batch['depth']], dim=1).to(device)
             else:
                 data = batch['img'].to(device)
-            
+
             gr_truth = batch['ppm_params'].to(device)
             prediction = model(data)
 
@@ -65,8 +72,10 @@ def main(args):
                 logger.add_ear_img(config, prediction, batch, type='Train')
 
             if 'cov_weighting' in config["loss"]["type"]:
-                train_loss, alphas, train_loss_without_alphas = loss(prediction, gr_truth, return_alphas=True)
-                
+                train_loss, alphas, train_loss_without_alphas = loss(prediction,
+                                                                    gr_truth,
+                                                                    return_alphas=True)
+
                 train_epoch_loss += train_loss_without_alphas
                 train_epoch_alphas.append(alphas.cpu().detach().numpy())
             else:
@@ -76,24 +85,24 @@ def main(args):
             optimizer.zero_grad()
             train_loss.backward()
             optimizer.step()
-        
+
         train_epoch_loss /= len(train_dataset)
         train_loss_over_epochs.append(train_epoch_loss)
 
         with torch.no_grad():
-            
+
             if epoch % config['training']['val_freq'] == 0:
                 model.eval()
                 if 'cov_weighting' in config["loss"]["type"]:
                     loss.to_eval()
-                
+
                 val_epoch_loss = 0
                 val_predictions = []
                 val_targets = []
                 val_epoch_hausdorff_distance = []
 
                 for i, batch in enumerate(tqdm(val_dataset)):
-                    if config['model']['params']['use_depth'] == True:
+                    if config['model']['params']['use_depth']:
                         data = torch.cat([batch['img'], batch['depth']], dim=1).to(device)
                     else:
                         data = batch['img'].to(device)
@@ -105,19 +114,34 @@ def main(args):
 
                     if i == 0:
                         logger.add_ear_img(config, prediction, batch, 'Validation')
-                    val_epoch_hausdorff_distance.append(calc_hausdorff(config, batch, prediction, hausdorff_type=config['log']['hausdorff_type']))
+                    
+                    val_epoch_hausdorff_distance.append(calc_hausdorff(config,
+                                                            batch,
+                                                            prediction,
+                                                            hausdorff_type=config['log']['hausdorff_type']))
 
                     val_loss = loss(prediction, gr_truth)
                     val_epoch_loss += val_loss.item()
-                
+
                 val_epoch_loss /= len(val_dataset)
                 val_loss_over_epochs.append(val_epoch_loss)
-        
-        print('EPOCH {}:'.format(epoch + 1))
-        print('\tTrain loss: {}'.format(train_epoch_loss) + ('\n\tVal loss: {}'.format(val_epoch_loss) if epoch % config['training']['val_freq'] == 0 else ''))
 
-        # write to tensorboard
-        train_epoch_alphas = np.mean(np.reshape( np.concatenate(train_epoch_alphas, axis=-1), (4, len(train_dataset))), axis=1)
+
+        print(f'EPOCH {epoch}:')
+        print(f'\tTrain loss: {train_epoch_loss}' + (f'\n\tVal loss: {val_epoch_loss}'\
+            if epoch % config['training']['val_freq'] == 0 else ''))
+
+        if val_epoch_loss < lowest_val_loss['value']:
+            lowest_val_loss['value'] = val_epoch_loss
+            lowest_val_loss['epoch'] = epoch
+
+        train_epoch_alphas = np.mean(
+                                np.reshape(
+                                    np.concatenate(train_epoch_alphas, axis=-1),
+                                        (4, len(train_dataset)
+                                    )
+                                ),
+                            axis=1)
 
         metrics_to_log = {
             'train_loss' : train_epoch_loss,
@@ -127,14 +151,21 @@ def main(args):
             'val_predictions': val_predictions,
             'val_targets': val_targets,
             'val_epoch_hausdorff_distance' : val_epoch_hausdorff_distance,
-            'train_epoch_alphas' : train_epoch_alphas if 'cov_weighting' in config["loss"]["type"] else None,
+            'train_epoch_alphas' : train_epoch_alphas\
+                if 'cov_weighting' in config["loss"]["type"] else None,
         }
         logger.log(config, epoch, metrics_to_log)
-        
+
+        save_model(config['training']['model_dir'],
+            epoch,
+            model,
+            {'train_loss': train_loss_over_epochs, 'val_loss': val_loss_over_epochs},
+            optimizer,
+            config['ppm_params_to_estimate'],
+            config['loss']['type'])
         epoch += 1
-        # save model
-        save_model(config['training']['model_dir'], epoch, model, {'train_loss': train_loss_over_epochs, 'val_loss': val_loss_over_epochs}, optimizer, config['ppm_params_to_estimate'], config['loss']['type'])
-        
+
+    print(f'Lowest val loss was {lowest_val_loss["value"]} at epoch {lowest_val_loss["epoch"]}')
 
 if __name__ == '__main__':
     main(sys.argv)
