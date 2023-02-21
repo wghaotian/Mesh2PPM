@@ -1,21 +1,28 @@
 from scipy.spatial.distance import directed_hausdorff
 import numpy as np
-import math
 import torch
-# import os
-# os.environ["KMP_DUPLICATE_LIB_OK"]="TRUE"
 
-def hausdorff_dist(prediction, target, htype='dir', device='cpu'):
-    """
-    <prediction>: numpy array of the predicted point cloud in Cartesian coordinates XYZ
-    <target>: numpy array of the target point cloud in Cartesian coordinates XYZ
-    <htype>: Type of the Hausdorff distance to be calculated. Can be any of
-        'dir': directed Hausdorff distance (change order of prediction and target if required)
-        'gen': general Hausdorff distance (maximum of both directed Hausdorff distances)
-        'point': point-wise directed Hausdorff distance (change order of prediction and target if required)
+def hausdorff_dist(prediction: torch.Tensor, target: torch.Tensor, htype: str='dir', device: str='cpu') -> torch.Tensor:
+    r""" Calculates the Hausdorff distance between two point clouds.
     
-    A. A. Taha and A. Hanbury, “An efficient algorithm for calculating the exact Hausdorff distance.” 
-    IEEE Transactions On Pattern Analysis And Machine Intelligence, vol. 37 pp. 2153-63, 2015."""
+    A. A. Taha and A. Hanbury, 
+    “An efficient algorithm for calculating the exact Hausdorff distance.” 
+    IEEE Transactions On Pattern Analysis And Machine Intelligence, vol. 37 pp. 2153-63, 2015.
+
+    Args:
+        prediction (np.array): redicted point cloud in Cartesian coordinates XYZ
+        target (np.array): target point cloud in Cartesian coordinates XYZ
+        htpe (str): Type of the Hausdorff distance to be calculated.
+            Can be 'gen' for general (maximum of both directed Hausdorff distances),
+            'point' for point-to-point (change order of prediction and target if required)
+            or 'point' for point-wise directed Hausdorff distance
+            (change order of prediction and target if required).
+        device (str): Device on which the tensors are stored.
+
+    Returns:
+        dist (np.array): Hausdorff distance between the two point clouds
+    
+    """
 
     if np.all(prediction == target):
         return np.asarray(0.0, dtype=np.float32)
@@ -23,161 +30,84 @@ def hausdorff_dist(prediction, target, htype='dir', device='cpu'):
     if htype == 'dir':
         dist = np.asarray(directed_hausdorff(prediction, target)[0], dtype=np.float32)
     elif htype == 'gen':
-        dist = np.asarray(max(directed_hausdorff(prediction, target)[0], directed_hausdorff(target, prediction)[0]), dtype=np.float32)
-    elif htype == 'point_old':
-        if type(prediction) is not torch.Tensor:
-            prediction = torch.from_numpy(prediction)
-        if type(target) is not torch.Tensor:
-            target = torch.from_numpy(target)
-        dist = []
-        for idx_pred in range(len(prediction)):
-            dist_min = math.inf        
-            for idx_targ in range(len(target)):
-                dist_point = torch.linalg.norm(prediction[idx_pred]-target[idx_targ])
-                dist_min = min(dist_min, dist_point)
-                    
-            dist.append(dist_min)
-        dist = torch.Tensor(dist)
+        dist = np.asarray(max(directed_hausdorff(prediction, target)[0],
+                            directed_hausdorff(target, prediction)[0]), dtype=np.float32)
     elif htype == 'point':
-        if type(prediction) is not torch.Tensor:
+        if isinstance(prediction, np.ndarray):
             prediction = torch.from_numpy(prediction)
-        if type(target) is not torch.Tensor:
+        if isinstance(target, np.ndarray):
             target = torch.from_numpy(target)
+
         dist = torch.zeros(prediction.shape[0], dtype=torch.float32)
         for idx_pred in range(dist.shape[0]):
             dist_min = torch.linalg.norm(prediction[idx_pred].to(device)-target.to(device), axis=1)
             dist[idx_pred] = torch.min(dist_min)
     else:
-        raise NotImplementedError('htype %s is not implemented!' % htype)
+        raise NotImplementedError(f'htype {htype} is not implemented!')
 
     return dist
 
-def angular_distance_of_normal_vectors_of_the_quaternions_old(prediction, gr_truth):
-        # normalize quaternions
-        prediction_norm = torch.norm(prediction, p=2, dim=1)
-        prediction = prediction / prediction_norm.unsqueeze(1).repeat(1, 4, 1)
 
-        gr_truth_norm = torch.norm(gr_truth, p=2, dim=1)
-        gr_truth = gr_truth / gr_truth_norm.unsqueeze(1).repeat(1, 4, 1)
+def angular_distance_of_normal_vectors_of_the_quaternions(prediction: torch.Tensor,
+                                                          gr_truth: torch.Tensor) -> float:
+    r""" Calculates the angular distance between the normal vectors of the quaternions.
 
-        # calculate cross product
-        q_pred = -prediction
-        loss_x = gr_truth[:, 2, :] * q_pred[:, 3, :] - gr_truth[:, 3, :] * q_pred[:, 2, :]
-        loss_y = gr_truth[:, 3, :] * q_pred[:, 1, :] - gr_truth[:, 1, :] * q_pred[:, 3, :]
-        loss_z = gr_truth[:, 1, :] * q_pred[:, 2, :] - gr_truth[:, 2, :] * q_pred[:, 1, :]
-        loss_re = -gr_truth[:, 1, :] * q_pred[:, 1, :] - gr_truth[:, 2, :] * q_pred[:, 2, :] - gr_truth[:, 3, :] * q_pred[:, 3, :]
+    Args:
+        prediction (torch.Tensor): predicted quaternions
+        gr_truth (torch.Tensor): ground truth quaternions
 
-        loss_x = loss_x.unsqueeze(1)
-        loss_y = loss_y.unsqueeze(1)
-        loss_z = loss_z.unsqueeze(1)
-        
-        # calculate dot product
-        dot = loss_x * loss_x + loss_y * loss_y + loss_z * loss_z
-        eps = torch.ones_like(dot) * 1e-8
+    Returns:
+        angles (torch.Tensor): angular distance between the normal vectors of the quaternions
 
-        vec_diff = torch.sqrt(torch.max(dot, eps))
-        real_diff = torch.sign(loss_re) * torch.abs(loss_re)
-        real_diff = real_diff.unsqueeze(1)
-        
-        loss = torch.atan2(vec_diff, real_diff) / (torch.tensor(math.pi))
+    """
 
-        return torch.mean(loss)
-
-def angular_distance_of_normal_vectors_of_the_quaternions(prediction, gr_truth):
-    # Multiply rotation angles by factor 2 because the original implementation considers q = cos(Theta) + j*sin(Theta) + k*sin(Theta) + l*sin(Theta);
-    # Apply clamping using eps_acos because torch.acos() and torch.asin() cause a diverging gradient for arguments of -1 and 1 
-    
-    # Comment by Nicki: I do not think that the following is necessary, and more importantly, I do not think that it does what you think it does.
-    # Modifying the angle in this way only works in the first component, since the 2nd-4th are of the form (x,y,z)*sin(theta/2), so arcsin-ing, followed
-    # by multiplication with 2, followed by sin-ing produces something, but surely not the desired thing. Hence, I commented it all 
-    
-    # eps_acos = torch.finfo(torch.float32).eps
-    # prediction[:, 0, :] = torch.cos(torch.acos(torch.clamp(prediction[:, 0, :].clone(), -1+eps_acos, 1-eps_acos))*2)
-    # prediction[:, 1:4, :] = torch.sin(torch.asin(torch.clamp(prediction[:, 1:4, :].clone(), -1+eps_acos, 1-eps_acos))*2)
-    
-    # gr_truth[:, 0, :] = torch.cos(torch.acos(torch.clamp(gr_truth[:, 0, :].clone(), -1+eps_acos, 1-eps_acos))*2)
-    # gr_truth[:, 1:4, :] = torch.sin(torch.asin(torch.clamp(gr_truth[:, 1:4, :].clone(), -1+eps_acos, 1-eps_acos))*2)
-
-    # Normalize quaternions
-    
-    # Comment by Nicki: Ground truth is already normalized (not after what you did before, though). Commented
-    # The Prediction could be non-normalized, but deviation from unit norm should probably be penalized in training. Add to loss?
-    # If normalization is not performed here, the loss automatically captures deviations!! Hence commented for prediction as well. 
-    # prediction_norm = torch.norm(prediction, p=2, dim=1)
-    # prediction = prediction / prediction_norm.unsqueeze(1).repeat(1, 4, 1)
-    #
-    #
-    #gr_truth_norm = torch.norm(gr_truth, p=2, dim=1)
-    #gr_truth = gr_truth / gr_truth_norm.unsqueeze(1).repeat(1, 4, 1)
-
-    # Comment by Nicki: I commented this, see below.
-    # # Calculate dot product
-    # q_pred = -prediction # Please don't, this only makes everything harder to read.
-    # loss_re = -gr_truth[:,0,:]*q_pred[:,0,:] - gr_truth[:,1,:]*q_pred[:,1,:] - gr_truth[:,2,:]*q_pred[:,2,:] - gr_truth[:,3,:]*q_pred[:,3,:]
-    #
-    # # Calculate cross product
-    #loss_x = gr_truth[:, 0, :]*q_pred[:, 1, :] + q_pred[:, 0, :]*gr_truth[:, 1, :] + gr_truth[:, 2, :]*q_pred[:, 3, :] - gr_truth[:, 3, :]*q_pred[:, 2, :]
-    #loss_y = gr_truth[:, 0, :]*q_pred[:, 2, :] + q_pred[:, 0, :]*gr_truth[:, 2, :] + gr_truth[:, 3, :]*q_pred[:, 1, :] - gr_truth[:, 1, :]*q_pred[:, 3, :]
-    #loss_z = gr_truth[:, 0, :]*q_pred[:, 3, :] + q_pred[:, 0, :]*gr_truth[:, 3, :] + gr_truth[:, 1, :]*q_pred[:, 2, :] - gr_truth[:, 2, :]*q_pred[:, 1, :]
-    
-    # Comments by Nicki: In the referenced paper, the authors assume that the quaternions are pure (first entry equals zero), such that 
-    # calculation of the inverse quaternion (required to compute the difference/transition quaternion) is particulary easy. 
-    # What is actually desired is the true difference quaternion, hence we first need to determine the inverse of the prediction.
-    # The code below can surely be optimized. Right now its optimized for readability.
-    
-    # To conjugate a quaternion, just change the sign of the vector / imaginary components
     conj_pred = prediction
     conj_pred[:,1:4,:] = -prediction[:,1:4,:]
-    # The inverse quaternion equals the conjugate, up to division by the norm squared
+
     prediction_norm_squared = torch.norm(prediction, p=2, dim=1)**2
     inv_pred = conj_pred / prediction_norm_squared.unsqueeze(1).repeat(1, 4, 1)
-    
-    # The difference quaternion d is defined as d = q_1 q_2^{-1}. For us, q_1 is the ground_truth, q_2^{-1} is inv_pred
-    # Below, we compute the quaternion product. Note that we can save code lines by doing the conjugation above implicitly in the formulas,
-    # but then the code is not as easy to understand. Do at your own risk. The original code above seems to be correct up to # the computation of the inverse quaternion, which assumed pureness and norm 1. 
-    
-    # I don't quite understand why the difference quaternion is not stored in a tensor of the same size instead, but be that as it may.
-    # Real part (angle part) of the difference quaternion 
-    loss_re = gr_truth[:,0,:]*inv_pred[:,0,:] - gr_truth[:,1,:]*inv_pred[:,1,:] - gr_truth[:,2,:]*inv_pred[:,2,:] - gr_truth[:,3,:]*inv_pred[:,3,:]
-    
-    # Imaginary parts (axis parts) of the difference quaternion 
-    loss_x = gr_truth[:, 0, :]*inv_pred[:, 1, :] + gr_truth[:, 1, :]*inv_pred[:, 0, :] + gr_truth[:, 2, :]*inv_pred[:, 3, :] - gr_truth[:, 3, :]*inv_pred[:, 2, :]
-    loss_y = gr_truth[:, 0, :]*inv_pred[:, 2, :] + gr_truth[:, 2, :]*inv_pred[:, 0, :] + gr_truth[:, 3, :]*inv_pred[:, 1, :] - gr_truth[:, 1, :]*inv_pred[:, 3, :]
-    loss_z = gr_truth[:, 0, :]*inv_pred[:, 3, :] + gr_truth[:, 3, :]*inv_pred[:, 0, :] + gr_truth[:, 1, :]*inv_pred[:, 2, :] - gr_truth[:, 2, :]*inv_pred[:, 1, :]
 
-    # Comment by Nicki: There is probably a reason for doing this
-    # loss_re = loss_re.unsqueeze(1) # Moved this here for consistency 
+    loss_re = gr_truth[:,0,:]*inv_pred[:,0,:] - \
+              gr_truth[:,1,:]*inv_pred[:,1,:] - \
+              gr_truth[:,2,:]*inv_pred[:,2,:] - \
+              gr_truth[:,3,:]*inv_pred[:,3,:]
+
+    loss_x = gr_truth[:, 0, :]*inv_pred[:, 1, :] + \
+             gr_truth[:, 1, :]*inv_pred[:, 0, :] + \
+             gr_truth[:, 2, :]*inv_pred[:, 3, :] - \
+             gr_truth[:, 3, :]*inv_pred[:, 2, :]
+    
+    loss_y = gr_truth[:, 0, :]*inv_pred[:, 2, :] + \
+             gr_truth[:, 2, :]*inv_pred[:, 0, :] + \
+             gr_truth[:, 3, :]*inv_pred[:, 1, :] - \
+             gr_truth[:, 1, :]*inv_pred[:, 3, :]
+
+    loss_z = gr_truth[:, 0, :]*inv_pred[:, 3, :] + \
+             gr_truth[:, 3, :]*inv_pred[:, 0, :] + \
+             gr_truth[:, 1, :]*inv_pred[:, 2, :] - \
+             gr_truth[:, 2, :]*inv_pred[:, 1, :]
+
     loss_x = loss_x.unsqueeze(1)
     loss_y = loss_y.unsqueeze(1)
     loss_z = loss_z.unsqueeze(1)
-    
-    # Comment by Nicki: So far, we have just computed the difference quaternion and we could just compare it to the 
-    # quaternion identity (1,0,0,0) to compute a regular Euclidean loss between the quaternions. In fact, do so for the vector 
-    # part at least: 
 
-    # Norm squared of the vector/axis part of difference quaternion. This could be done with torch.norm if the difference 
-    # quaternions were stored in a tensor
     vec_norm_squared = loss_x*loss_x + loss_y*loss_y + loss_z*loss_z
-    # eps = torch.ones_like(dot)*1e-10 # This was already commented, 
-    
-    # Take square root -> Norm
-    vec_norm = torch.sqrt(torch.max(vec_norm_squared, torch.ones_like(vec_norm_squared)*1e-10))
-    
-    # loss = torch.atan2(vec_diff, real_diff) / (torch.tensor(math.pi))  # This was already commented, 
-    # Comment by Nicki: Taking atan here (i.e., considering the angle instead of the raw value) limits the error to a smaller 
-    # interval. As a consequence, large deviations are not penalized as strongly. I cannot quite say if this is desired or not, but # it feels like there is no big reason why this would work much better than ||q_diff - (1,0,0,0)||.
-    # angles = torch.atan2(vec_norm, loss_re) / (torch.tensor(math.pi))
-
-    vec_norm=torch.squeeze(vec_norm)
-
-    # angles = torch.norm(vec_norm-loss_re, p=2, dim=0)
+    vec_norm = torch.squeeze(
+                torch.sqrt(torch.max(vec_norm_squared, torch.ones_like(vec_norm_squared)*1e-10)))
     angles = (2*torch.atan2(vec_norm, loss_re)) / torch.pi
-    # angles = (2*torch.acos(abs(loss_re))) / torch.pi
 
-    # return torch.squeeze(angles)
     return angles
 
-def quaternion_norm(quaternion):
+def quaternion_norm(quaternion: torch.Tensor) -> torch.Tensor:
+    r""" Calculates the norm of the quaternions.
+
+    Args:
+        quaternion (torch.Tensor): quaternion
+
+    Returns:
+        norm (torch.Tensor): norm of the quaternion
+
+    """
 
     return torch.norm(quaternion, p=2, dim=1)**2
 

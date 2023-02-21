@@ -229,7 +229,8 @@ def calc_hausdorff(config: dict, target: np.ndarray, prediction: np.ndarray,
         target (np.ndarray): The target point cloud.
         prediction (np.ndarray): The predicted point cloud.
         hausdorff_type (str): The type of Hausdorff distance to calculate.
-            Can be 'gen' for general, 'point' for point-to-point or 'surf' for surface-to-surface.
+            Can be 'gen' for general, 'point' for point-to-point 
+            or 'point' for point-wise directed Hausdorff distance.
 
     Returns:
         float: The Hausdorff distance.
