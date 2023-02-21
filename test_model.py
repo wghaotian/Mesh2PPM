@@ -99,10 +99,10 @@ def main(args):
 
             if i == 0:
                 for param_i, err in enumerate(quat_error):
-                    quat_error_log[params_labels_rotation[param_i]] = [err]
+                    quat_error_log[params_labels_rotation[param_i]] = [np.rad2deg(err*torch.pi)]
             else:
                 for param_i, err in enumerate(quat_error):
-                    quat_error_log[params_labels_rotation[param_i]].append(err)
+                    quat_error_log[params_labels_rotation[param_i]].append(np.rad2deg(err*torch.pi))
 
     pred_df = pd.DataFrame(prediction_log)
     target_df = pd.DataFrame(target_log)
