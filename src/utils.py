@@ -143,6 +143,86 @@ class TensorboardLogger(object):
     def flush(self):
         self.writer.flush()
 
+    def log(self, config, epoch, metrics_to_log):
+
+        self.update(head='Loss',Train=metrics_to_log['train_loss'], Train_VS_VAL={ 'Train' : metrics_to_log['train_loss'], 'Validation' : metrics_to_log['val_loss'] } if epoch % config['training']['val_freq'] == 0 else None)
+
+        if 'train_epoch_alphas' in metrics_to_log:
+
+            self.update(head='Alphas', 
+                    Train={'Alpha 1' : metrics_to_log['train_epoch_alphas'][0],
+                        'Alpha 2' : metrics_to_log['train_epoch_alphas'][1],
+                        'Alpha 3' : metrics_to_log['train_epoch_alphas'][2],
+                        'Alpha 4' : metrics_to_log['train_epoch_alphas'][3],}
+                    )
+            
+        if epoch % config['training']['val_freq'] == 0:
+            if config['log']['hausdorff_type'] == 'point':
+                val_epoch_hausdorff_distance = np.vstack(metrics_to_log['val_epoch_hausdorff_distance'])
+
+                self.update(head='Hausdorff Distance', Validation={
+                        'Hausdorff Distance Min' : np.min(np.min(val_epoch_hausdorff_distance, axis=1)),
+                        'Hausdorff Distance Max' : np.max(np.max(val_epoch_hausdorff_distance, axis=1)),
+                        'Hausdorff Distance Mean' : np.mean(np.mean(val_epoch_hausdorff_distance, axis=1)),
+                        'Hausdorff Distance Median' : np.median(np.median(val_epoch_hausdorff_distance, axis=1)),
+                        })
+            else:
+                val_epoch_hausdorff_distance = np.hstack(val_epoch_hausdorff_distance)
+                self.update(head='Hausdorff Distance', Validation={
+                        'Hausdorff Distance Min' : np.min(val_epoch_hausdorff_distance),
+                        'Hausdorff Distance Max' : np.max(val_epoch_hausdorff_distance),
+                        'Hausdorff Distance Mean' : np.mean(val_epoch_hausdorff_distance),
+                        'Hausdorff Distance Median' : np.median(val_epoch_hausdorff_distance),
+                        })
+
+        train_predictions = np.concatenate(metrics_to_log['train_predictions'], axis=0)
+        train_targets = np.concatenate(metrics_to_log['train_targets'], axis=0)
+            
+        log_dict = {param: np.mean(np.abs(train_predictions[:,i] - train_targets[:,i])) 
+                        for i, param in enumerate(config['ppm_params_to_estimate']) if 'shape_key' in param.lower()}
+        if len(log_dict) > 0:
+            self.update(head='MAE Shape Keys', Train=log_dict)
+
+        log_dict = {param: np.mean(np.abs(train_predictions[:,i] - train_targets[:,i])) 
+                        for i, param in enumerate(config['ppm_params_to_estimate']) if 'location' in param.lower()}
+        if len(log_dict) > 0:
+            self.update(head='MAE Location', Train=log_dict)
+            
+        log_dict = {param: np.mean(np.abs(train_predictions[:,i] - train_targets[:,i])) 
+                        for i, param in enumerate(config['ppm_params_to_estimate']) if 'scale' in param.lower()}
+        if len(log_dict) > 0:
+            self.update(head='MAE Scale', Train=log_dict)
+
+        log_dict = {param[:-2]: torch.mean(angular_distance_of_normal_vectors_of_the_quaternions(
+                torch.tensor(train_predictions[:,i:i+4]).unsqueeze(2).permute((2,1,0)), 
+                torch.tensor(train_targets[:,i:i+4]).unsqueeze(2).permute((2,1,0)))).numpy()
+                for i, param in enumerate(config['ppm_params_to_estimate']) if (('rotation' in param.lower()) and ('_W' in param))}
+        if len(log_dict) > 0:
+            self.update(head='Angular Rotation Error', Train=log_dict)
+                
+        if epoch % config['training']['val_freq'] == 0:
+            val_predictions = np.concatenate(metrics_to_log['val_predictions'], axis=0)
+            val_targets = np.concatenate(metrics_to_log['val_targets'], axis=0)
+
+            log_dict = {param: np.mean(np.abs(val_predictions[:,i] - val_targets[:,i])) for i, param in enumerate(config['ppm_params_to_estimate']) if 'shape_key' in param.lower()}
+            if len(log_dict) > 0:
+                self.update(head='MAE Shape Keys', Validation=log_dict)
+
+            log_dict = {param: np.mean(np.abs(val_predictions[:,i] - val_targets[:,i])) for i, param in enumerate(config['ppm_params_to_estimate']) if 'location' in param.lower()}
+            if len(log_dict) > 0:
+                self.update(head='MAE Location', Validation=log_dict)
+
+            log_dict = {param: np.mean(np.abs(val_predictions[:,i] - val_targets[:,i])) for i, param in enumerate(config['ppm_params_to_estimate']) if 'scale' in param.lower()}
+            if len(log_dict) > 0:
+                self.update(head='MAE Scale', Validation=log_dict)
+            
+            log_dict = {param[:-2]: torch.mean(angular_distance_of_normal_vectors_of_the_quaternions(
+                                        torch.tensor(val_predictions[:,i:i+4]).unsqueeze(2).permute((2,1,0)), 
+                                        torch.tensor(val_targets[:,i:i+4]).unsqueeze(2).permute((2,1,0)))).numpy()
+                            for i, param in enumerate(config['ppm_params_to_estimate']) if (('rotation' in param.lower()) and ('_W' in param))}            
+            if len(log_dict) > 0:
+                self.update(head='Angular Rotation Error', Validation=log_dict)
+
 
 
 def calc_hausdorff(config, target, prediction, hausdorff_type='gen'):

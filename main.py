@@ -117,84 +117,20 @@ def main(args):
         print('\tTrain loss: {}'.format(train_epoch_loss) + ('\n\tVal loss: {}'.format(val_epoch_loss) if epoch % config['training']['val_freq'] == 0 else ''))
 
         # write to tensorboard
-        logger.update(head='Loss',Train=train_epoch_loss, Train_VS_VAL={ 'Train' : train_epoch_loss, 'Validation' : val_epoch_loss } if epoch % config['training']['val_freq'] == 0 else None)
+        train_epoch_alphas = np.mean(np.reshape( np.concatenate(train_epoch_alphas, axis=-1), (4, len(train_dataset))), axis=1)
 
-        if 'cov_weighting' in config["loss"]["type"]:
-            train_epoch_alphas = np.mean(np.reshape( np.concatenate(train_epoch_alphas, axis=-1), (4, len(train_dataset))), axis=1)
-
-            logger.update(head='Alphas', 
-                Train={'Alpha 1' : train_epoch_alphas[0],
-                       'Alpha 2' : train_epoch_alphas[1],
-                       'Alpha 3' : train_epoch_alphas[2],
-                       'Alpha 4' : train_epoch_alphas[3],}
-                )
+        metrics_to_log = {
+            'train_loss' : train_epoch_loss,
+            'train_predictions': train_predictions,
+            'train_targets': train_targets,
+            'val_loss' : val_epoch_loss,
+            'val_predictions': val_predictions,
+            'val_targets': val_targets,
+            'val_epoch_hausdorff_distance' : val_epoch_hausdorff_distance,
+            'train_epoch_alphas' : train_epoch_alphas if 'cov_weighting' in config["loss"]["type"] else None,
+        }
+        logger.log(config, epoch, metrics_to_log)
         
-        if epoch % config['training']['val_freq'] == 0:
-            if config['log']['hausdorff_type'] == 'point':
-                val_epoch_hausdorff_distance = np.vstack(val_epoch_hausdorff_distance)
-
-                logger.update(head='Hausdorff Distance', Validation={
-                    'Hausdorff Distance Min' : np.min(np.min(val_epoch_hausdorff_distance, axis=1)),
-                    'Hausdorff Distance Max' : np.max(np.max(val_epoch_hausdorff_distance, axis=1)),
-                    'Hausdorff Distance Mean' : np.mean(np.mean(val_epoch_hausdorff_distance, axis=1)),
-                    'Hausdorff Distance Median' : np.median(np.median(val_epoch_hausdorff_distance, axis=1)),
-                    })
-            else:
-                val_epoch_hausdorff_distance = np.hstack(val_epoch_hausdorff_distance)
-                logger.update(head='Hausdorff Distance', Validation={
-                    'Hausdorff Distance Min' : np.min(val_epoch_hausdorff_distance),
-                    'Hausdorff Distance Max' : np.max(val_epoch_hausdorff_distance),
-                    'Hausdorff Distance Mean' : np.mean(val_epoch_hausdorff_distance),
-                    'Hausdorff Distance Median' : np.median(val_epoch_hausdorff_distance),
-                    })
-
-        train_predictions = np.concatenate(train_predictions, axis=0)
-        train_targets = np.concatenate(train_targets, axis=0)
-        
-        log_dict = {param: np.mean(np.abs(train_predictions[:,i] - train_targets[:,i])) 
-                    for i, param in enumerate(config['ppm_params_to_estimate']) if 'shape_key' in param.lower()}
-        if len(log_dict) > 0:
-            logger.update(head='MAE Shape Keys', Train=log_dict)
-
-        log_dict = {param: np.mean(np.abs(train_predictions[:,i] - train_targets[:,i])) 
-                    for i, param in enumerate(config['ppm_params_to_estimate']) if 'location' in param.lower()}
-        if len(log_dict) > 0:
-            logger.update(head='MAE Location', Train=log_dict)
-        
-        log_dict = {param: np.mean(np.abs(train_predictions[:,i] - train_targets[:,i])) 
-                    for i, param in enumerate(config['ppm_params_to_estimate']) if 'scale' in param.lower()}
-        if len(log_dict) > 0:
-            logger.update(head='MAE Scale', Train=log_dict)
-
-        log_dict = {param[:-2]: torch.mean(angular_distance_of_normal_vectors_of_the_quaternions(
-            torch.tensor(train_predictions[:,i:i+4]).unsqueeze(2).permute((2,1,0)), 
-            torch.tensor(train_targets[:,i:i+4]).unsqueeze(2).permute((2,1,0)))).numpy()
-            for i, param in enumerate(config['ppm_params_to_estimate']) if (('rotation' in param.lower()) and ('_W' in param))}
-        if len(log_dict) > 0:
-            logger.update(head='Angular Rotation Error', Train=log_dict)
-            
-        if epoch % config['training']['val_freq'] == 0:
-            val_predictions = np.concatenate(val_predictions, axis=0)
-            val_targets = np.concatenate(val_targets, axis=0)
-
-            log_dict = {param: np.mean(np.abs(val_predictions[:,i] - val_targets[:,i])) for i, param in enumerate(config['ppm_params_to_estimate']) if 'shape_key' in param.lower()}
-            if len(log_dict) > 0:
-                logger.update(head='MAE Shape Keys', Validation=log_dict)
-
-            log_dict = {param: np.mean(np.abs(val_predictions[:,i] - val_targets[:,i])) for i, param in enumerate(config['ppm_params_to_estimate']) if 'location' in param.lower()}
-            if len(log_dict) > 0:
-                logger.update(head='MAE Location', Validation=log_dict)
-
-            log_dict = {param: np.mean(np.abs(val_predictions[:,i] - val_targets[:,i])) for i, param in enumerate(config['ppm_params_to_estimate']) if 'scale' in param.lower()}
-            if len(log_dict) > 0:
-                logger.update(head='MAE Scale', Validation=log_dict)
-        
-            log_dict = {param[:-2]: torch.mean(angular_distance_of_normal_vectors_of_the_quaternions(
-                                    torch.tensor(val_predictions[:,i:i+4]).unsqueeze(2).permute((2,1,0)), 
-                                    torch.tensor(val_targets[:,i:i+4]).unsqueeze(2).permute((2,1,0)))).numpy()
-                        for i, param in enumerate(config['ppm_params_to_estimate']) if (('rotation' in param.lower()) and ('_W' in param))}            
-            if len(log_dict) > 0:
-                logger.update(head='Angular Rotation Error', Validation=log_dict)
         epoch += 1
         # save model
         save_model(config['training']['model_dir'], epoch, model, {'train_loss': train_loss_over_epochs, 'val_loss': val_loss_over_epochs}, optimizer, config['ppm_params_to_estimate'], config['loss']['type'])
