@@ -117,7 +117,7 @@ class TensorboardLogger(object):
         """
         self.writer.flush()
 
-    def log(self, config: Config, epoch: int, metrics_to_log: Dict[str, float]) -> None:
+    def log(self, config: dict, epoch: int, metrics_to_log: dict) -> None:
         r"""Logs the metrics to the Tensorboard.
 
         Args:

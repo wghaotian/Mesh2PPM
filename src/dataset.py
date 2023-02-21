@@ -36,7 +36,7 @@ class Mesh2PPMDataset(Dataset):
     def __len__(self):
         return len(self.all_file_identifiers)
 
-    def __getitem__(self, idx: int) -> Tensor:
+    def __getitem__(self, idx: int) -> torch.Tensor:
         file_identifier = self.all_file_identifiers[idx]
 
         out = {}
