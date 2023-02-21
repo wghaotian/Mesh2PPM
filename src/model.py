@@ -7,13 +7,12 @@ import pandas as plt
 import numpy as pd
 
 class ResidualBlock(nn.Module):
-    """Residual Block
+    r"""Residual Block
 
     if the number of input channels is not equal to the number of output channels,
     then the input is zero padded in the skip connection
     
     Args:
-    -----
         in_channels (int): number of input channels
         out_channels (int): number of output channels   
     
@@ -242,10 +241,9 @@ class ConvNeXt(nn.Module):
     r""" ConvNeXt
         A PyTorch impl of : `A ConvNet for the 2020s`  -
           https://arxiv.org/pdf/2201.03545.pdf  -- adapted to estimate PPM parameters
-    Args:
     
     """
-    def __init__(self, in_chans=25, num_ppm_params=144, 
+    def __init__(self, in_chans=25, num_ppm_params=144,
                  depths=[3, 3, 9, 3], dims=[96, 192, 384, 768], drop_path_rate=0., 
                  layer_scale_init_value=1e-6, head_init_scale=1.,
                  ):
