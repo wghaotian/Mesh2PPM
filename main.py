@@ -39,7 +39,7 @@ def main(args):
     epoch = start_epoch
     train_loss_over_epochs = []
     val_loss_over_epochs = []
-    
+    lowest_val_loss = {'value': np.Inf, 'epoch': 0}
 
     while epoch in range(start_epoch, config['training']['num_epochs']):
         logger.set_step()
@@ -126,13 +126,18 @@ def main(args):
                 val_epoch_loss /= len(val_dataset)
                 val_loss_over_epochs.append(val_epoch_loss)
 
-        print(f'EPOCH {epoch + 1}:')
+
+        print(f'EPOCH {epoch}:')
         print(f'\tTrain loss: {train_epoch_loss}' + (f'\n\tVal loss: {val_epoch_loss}'\
             if epoch % config['training']['val_freq'] == 0 else ''))
 
+        if val_epoch_loss < lowest_val_loss['value']:
+            lowest_val_loss['value'] = val_epoch_loss
+            lowest_val_loss['epoch'] = epoch
+
         train_epoch_alphas = np.mean(
                                 np.reshape(
-                                    np.concatenate(train_epoch_alphas, axis=-1), 
+                                    np.concatenate(train_epoch_alphas, axis=-1),
                                         (4, len(train_dataset)
                                     )
                                 ),
@@ -151,8 +156,6 @@ def main(args):
         }
         logger.log(config, epoch, metrics_to_log)
 
-        epoch += 1
-
         save_model(config['training']['model_dir'],
             epoch,
             model,
@@ -160,6 +163,9 @@ def main(args):
             optimizer,
             config['ppm_params_to_estimate'],
             config['loss']['type'])
+        epoch += 1
+
+    print(f'Lowest val loss was {lowest_val_loss["value"]} at epoch {lowest_val_loss["epoch"]}')
 
 if __name__ == '__main__':
     main(sys.argv)
