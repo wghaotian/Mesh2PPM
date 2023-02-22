@@ -15,6 +15,34 @@ from src.math_helpers import hausdorff_dist, angular_distance_of_normal_vectors_
 from src.losses import CoVWeightingLoss, LinearCombinedLoss, QuatHyperLoss
 from src.model import ConvNeXt, sonicom_cnn3_zhou2021
 
+def normalize_batch(batch: torch.Tensor, ppm_params_labels: list) -> torch.Tensor:
+    r"""Performs a parameter type dependent z-score normalization on the batch.
+        NOTE: Rotation parameters are not normalized.
+
+    Args:
+        batch (torch.Tensor): Batch to be normalized.
+        ppm_params_labels (list): List of labels for the parameters.
+
+    Returns:
+        torch.Tensor: Normalized batch.
+    """
+
+    location_idx = [i for i, s in enumerate(ppm_params_labels) if 'Location' in s]
+    scale_idx = [i for i, s in enumerate(ppm_params_labels) if 'Scale' in s]
+    shape_key_idx = [i for i, s in enumerate(ppm_params_labels) if 'Shape_key' in s]
+
+    if len(location_idx) > 0:
+        batch = (batch[:,location_idx] - torch.mean(batch[:,location_idx])) /\
+             torch.std(batch[:,location_idx])
+    if len(scale_idx) > 0:
+        batch = (batch[:,scale_idx] - torch.mean(batch[:,scale_idx])) /\
+             torch.std(batch[:,scale_idx], 0, True)
+    if len(shape_key_idx) > 0:    
+        batch = (batch[:,shape_key_idx] - torch.mean(batch[:,shape_key_idx])) /\
+             torch.std(batch[:,shape_key_idx])
+
+    return batch
+
 class TensorboardLogger(object):
     r"""Class for logging to Tensorboard.
 

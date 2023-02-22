@@ -11,7 +11,7 @@ from tqdm import tqdm
 
 from src.dataset import Mesh2PPMDataset
 from src.utils import save_model, load_config, initialize_model, \
-    initialize_optimizer, check_available_device, TensorboardLogger, calc_hausdorff, initialize_loss
+    initialize_optimizer, check_available_device, TensorboardLogger, calc_hausdorff, initialize_loss, normalize_batch
 
 
 def main(args):
@@ -66,6 +66,10 @@ def main(args):
             gr_truth = batch['ppm_params'].to(device)
             prediction = model(data)
 
+            # perform z-score normalization
+            gr_truth_normalized = normalize_batch(gr_truth, config['ppm_params_to_estimate'])
+            prediction_normalized = normalize_batch(prediction, config['ppm_params_to_estimate'])
+
             train_predictions.append(prediction.cpu().detach().numpy())
             train_targets.append(gr_truth.cpu().detach().numpy())
 
@@ -73,14 +77,14 @@ def main(args):
                 logger.add_ear_img(config, prediction, batch, dataset_type='Train')
 
             if 'cov_weighting' in config["loss"]["type"]:
-                train_loss, alphas, train_loss_without_alphas = loss(prediction,
-                                                                    gr_truth,
+                train_loss, alphas, train_loss_without_alphas = loss(prediction_normalized,
+                                                                    gr_truth_normalized,
                                                                     return_alphas=True)
 
                 train_epoch_loss += train_loss_without_alphas
                 train_epoch_alphas.append(alphas.cpu().detach().numpy())
             else:
-                train_loss = loss(prediction, gr_truth)
+                train_loss = loss(prediction_normalized, gr_truth_normalized)
                 train_epoch_loss += train_loss.item()
 
             optimizer.zero_grad()
