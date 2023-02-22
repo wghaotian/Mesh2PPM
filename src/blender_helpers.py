@@ -9,14 +9,20 @@ import shutil
 import numpy as np
 import cv2
 from pyntcloud import PyntCloud
-import bpy
 import torch
 from torchvision import transforms
 import matplotlib.pyplot as plt
+import bpy
 import mathutils
 os.environ["OPENCV_IO_ENABLE_OPENEXR"]="1"
 
 class Bone():
+    r"""Bone class.
+    
+    Args:
+        name (str): Name of the bone.
+        ear (Ear): Ear object.
+    """
 
     def __init__(self, name, ear):
 
@@ -25,6 +31,7 @@ class Bone():
         ear.bonesLookup[self.name] = self
 
     def rotation(self, point, axis, val):
+        r"""Rotate bone."""
 
         if axis == 'W':
             axis_idx = 0
@@ -37,9 +44,11 @@ class Bone():
         else:
             axis_idx = "error"
 
-        bpy.data.objects["Armature"].pose.bones[self.name + "-" + point].rotation_quaternion[axis_idx] = float(val)
+        bpy.data.objects["Armature"].pose.bones[self.name + \
+            "-" + point].rotation_quaternion[axis_idx] = float(val)
 
     def location(self, point, axis, val):
+        r"""Move bone."""
 
         if axis == 'X':
             axis_idx = 0
@@ -50,9 +59,11 @@ class Bone():
         else:
             axis_idx = "error"
 
-        bpy.data.objects["Armature"].pose.bones[self.name + "-" + point].location[axis_idx] = float(val)
+        bpy.data.objects["Armature"].pose.bones[self.name + \
+            "-" + point].location[axis_idx] = float(val)
 
     def scaling(self, point, axis, val):
+        r"""Scale bone."""
 
         if axis == 'X':
             axis_idx = 0
@@ -63,10 +74,16 @@ class Bone():
         else:
             axis_idx = "error"
 
-        bpy.data.objects["Armature"].pose.bones[self.name + "-" + point].scale[axis_idx] = float(val)
+        bpy.data.objects["Armature"].pose.bones[self.name \
+            + "-" + point].scale[axis_idx] = float(val)
 
 
 class Ear:
+    r"""Ear class.
+
+    Args:
+        name (str): Name of the ear.
+    """
 
     def __init__(self, name="Ear") -> None:
 
@@ -75,23 +92,23 @@ class Ear:
             os.makedirs(self.blender_tmp_dir)
 
         self.logfile = self.blender_tmp_dir + '/blender_render.log'
-        open(self.logfile, 'a').close()
+        open(self.logfile, 'a', encoding="utf8").close()
         self.old = os.dup(sys.stdout.fileno())
         sys.stdout.flush()
         os.close(sys.stdout.fileno())
-        self.fd = os.open(self.logfile, os.O_WRONLY)
+        self.log_file_d = os.open(self.logfile, os.O_WRONLY)
 
         # load standard ear
         bpy.ops.wm.open_mainfile(filepath='./resources/PPM_modified_v1.blend')
 
         # disable output redirection
-        os.close(self.fd)
+        os.close(self.log_file_d)
         os.dup(self.old)
         os.close(self.old)
 
         self.name = name
         self.bones = []
-        self.bonesLookup = {}
+        self.bones_lookup = {}
 
 
         Bone("Lobulus", self)
@@ -110,6 +127,7 @@ class Ear:
         shutil.rmtree(self.blender_tmp_dir)
 
     def select(self, label, action):
+        """Select object in blender"""
         if action:
             bpy.ops.object.select_all(action='DESELECT')
             for obj in bpy.data.objects:
@@ -123,7 +141,7 @@ class Ear:
             bpy.data.objects[label].select_set(False)
             bpy.ops.object.select_all(action='DESELECT')
 
-    def __shapeKey(self, name: str, val: float):
+    def _shape_key(self, name: str, val: float):
         bpy.data.shape_keys["Key.002"].key_blocks[name].value = val
 
     def modifiers(self, state: bool):
@@ -189,17 +207,22 @@ class Ear:
         return target_file_ply
 
     def export_mesh(self):
-        """Export mesh from blender"""
+        r"""Export mesh from blender"""
 
         target_file_stl = self.blender_tmp_dir + f'/mesh_{str(uuid.uuid4())}.stl'
         self.select('ARI_PPM_v1', True)
         with redirect_stdout(io.StringIO()):
-            bpy.ops.export_mesh.stl(filepath=target_file_stl, use_selection=True, use_scene_unit=True)
+            bpy.ops.export_mesh.stl(
+                filepath=target_file_stl,
+                use_selection=True,
+                use_scene_unit=True
+            )
         self.select('ARI_PPM_v1', False)
 
         return target_file_stl
 
     def get_image(self, path_to_img, img_size=256):
+        r"""Get image"""
 
         # read in using cv2
         img = cv2.imread(path_to_img, 0)
@@ -214,6 +237,7 @@ class Ear:
         return img
 
     def get_depth(self, path_to_depth, img_size=256):
+        r"""Get depth image"""
 
         depth = cv2.imread(path_to_depth, cv2.IMREAD_ANYCOLOR | cv2.IMREAD_ANYDEPTH)
 
@@ -229,39 +253,17 @@ class Ear:
         return depth
 
     def plot_pc(self):
+        """Plot point cloud"""
 
-        pt = self.get_pc()
+        point = self.get_pc()
 
         fig = plt.figure()
         ax = fig.add_subplot(111, projection='3d')
-        ax.scatter([p[0] for p in pt], [p[1] for p in pt], [p[2] for p in pt])
+        ax.scatter([p[0] for p in point], [p[1] for p in point], [p[2] for p in point])
         ax.set_xlabel('X Label')
         ax.set_ylabel('Y Label')
         ax.set_zlabel('Z Label')
         plt.show()
-
-
-    def rotate(self, bone_name:str, point: str, rotation:tuple=(0,0,0,0)):
-        """Rotate bone"""
-        self.bonesLookup[bone_name].rotation(point, 'W', rotation[0])
-        self.bonesLookup[bone_name].rotation(point, 'X', rotation[1])
-        self.bonesLookup[bone_name].rotation(point, 'Y', rotation[2])
-        self.bonesLookup[bone_name].rotation(point, 'Z', rotation[3])
-
-    def translate(self, bone_name:str, point: str, location:tuple=(0,0,0)):
-        """Translate bone"""
-        self.bonesLookup[bone_name].location(point, 'X', location[0])
-        self.bonesLookup[bone_name].location(point, 'Y', location[1])
-        self.bonesLookup[bone_name].location(point, 'Z', location[2])
-
-    def scale(self, bone_name:str, point: str, scale:tuple=(0,0,0)):
-        """Scale bone"""
-        self.bonesLookup[bone_name].scaling(scale)
-
-
-    def transform_shape_key(self, shape_key_name:str, value:float):
-        """Transform shape key"""
-        self.__shapeKey(shape_key_name, value)
 
     def set_ppm_params(self, params:dict):
         """Set PPM parameters"""
@@ -270,19 +272,37 @@ class Ear:
             line = '_'.join(line.split('_')[1:])
 
             if transform == "Rotation":
-                self.bonesLookup[line.split('-')[0]].rotation(line.split('-')[1].split('_')[0], line.split('_')[-1], value)
+                self.bones_lookup[line.split('-')[0]].rotation(
+                    line.split('-')[1].split('_')[0],
+                    line.split('_')[-1],
+                    value
+                )
             elif transform == "Location":
-                self.bonesLookup[line.split('-')[0]].location(line.split('-')[1].split('_')[0], line.split('_')[-1], value)
+                self.bones_lookup[line.split('-')[0]].location(
+                    line.split('-')[1].split('_')[0],
+                    line.split('_')[-1],
+                    value
+                )
             elif transform == "Scale":
                 if 'Size-Bendy' in line:
-                    self.bonesLookup[line.split('-')[0]].scaling(line.split('-')[1].split('_')[0], line.split('_')[-1], value)
+                    self.bones_lookup[line.split('-')[0]].scaling(
+                        line.split('-')[1].split('_')[0],
+                        line.split('_')[-1],
+                        value
+                    )
                 else:
-                    self.bonesLookup[line.split('-')[0]].scaling(line.split('-')[1].split('_')[0], 'X', value)
-                    self.bonesLookup[line.split('-')[0]].scaling(line.split('-')[1].split('_')[0], 'Y', value)
-                    self.bonesLookup[line.split('-')[0]].scaling(line.split('-')[1].split('_')[0], 'Z', value)
+                    self.bones_lookup[line.split('-')[0]].scaling(
+                        line.split('-')[1].split('_')[0],
+                        'X',
+                        value
+                    )
+                    self.bones_lookup[line.split('-')[0]].scaling(line.split('-')[1].split('_')[0],\
+                        'Y', value)
+                    self.bones_lookup[line.split('-')[0]].scaling(line.split('-')[1].split('_')[0],\
+                        'Z', value)
 
             elif transform == "Shape":
-                self.__shapeKey('_'.join(line.split('_')[1:]), value)
+                self._shape_key('_'.join(line.split('_')[1:]), value)
 
     def render(
         self, arg_res: int, arg_depth: bool=True,
@@ -306,8 +326,8 @@ class Ear:
         # Optionally smooth mesh faces for more pleasing rendering results
         if arg_shade_smooth:
             mesh = bpy.context.object.data
-            for f in mesh.polygons:
-                f.use_smooth = True
+            for polygon in mesh.polygons:
+                polygon.use_smooth = True
 
         cam.location = mathutils.Vector((float(cam_loc[0]),
                                             float(cam_loc[1]),
@@ -352,8 +372,8 @@ class Ear:
         links = tree.links
 
         # Clear default nodes
-        for n in tree.nodes:
-            tree.nodes.remove(n)
+        for node in tree.nodes:
+            tree.nodes.remove(node)
 
         # Create render-layers node
         render_layer = tree.nodes.new(type='CompositorNodeRLayers')
@@ -363,66 +383,66 @@ class Ear:
 
         if arg_depth:
             # Create map-range node
-            map = tree.nodes.new(type='CompositorNodeMapRange')
+            tree_map = tree.nodes.new(type='CompositorNodeMapRange')
 
             # set map minimum in Blender units
             if arg_depth_farthest=='0': #default
-                map.inputs[1].default_value = 0
+                tree_map.inputs[1].default_value = 0
             else:
-                map.inputs[1].default_value = float(arg_depth_farthest)
+                tree_map.inputs[1].default_value = float(arg_depth_farthest)
             if arg_depth_nearest=='cam_loc': # default
                 # Set map maximum to Euclidian distance of camera to origin
                 cam = bpy.data.objects['Camera']
                 dist_l2 = math.sqrt(cam.location.x**2 + cam.location.y**2 + cam.location.z**2)
                 # map maximum in Blender units
-                map.inputs[2].default_value = dist_l2
+                tree_map.inputs[2].default_value = dist_l2
             else:
                 # map maximum in Blender units
-                map.inputs[2].default_value = float(arg_depth_nearest)
+                tree_map.inputs[2].default_value = float(arg_depth_nearest)
 
             # Map values between 1 (white) and zero (black)
             # map minimum in normalised units (linear steps when using OPEN_EXR)
-            map.inputs[3].default_value = 1
+            tree_map.inputs[3].default_value = 1
             # map minimum in normalised units (linear steps when using OPEN_EXR)
-            map.inputs[4].default_value = 0
+            tree_map.inputs[4].default_value = 0
 
             # Link output of render-layers node to input of map node (exr depth)
-            links.new(render_layer.outputs['Depth'], map.inputs['Value'])
+            links.new(render_layer.outputs['Depth'], tree_map.inputs['Value'])
 
             # Create a file-output node, set the path, and file format (exr depth)
-            fileOutput_exr_depth = tree.nodes.new(type='CompositorNodeOutputFile')
-            fileOutput_exr_depth.base_path = self.blender_tmp_dir
-            fileOutput_exr_depth.format.file_format = "OPEN_EXR"
-            fileOutput_exr_depth.file_slots[0].path = f"depth_{render_id}." +\
-                fileOutput_exr_depth.format.file_format # file name with appended frame idx
-            fileOutput_exr_depth.format.color_depth = arg_depth_col_dep_exr
-            fileOutput_exr_depth.format.compression = arg_depth_comp_exr
-            fileOutput_exr_depth.format.exr_codec = arg_depth_codec_exr
+            file_output_exr_depth = tree.nodes.new(type='CompositorNodeOutputFile')
+            file_output_exr_depth.base_path = self.blender_tmp_dir
+            file_output_exr_depth.format.file_format = "OPEN_EXR"
+            file_output_exr_depth.file_slots[0].path = f"depth_{render_id}." +\
+                file_output_exr_depth.format.file_format # file name with appended frame idx
+            file_output_exr_depth.format.color_depth = arg_depth_col_dep_exr
+            file_output_exr_depth.format.compression = arg_depth_comp_exr
+            file_output_exr_depth.format.exr_codec = arg_depth_codec_exr
 
             # Link output of map node to input of compositor-output node (exr depth)
-            links.new(map.outputs['Value'], fileOutput_exr_depth.inputs['Image'])
+            links.new(tree_map.outputs['Value'], file_output_exr_depth.inputs['Image'])
 
         links.new(render_layer.outputs['Image'], denoise.inputs['Image'])
         links.new(render_layer.outputs['Denoising Normal'], denoise.inputs['Normal'])
         links.new(render_layer.outputs['Denoising Albedo'], denoise.inputs['Albedo'])
 
         # Create a file-output node, set the path, and file format (png)
-        fileOutput_png = tree.nodes.new(type='CompositorNodeOutputFile')
-        fileOutput_png.base_path = self.blender_tmp_dir
-        fileOutput_png.format.file_format = "PNG"
-        fileOutput_png.file_slots[0].path = f'/img_{render_id}'
-        fileOutput_png.format.color_depth = arg_image_col_dep
-        fileOutput_png.format.compression = int(arg_image_comp)
+        file_output_png = tree.nodes.new(type='CompositorNodeOutputFile')
+        file_output_png.base_path = self.blender_tmp_dir
+        file_output_png.format.file_format = "PNG"
+        file_output_png.file_slots[0].path = f'/img_{render_id}'
+        file_output_png.format.color_depth = arg_image_col_dep
+        file_output_png.format.compression = int(arg_image_comp)
 
         # Link denoise-node output with compositor-output node (png)
-        links.new(denoise.outputs['Image'], fileOutput_png.inputs['Image'])
+        links.new(denoise.outputs['Image'], file_output_png.inputs['Image'])
 
 
 
         self.old = os.dup(sys.stdout.fileno())
         sys.stdout.flush()
         os.close(sys.stdout.fileno())
-        self.fd = os.open(self.logfile, os.O_WRONLY)
+        self.log_file_d = os.open(self.logfile, os.O_WRONLY)
 
 
         # Render!
@@ -430,7 +450,7 @@ class Ear:
 
 
         # disable output redirection
-        os.close(self.fd)
+        os.close(self.log_file_d)
         os.dup(self.old)
         os.close(self.old)
 
@@ -451,42 +471,3 @@ class Ear:
                 self.blender_tmp_dir + f'/depth_{render_id}.exr'
         else:
             return self.blender_tmp_dir + f'/img_{render_id}.png', None
-
-if __name__ == "__main__":
-    ear = Ear()
-
-    import time
-
-    times = []
-    for i in range(25):
-        start = time.time()
-        # img, depth = ear.render(arg_depth=True, arg_res=256)
-        pt1=ear.get_pc()
-
-
-        ear.translate('Lobulus', 'End', (1,1,1))
-        ear.rotate('Lobulus', 'Start', (1,1,1,1))
-        ear.transform_shape_key('Upper_helix-Depth', 0.3)
-
-        # ear.render(arg_depth=True, arg_res=256)
-        pt2=ear.get_pc()
-        img = ear.get_image(img)
-        depth = ear.get_depth(depth)
-        # ear.export_mesh()
-        end = time.time()
-        times.append(round(end - start, 2))
-
-    print(f"Total render time: {round(sum(times), 2)}s")
-    print(f"Average render time: {round(sum(times)/len(times), 2)}s")
-
-
-    times = []
-    for i in range(25):
-        start = time.time()
-        img, depth = ear.render(arg_depth=False, arg_res=256)
-        img = ear.get_image(img)
-        end = time.time()
-        times.append(round(end - start, 2))
-
-    print(f"Total render time: {sum(times)}s")
-    print(f"Average render time: {round(sum(times)/len(times), 2)}s")
