@@ -23,9 +23,10 @@
             "console": "integratedTerminal",
             "justMyCode": true,
             "args": [
-                "100b",
+                "10d",
+                "data/S2_V2_P7",
                 "false",
-                "PPM_params_cavum_conchae_reduced",
+                "PPM_params_all",
             ]
         },
         {

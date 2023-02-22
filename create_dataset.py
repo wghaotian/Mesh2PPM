@@ -52,6 +52,8 @@ def create_ppm_params(
                         params[param_label] = rng.uniform(-.2, .2)
                     elif dataset == 'c':
                         params[param_label] = rng.uniform(-.4, .4)
+                    elif dataset == 'd':
+                        params[param_label] = rng.uniform(-1., 1.)
 
                 elif param_label in ['Shape_key_Cavum_conchae-Depth']:
                     if dataset == 'a':
@@ -60,6 +62,8 @@ def create_ppm_params(
                         params[param_label] = rng.uniform(-.15, .15)
                     elif dataset == 'c':
                         params[param_label] = rng.uniform(-.3, .3)
+                    elif dataset == 'd':
+                        params[param_label] = rng.uniform(-.5, .1)
 
                 elif 'Shape_key' in param_label:
                     if dataset == 'a':
@@ -68,6 +72,8 @@ def create_ppm_params(
                         params[param_label] = rng.uniform(0, .2)
                     elif dataset == 'c':
                         params[param_label] = rng.uniform(0, .4)
+                    elif dataset == 'd':
+                        params[param_label] = rng.uniform(0, 1.)
 
                 elif 'Location' in param_label:
                     if dataset == 'a':
@@ -76,6 +82,8 @@ def create_ppm_params(
                         params[param_label] = ppm_params_default[i] + rng.uniform(-1, 1)
                     elif dataset == 'c':
                         params[param_label] = ppm_params_default[i] + rng.uniform(-2, 2)
+                    elif dataset == 'd':
+                        params[param_label] = ppm_params_default[i] + rng.uniform(-1, 1)
 
                 elif 'Scale' in param_label:
                     if dataset == 'a':
@@ -84,6 +92,9 @@ def create_ppm_params(
                         params[param_label] = ppm_params_default[i] + rng.uniform(-.1, .1)
                     elif dataset == 'c':
                         params[param_label] = ppm_params_default[i] + rng.uniform(-.2, .2)
+                    elif dataset == 'd':
+                        params[param_label] = ppm_params_default[i] + rng.uniform(-.5, .5)
+
                 elif 'Rotation' and 'W' in param_label:
                     if dataset == 'a':
                         theta = 1
@@ -91,6 +102,8 @@ def create_ppm_params(
                         theta = 2
                     elif dataset == 'c':
                         theta = 4
+                    elif dataset == 'd':
+                        theta = 20
 
                     theta_x = np.deg2rad(rng.uniform(-theta, theta))
                     theta_y = np.deg2rad(rng.uniform(-theta, theta))
@@ -167,12 +180,13 @@ class DataGenerator(Dataset):
                                         header=None
                                     ).iloc[:,0].values
 
-        self.ppm_params = create_ppm_params(num_ears=self.num_ears,
-                        ppm_params_labels=self.ppm_params_labels,
-                        ppm_params_default=self.ppm_params_default,
-                        ppm_region_params_labels=ppm_params_region_labels,
-
-                        dataset=dataset)
+        self.ppm_params = create_ppm_params(
+                                num_ears=self.num_ears,
+                                ppm_params_labels=self.ppm_params_labels,
+                                ppm_params_default=self.ppm_params_default,
+                                ppm_region_params_labels=ppm_params_region_labels,
+                                dataset=dataset
+                            )
 
         phi_start = np.deg2rad(315)
         phi_end = np.deg2rad(225)
@@ -334,13 +348,14 @@ def main(args):
     if isinstance(params_only, str):
         params_only = json.loads(params_only.lower())
 
-    data = DataGenerator(dataset_name[-1], \
-                         ppm_region_csv=ppm_region, \
-                         num_ears=int(dataset_name[:-1]), \
-                         write_to_disk_dir=dataset_save_path, \
-                         split_data=True, \
-                         params_only=params_only
-                         )
+    data = DataGenerator(
+                dataset_name[-1],
+                ppm_region_csv=ppm_region,
+                num_ears=int(dataset_name[:-1]),
+                write_to_disk_dir=dataset_save_path,
+                split_data=True,
+                params_only=params_only
+            )
 
     for i in tqdm.tqdm(range(len(data))):
         _ = data[i]
