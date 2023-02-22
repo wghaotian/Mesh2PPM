@@ -3,6 +3,7 @@
     "python.linting.enabled": true,
     "python.linting.lintOnSave": true,
     "python.linting.pylintArgs": [
-        "--generated-members=numpy.* ,torch.*"
+        "--generated-members=numpy.* ,torch.*",
+        "--good-names=i, j, k, x, fc, m, u, s, L, l, ls, x_L, L0"
         ]
 }
