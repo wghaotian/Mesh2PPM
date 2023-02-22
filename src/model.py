@@ -1,10 +1,9 @@
+r"""Model definitions."""
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
 from timm.models.layers import trunc_normal_, DropPath
-
-import pandas as plt
-import numpy as pd
+from pandas import read_csv
 
 class ResidualBlock(nn.Module):
     r"""Residual Block
@@ -19,7 +18,7 @@ class ResidualBlock(nn.Module):
     """
 
     def __init__(self, in_channels: int, out_channels: int):
-        super(ResidualBlock, self).__init__()
+        super().__init__()
 
         self.out_channels = out_channels
         self.in_channels = in_channels
@@ -29,7 +28,7 @@ class ResidualBlock(nn.Module):
                             kernel_size=3,
                             stride=1,
                             padding=1)
-        
+
         self.conv2 = nn.Conv2d(in_channels=self.out_channels,
                             out_channels=self.out_channels,
                             kernel_size=3,
@@ -51,13 +50,21 @@ class ResidualBlock(nn.Module):
                                 padding=0)
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
+        r"""Forward pass of the residual block
+
+        Args:
+            x (torch.Tensor): input tensor of shape (batch_size, in_channels, D, D)
+
+        Returns:
+            torch.Tensor: output tensor of shape (batch_size, out_channels, D/2, D/2)
+
+        """
 
         x_hat = F.elu(self.bn1(self.conv1(x)))
         x_hat = F.elu(self.bn2(self.conv2(x_hat)))
         x_hat = self.bn3(self.conv3(x_hat))
 
         if self.in_channels != self.out_channels:
-            # TODO: search literature for padding strategy
             x = F.pad(x, (0, 0, 0, 0, 0, self.out_channels - self.in_channels))
 
         x = torch.add(x, x_hat)
@@ -67,47 +74,61 @@ class ResidualBlock(nn.Module):
 
         return x
 
-class sonicom_cnn3_zhou2021(nn.Module):
+class ResNet(nn.Module):
     """Sonicom convolutional neural network 3.
     Adaption of the CNN-Reg model used in 
-    Y. Zhou, H. Jiang and V. K. Ithapu, "On the Predictability of HRTFs From Ear Shapes Using Deep Networks," 
-    ICASSP 2021 - 2021 IEEE International Conference on Acoustics, Speech and Signal Processing (ICASSP), 2021, 
-    pp. 441-445, doi: 10.1109/ICASSP39728.2021.9414042., cf. Figure 1a (w/ images instead of voxelised ear meshes)
+    Y. Zhou, H. Jiang and V. K. Ithapu,
+    "On the Predictability of HRTFs From Ear Shapes Using Deep Networks," 
+    ICASSP 2021 - 2021 IEEE International Conference on Acoustics,
+    Speech and Signal Processing (ICASSP), 2021, 
+    pp. 441-445, doi: 10.1109/ICASSP39728.2021.9414042., cf. Figure 1a
+    (w/ images instead of voxelised ear meshes)
     """
 
     def __init__(self,cnn3_args, head_init_scale=1.):
-        super(sonicom_cnn3_zhou2021, self).__init__()
+        super().__init__()
 
         csv_file = f'resources/{cnn3_args["estimate_params"]}.csv'
-        num_ppm_params = len(plt.read_csv(csv_file, header=None).values)
-        params_labels = pd.squeeze(plt.read_csv(csv_file, header=None).values)
+        num_ppm_params = len(read_csv(csv_file, header=None).values)
 
         # D = img_size
         # num_chan x D/2 x D/2
-        self.block1 = ResidualBlock(in_channels=cnn3_args['num_in_chan'], out_channels=cnn3_args['num_chan'])
+        self.block1 = ResidualBlock(
+                in_channels=cnn3_args['num_in_chan'],
+                out_channels=cnn3_args['num_chan']
+            )
         # num_chan*2 x D/4 x D/4
-        self.block2 = ResidualBlock(in_channels=cnn3_args['num_chan'], out_channels=cnn3_args['num_chan']*2)
+        self.block2 = ResidualBlock(
+                in_channels=cnn3_args['num_chan'],
+                out_channels=cnn3_args['num_chan']*2
+            )
         # num_chan*4 x D/8 x D/8
-        self.block3 = ResidualBlock(in_channels=cnn3_args['num_chan']*2, out_channels=cnn3_args['num_chan']*4)
+        self.block3 = ResidualBlock(
+                in_channels=cnn3_args['num_chan']*2,
+                out_channels=cnn3_args['num_chan']*4
+            )
         # num_chan*16 x D/16 x D/16
-        self.block4 = ResidualBlock(in_channels=cnn3_args['num_chan']*4, out_channels=cnn3_args['num_chan']*16)
+        self.block4 = ResidualBlock(
+                in_channels=cnn3_args['num_chan']*4,
+                out_channels=cnn3_args['num_chan']*16
+            )
 
         # num_chan*16 x 1 x 1
         self.avg = nn.AdaptiveAvgPool2d(1)
 
         # num_ppm_params
         self.fc = nn.Linear(in_features=cnn3_args['num_chan']*16, out_features=num_ppm_params)
-        
+
         if cnn3_args['init_weights']:
             self.apply(self._init_weights)
             self.fc.weight.data.mul_(head_init_scale)
             self.fc.bias.data.mul_(head_init_scale)
-    
-    
+
+
     def _init_weights(self, m):
         if isinstance(m, (nn.Conv2d, nn.Linear)):
             trunc_normal_(m.weight, std=.02)
-            nn.init.constant_(m.bias, 0)  
+            nn.init.constant_(m.bias, 0)
 
 
     def forward(self, x):
@@ -124,52 +145,6 @@ class sonicom_cnn3_zhou2021(nn.Module):
 
         return x
 
-class sonicom_cnn3_zhou2021_ext(nn.Module):
-    """Sonicom convolutional neural network 4.
-    Adaption of the CNN-Reg model used in 
-    Y. Zhou, H. Jiang and V. K. Ithapu, "On the Predictability of HRTFs From Ear Shapes Using Deep Networks," 
-    ICASSP 2021 - 2021 IEEE International Conference on Acoustics, Speech and Signal Processing (ICASSP), 2021, 
-    pp. 441-445, doi: 10.1109/ICASSP39728.2021.9414042., cf. Figure 1a (w/ images instead of voxelised ear meshes)
-    """
-
-    def __init__(self,cnn3_args):
-        super(sonicom_cnn3_zhou2021_ext, self).__init__()
-
-        # D = img_size
-        # num_chan x D/2 x D/2
-        self.block1 = ResidualBlock(in_channels=cnn3_args['num_in_chan'], out_channels=cnn3_args['num_chan'])
-        # num_chan*2 x D/4 x D/4
-        self.block2 = ResidualBlock(in_channels=cnn3_args['num_chan'], out_channels=cnn3_args['num_chan']*2)
-        # num_chan*4 x D/8 x D/8
-        self.block3 = ResidualBlock(in_channels=cnn3_args['num_chan']*2, out_channels=cnn3_args['num_chan']*4)
-        # num_chan*8 x D/16 x D/16
-        self.block4 = ResidualBlock(in_channels=cnn3_args['num_chan']*4, out_channels=cnn3_args['num_chan']*8)
-        # num_chan*16 x D/32 x D/32
-        self.block5 = ResidualBlock(in_channels=cnn3_args['num_chan']*8, out_channels=cnn3_args['num_chan']*16)
-        # num_chan*64 x D/64 x D/64
-        self.block6 = ResidualBlock(in_channels=cnn3_args['num_chan']*16, out_channels=cnn3_args['num_chan']*64)
-
-        # num_chan*64 x 1 x 1
-        self.avg = nn.AdaptiveAvgPool2d(1)
-
-        # num_ppm_params
-        self.fc = nn.Linear(in_features=cnn3_args['num_chan']*64, out_features=cnn3_args['num_ppm_params'])
-   
-    def forward(self, x):
-
-        x = self.block1(x)
-        x = self.block2(x)
-        x = self.block3(x)
-        x = self.block4(x)
-        x = self.block5(x)
-        x = self.block6(x)
-
-        x = self.avg(x)
-
-        x = torch.flatten(x, start_dim=1, end_dim=-1)
-        x = self.fc(x)
-
-        return x
 
 class LayerNorm(nn.Module):
     r""" LayerNorm that supports two data formats: channels_last (default) or channels_first. 
@@ -221,7 +196,7 @@ class Block(nn.Module):
         self.drop_path = DropPath(drop_path) if drop_path > 0. else nn.Identity()
 
     def forward(self, x):
-        input = x
+        x_in = x
         x = self.dwconv(x)
         x = x.permute(0, 2, 3, 1) # (N, C, H, W) -> (N, H, W, C)
         x = self.norm(x)
@@ -232,7 +207,7 @@ class Block(nn.Module):
             x = self.gamma * x
         x = x.permute(0, 3, 1, 2) # (N, H, W, C) -> (N, C, H, W)
 
-        x = input + self.drop_path(x)
+        x = x_in + self.drop_path(x)
         return x
 
 
@@ -243,10 +218,15 @@ class ConvNeXt(nn.Module):
           https://arxiv.org/pdf/2201.03545.pdf  -- adapted to estimate PPM parameters
     
     """
-    def __init__(self, in_chans=25, num_ppm_params=144,
-                 depths=[3, 3, 9, 3], dims=[96, 192, 384, 768], drop_path_rate=0., 
-                 layer_scale_init_value=1e-6, head_init_scale=1.,
-                 ):
+    def __init__(self,
+            in_chans=25,
+            num_ppm_params=144,
+            depths=[3, 3, 9, 3],
+            dims=[96, 192, 384, 768],
+            drop_path_rate=0., 
+            layer_scale_init_value=1e-6,
+            head_init_scale=1.,
+        ):
         super().__init__()
 
         self.downsample_layers = nn.ModuleList() # stem and 3 intermediate downsampling conv layers

@@ -13,7 +13,7 @@ from tensorboardX import SummaryWriter
 from src.blender_helpers import Ear
 from src.math_helpers import hausdorff_dist, angular_distance_of_normal_vectors_of_the_quaternions
 from src.losses import CoVWeightingLoss, LinearCombinedLoss, QuatHyperLoss
-from src.model import ConvNeXt, sonicom_cnn3_zhou2021
+from src.model import ConvNeXt, ResNet
 
 def normalize_batch(batch: torch.Tensor, ppm_params_labels: list) -> torch.Tensor:
     r"""Performs a parameter type dependent z-score normalization on the batch.
@@ -36,7 +36,7 @@ def normalize_batch(batch: torch.Tensor, ppm_params_labels: list) -> torch.Tenso
              torch.std(batch[:,location_index])
     if len(scale_index) > 0:
         batch = (batch[:,scale_index] - torch.mean(batch[:,scale_index])) /\
-             torch.std(batch[:,scale_index], 0, True)
+             torch.std(batch[:,scale_index])
     if len(shape_key_index) > 0:
         batch = (batch[:,shape_key_index] - torch.mean(batch[:,shape_key_index])) /\
              torch.std(batch[:,shape_key_index])
@@ -510,7 +510,7 @@ def initialize_model(config: dict, load_weights:bool=False) -> tuple:
 
     model_type = config['model']['description']['type'].lower()
     if model_type == 'sonicom_cnn3_zhou2021':
-        model = sonicom_cnn3_zhou2021(config['model']['params'])
+        model = ResNet(config['model']['params'])
     elif 'convnext' in model_type:
         csv_file = f'resources/{config["model"]["params"]["estimate_params"]}.csv'
         num_ppm_params = len(read_csv(csv_file, header=None).values)
