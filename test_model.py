@@ -1,3 +1,4 @@
+r"""Script to test the model on the test dataset."""
 import sys
 import os
 from tqdm import tqdm
@@ -8,14 +9,14 @@ import torch
 from torch.utils.data import DataLoader
 
 from src.dataset import Mesh2PPMDataset
-from src.losses import Loss, CoVWeightingLoss
 from src.math_helpers import angular_distance_of_normal_vectors_of_the_quaternions
 from src.utils import load_config, initialize_model, calc_hausdorff
 
 def main(args):
+    r"""Main function."""
 
     config = load_config(args[1])
-    test_data = Mesh2PPMDataset(config, dataset_type='test', return_fileID=True)
+    test_data = Mesh2PPMDataset(config, dataset_type='test', return_file_identifier=True)
     test_dataset = DataLoader(test_data, batch_size=1, shuffle=False)
 
     model, _ = initialize_model(config, load_weights=True)
@@ -24,8 +25,9 @@ def main(args):
 
     params_labels = config['ppm_params_to_estimate']
 
-    params_rotation_idx = [i for i, param in enumerate(config['ppm_params_to_estimate']) if 'rotation' in param.lower()]
-    params_labels_rotation = [params_labels[i] for i in params_rotation_idx] 
+    params_rotation_idx = [i for i, param in enumerate(config['ppm_params_to_estimate'])
+        if 'rotation' in param.lower()]
+    params_labels_rotation = [params_labels[i] for i in params_rotation_idx]
     params_labels_rotation = list(dict.fromkeys([sub[: -2] for sub in params_labels_rotation]))
 
     prediction_log = {
@@ -63,8 +65,8 @@ def main(args):
             target_log['fileID'].append(batch['fileID'][0])
             hausdorff_log['fileID'].append(batch['fileID'][0])
 
-            if config['model']['params']['use_depth'] == True:
-                    data = torch.cat([batch['img'], batch['depth']], dim=1)
+            if config['model']['params']['use_depth']:
+                data = torch.cat([batch['img'], batch['depth']], dim=1)
             else:
                 data = batch['img']
             gr_truth = batch['ppm_params']
@@ -91,9 +93,15 @@ def main(args):
             hausdorff_stat["Std"].append(np.std(pt_hausdorff))
             hausdorff_stat["Mdn"].append(np.median(pt_hausdorff))
 
-            quat_error = np.rad2deg(angular_distance_of_normal_vectors_of_the_quaternions(torch.reshape(prediction[:,params_rotation_idx], (prediction.shape[0],4,-1,)), 
-                                                                  torch.reshape(gr_truth[:,params_rotation_idx], (gr_truth.shape[0],4,-1,))
-                                                                  )[0].cpu().detach().numpy()*2*np.pi)
+            quat_error = np.rad2deg(
+                angular_distance_of_normal_vectors_of_the_quaternions(
+                    torch.reshape(
+                        prediction[:,params_rotation_idx],
+                        (prediction.shape[0],4,-1,)),
+                        torch.reshape(gr_truth[:,params_rotation_idx],
+                        (gr_truth.shape[0],4,-1,))
+                    )[0].cpu().detach().numpy()*2*np.pi
+                )
 
             quat_error_log["fileID"].append(batch['fileID'][0])
 
