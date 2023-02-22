@@ -1,10 +1,9 @@
+r""" Loss functions for the PPM model."""
 import torch
-import torch.nn as nn
 
-from src.blender_helpers import Ear
 from src.math_helpers import angular_distance_of_normal_vectors_of_the_quaternions, quaternion_norm
 
-class QuatGeoLoss(nn.Module):
+class QuatGeoLoss(torch.nn.Module):
     r"""Geodesic quaternion-based loss function.
 
     S. Mahendran, H. Ali, and R. Vidal, 3D Pose Regression using
@@ -19,17 +18,23 @@ class QuatGeoLoss(nn.Module):
         torch.Tensor: loss
     """
 
-    def __init__(self):
-        super().__init__()
-
     def forward(self, prediction, gr_truth):
+        r""" Computes the geodesic loss between the predicted and ground truth.
+
+        Args:
+            prediction (torch.Tensor): input tensor (model's prediction)
+            gr_truth (torch.Tensor): target tensor (ground truth)
+
+        Returns:
+            torch.Tensor: loss
+        """
         q_dot = torch.sum(gr_truth*prediction, dim=-1)
         loss = torch.arccos(abs(q_dot))
 
         return torch.mean(loss)
 
 
-class QuatEucLoss(nn.Module):
+class QuatEucLoss(torch.nn.Module):
     r"""Euclidian quaternion-based loss function.
 
     A. Kendall and R. Cipolla, “Geometric Loss Functions for Camera
@@ -45,18 +50,25 @@ class QuatEucLoss(nn.Module):
         torch.Tensor: loss
     """
 
-    def __init__(self):
-        super().__init__()
-
     def forward(self, prediction, gr_truth):
+        r""" Computes the euclidian loss between the predicted and ground truth.
+
+        Args:
+            prediction (torch.Tensor): input tensor (model's prediction)
+            gr_truth (torch.Tensor): target tensor (ground truth)
+
+        Returns:
+            torch.Tensor: loss
+        """
         prediction_norm = torch.norm(prediction, p=2, dim=1)
         gr_truth_norm = torch.norm(gr_truth, p=2, dim=1)
 
-        loss = torch.norm( gr_truth/gr_truth_norm.unsqueeze(1).repeat(1, 4) - prediction/prediction_norm.unsqueeze(1).repeat(1, 4), dim=1, p=2 )
+        loss = torch.norm( gr_truth/gr_truth_norm.unsqueeze(1).repeat(1, 4) -\
+             prediction/prediction_norm.unsqueeze(1).repeat(1, 4), dim=1, p=2 )
 
         return torch.mean(loss)
 
-class QuatHyperLossPenalized(nn.Module):
+class QuatHyperLossPenalized(torch.nn.Module):
     r"""Quaternion-based hyper-sphere loss function.
 
     Args:
@@ -67,12 +79,19 @@ class QuatHyperLossPenalized(nn.Module):
         torch.Tensor: loss
     """
 
-    def __init__(self):
-        super().__init__()
-
     def forward(self, prediction, gr_truth):
+        r""" Computes the euclidian loss between the predicted and ground truth.
 
-        loss = angular_distance_of_normal_vectors_of_the_quaternions(torch.reshape(prediction, (prediction.shape[0],4,-1,)), torch.reshape(gr_truth, (gr_truth.shape[0],4,-1,)))
+        Args:
+            prediction (torch.Tensor): input tensor (model's prediction)
+            gr_truth (torch.Tensor): target tensor (ground truth)
+
+        Returns:
+            torch.Tensor: loss
+        """
+
+        loss = angular_distance_of_normal_vectors_of_the_quaternions(torch.reshape(prediction,
+            (prediction.shape[0],4,-1,)), torch.reshape(gr_truth, (gr_truth.shape[0],4,-1,)))
 
         # Penalize the loss if the predicted quaternion is not a unit quaternion
         prediction_norm = quaternion_norm(torch.reshape(prediction, (prediction.shape[0],4,-1,)))
@@ -80,7 +99,7 @@ class QuatHyperLossPenalized(nn.Module):
 
         return torch.mean(loss)
 
-class QuatHyperLoss(nn.Module):
+class QuatHyperLoss(torch.nn.Module):
     r"""Quaternion-based hyper-sphere loss function.
 
     Karakottas et al., “360 Surface Regression with a Hyper-Sphere Loss,” Sep. 2019,
@@ -95,17 +114,24 @@ class QuatHyperLoss(nn.Module):
         Quaternion loss map betweem target and input
     """
 
-    def __init__(self):
-        super().__init__()
-
     def forward(self, prediction, gr_truth):
+        r""" Computes the euclidian loss between the predicted and ground truth.
 
-        loss = angular_distance_of_normal_vectors_of_the_quaternions(torch.reshape(prediction, (prediction.shape[0],4,-1,)), torch.reshape(gr_truth, (gr_truth.shape[0],4,-1,)))
+        Args:
+            prediction (torch.Tensor): input tensor (model's prediction)
+            gr_truth (torch.Tensor): target tensor (ground truth)
+
+        Returns:
+            torch.Tensor: loss
+        """
+
+        loss = angular_distance_of_normal_vectors_of_the_quaternions(torch.reshape(prediction,
+            (prediction.shape[0],4,-1,)), torch.reshape(gr_truth, (gr_truth.shape[0],4,-1,)))
 
         return torch.mean(loss)
 
 
-class BaseLoss(nn.modules.Module):
+class BaseLoss(torch.nn.modules.Module):
     """ Base class for all losses. 
     
     Args:
@@ -124,17 +150,17 @@ class BaseLoss(nn.modules.Module):
 
         # Record the weights.
         self.num_losses = 4
-        self.alphas = torch.zeros((self.num_losses,), 
+        self.alphas = torch.zeros((self.num_losses,),
                         requires_grad=False).type(torch.FloatTensor).to(self.device)
 
         self.ppm_params_labels = ppm_params_label
 
         if geometric_loss_type == 'huber':
-            self.geometric_loss = nn.HuberLoss()
+            self.geometric_loss = torch.nn.HuberLoss()
         elif geometric_loss_type == 'mse':
-            self.geometric_loss = nn.MSELoss()
+            self.geometric_loss = torch.nn.MSELoss()
         else:
-            raise NotImplementedError('loss_fn_type %s is not implemented!' % geometric_loss_type)
+            raise NotImplementedError(f'loss_fn_type {geometric_loss_type} is not implemented!')
 
         if quaternion_loss_type == 'quat_geo':
             self.quaternion_loss = QuatGeoLoss()
@@ -145,7 +171,7 @@ class BaseLoss(nn.modules.Module):
         elif quaternion_loss_type == 'quat_hyper_penalized':
             self.quaternion_loss = QuatHyperLossPenalized()
         else:
-            raise NotImplementedError('loss_fn_type %s is not implemented!' % quaternion_loss_type)
+            raise NotImplementedError(f'loss_fn_type {quaternion_loss_type} is not implemented!')
 
     def to_eval(self):
         r""" Set the loss to evaluation mode. """
@@ -160,7 +186,8 @@ class BaseLoss(nn.modules.Module):
             into the full objective yet. The loss wrappers take care of those.
             The predictions can either be a tuple of multi-scaled disps (as in Godard's MonoDepth)
             or a single disparity.
-            According to our paper 'On the Benefit of Adversarial Learning for Monocular Depth Estimation'
+            According to our paper:
+                'On the Benefit of Adversarial Learning for Monocular Depth Estimation'
             performance using a single full-scale disparity yields slightly better performance.
 
         Args:
@@ -196,7 +223,13 @@ class CoVWeightingLoss(BaseLoss):
         mean_decay_param (float): decay parameter for the decaying mean.
     """
 
-    def __init__(self, device, ppm_params_labels, geometric_loss_type, quaternion_loss_type, mean_sort, mean_decay_param):
+    def __init__(self,
+        device,
+        ppm_params_labels,
+        geometric_loss_type,
+        quaternion_loss_type,
+        mean_sort,
+        mean_decay_param):
         super().__init__(device, ppm_params_labels, geometric_loss_type, quaternion_loss_type)
 
         # How to compute the mean statistics: Full mean or decaying mean.
@@ -204,15 +237,19 @@ class CoVWeightingLoss(BaseLoss):
         self.mean_decay_param = mean_decay_param
 
         self.current_iter = -1
-        self.alphas = torch.zeros((self.num_losses,), requires_grad=False).type(torch.FloatTensor).to(self.device)
+        self.alphas = torch.zeros((self.num_losses,),
+            requires_grad=False).type(torch.FloatTensor).to(self.device)
 
         # Initialize all running statistics at 0.
-        self.running_mean_L = torch.zeros((self.num_losses,), requires_grad=False).type(torch.FloatTensor).to(
-            self.device)
-        self.running_mean_l = torch.zeros((self.num_losses,), requires_grad=False).type(torch.FloatTensor).to(
-            self.device)
-        self.running_S_l = torch.zeros((self.num_losses,), requires_grad=False).type(torch.FloatTensor).to(
-            self.device)
+        self.running_mean_L = torch.zeros((self.num_losses,),
+            requires_grad=False).type(torch.FloatTensor).to(
+                self.device)
+        self.running_mean_l = torch.zeros((self.num_losses,),
+            requires_grad=False).type(torch.FloatTensor).to(
+                self.device)
+        self.running_S_l = torch.zeros((self.num_losses,),
+            requires_grad=False).type(torch.FloatTensor).to(
+                self.device)
         self.running_std_l = None
 
     def forward(self, pred, target, return_alphas=False):
@@ -236,22 +273,23 @@ class CoVWeightingLoss(BaseLoss):
 
         # If we are in the first iteration set alphas to all 1/32
         if self.current_iter <= 1:
-            self.alphas = torch.ones((self.num_losses,), requires_grad=False).type(torch.FloatTensor).to(
-                self.device) / self.num_losses
+            self.alphas = torch.ones((self.num_losses,),
+                requires_grad=False).type(torch.FloatTensor).to(
+                    self.device) / self.num_losses
         # Else, apply the loss weighting method.
         else:
             ls = self.running_std_l / self.running_mean_l
             self.alphas = ls / torch.sum(ls)
 
-        # Apply Welford's algorithm to keep running means, variances of L,l. But only do this throughout
-        # training the model.
+        # Apply Welford's algorithm to keep running means, variances of L,l.
+        # But only do this throughout training the model.
         # 1. Compute the decay parameter the computing the mean.
         if self.current_iter == 0:
             mean_param = 0.0
         elif self.current_iter > 0 and self.mean_decay:
             mean_param = self.mean_decay_param
         else:
-            mean_param = (1. - 1 / (self.current_iter + 1))
+            mean_param = 1. - 1 / (self.current_iter + 1)
 
         # 2. Update the statistics for l
         x_l = l.clone().detach()
@@ -296,9 +334,9 @@ class LinearCombinedLoss(BaseLoss):
         self.ppm_params_labels = ppm_params_labels
 
         if geometric_loss_type == 'huber':
-            self.geometric_loss = nn.HuberLoss()
+            self.geometric_loss = torch.nn.HuberLoss()
         elif geometric_loss_type == 'mse':
-            self.geometric_loss = nn.MSELoss()
+            self.geometric_loss = torch.nn.MSELoss()
         else:
             raise NotImplementedError(f'loss_fn_type {geometric_loss_type} is not implemented!')
 
