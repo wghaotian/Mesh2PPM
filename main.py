@@ -11,7 +11,8 @@ from tqdm import tqdm
 
 from src.dataset import Mesh2PPMDataset
 from src.utils import save_model, load_config, initialize_model, \
-    initialize_optimizer, check_available_device, TensorboardLogger, calc_hausdorff, initialize_loss, normalize_batch
+    initialize_optimizer, check_available_device, TensorboardLogger, \
+    calc_hausdorff, initialize_loss, normalize_batch
 
 
 def main(args):

@@ -209,13 +209,13 @@ if __name__ == '__main__':
             ).numpy()*2*torch.pi))
     print('Test 3 (theta, zyx-rot): ', np.rad2deg(
         angular_distance_of_normal_vectors_of_the_quaternions(
-            q_test3,    
+            q_test3,
             q_ref
             ).numpy()*2*torch.pi),'\n')
 
     print('Test 1a (2*theta, x-rot): ', np.rad2deg(
         angular_distance_of_normal_vectors_of_the_quaternions(
-            q_test1a,    
+            q_test1a,
             q_ref
             ).numpy())*2*torch.pi)
     print('Test 2a (2*theta, yx-rot): ', np.rad2deg(

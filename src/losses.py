@@ -145,7 +145,6 @@ class BaseLoss(torch.nn.modules.Module):
         super().__init__()
         self.device = device
 
-        self.n = 4
         self.train = False
 
         # Record the weights.

@@ -27,19 +27,19 @@ def normalize_batch(batch: torch.Tensor, ppm_params_labels: list) -> torch.Tenso
         torch.Tensor: Normalized batch.
     """
 
-    location_idx = [i for i, s in enumerate(ppm_params_labels) if 'Location' in s]
-    scale_idx = [i for i, s in enumerate(ppm_params_labels) if 'Scale' in s]
-    shape_key_idx = [i for i, s in enumerate(ppm_params_labels) if 'Shape_key' in s]
+    location_index = [i for i, s in enumerate(ppm_params_labels) if 'Location' in s]
+    scale_index = [i for i, s in enumerate(ppm_params_labels) if 'Scale' in s]
+    shape_key_index = [i for i, s in enumerate(ppm_params_labels) if 'Shape_key' in s]
 
-    if len(location_idx) > 0:
-        batch = (batch[:,location_idx] - torch.mean(batch[:,location_idx])) /\
-             torch.std(batch[:,location_idx])
-    if len(scale_idx) > 0:
-        batch = (batch[:,scale_idx] - torch.mean(batch[:,scale_idx])) /\
-             torch.std(batch[:,scale_idx], 0, True)
-    if len(shape_key_idx) > 0:    
-        batch = (batch[:,shape_key_idx] - torch.mean(batch[:,shape_key_idx])) /\
-             torch.std(batch[:,shape_key_idx])
+    if len(location_index) > 0:
+        batch = (batch[:,location_index] - torch.mean(batch[:,location_index])) /\
+             torch.std(batch[:,location_index])
+    if len(scale_index) > 0:
+        batch = (batch[:,scale_index] - torch.mean(batch[:,scale_index])) /\
+             torch.std(batch[:,scale_index], 0, True)
+    if len(shape_key_index) > 0:
+        batch = (batch[:,shape_key_index] - torch.mean(batch[:,shape_key_index])) /\
+             torch.std(batch[:,shape_key_index])
 
     return batch
 
