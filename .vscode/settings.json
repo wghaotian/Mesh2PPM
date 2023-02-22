@@ -4,6 +4,6 @@
     "python.linting.lintOnSave": true,
     "python.linting.pylintArgs": [
         "--generated-members=numpy.* ,torch.*",
-        "--good-names=i, j, k, x, fc, m, u, s, L, l, ls, x_L, L0, running_mean_L, running_S_l",
+        "--good-names=i, j, k, x, y, z, fc, m, u, s, L, l, ls, x_L, L0, running_mean_L, running_S_l",
         ]
 }

@@ -1,21 +1,39 @@
-from torch.utils.data import DataLoader
-import tqdm
-from torch.utils.data import Dataset
+r"""Script to create a dataset."""
 import os
-os.environ["OPENCV_IO_ENABLE_OPENEXR"]="1"
-os.environ["KMP_DUPLICATE_LIB_OK"]="TRUE"
 import shutil
-from src.blender_helpers import Ear
-import numpy as np
 import uuid
-from scipy.stats import truncnorm
+import json
+import numpy as np
 from numpy.random import default_rng
 from pyquaternion import Quaternion
 from pandas import read_csv
+import tqdm
+from torch.utils.data import Dataset
+
+from src.blender_helpers import Ear
+
+os.environ["OPENCV_IO_ENABLE_OPENEXR"]="1"
+os.environ["KMP_DUPLICATE_LIB_OK"]="TRUE"
 
 
-def create_ppm_params(num_ears, ppm_params_labels, ppm_params_default, ppm_region_params_labels, dataset, seed=None):
 
+def create_ppm_params(
+    num_ears: int, ppm_params_labels: list,
+    ppm_params_default: list, ppm_region_params_labels: list,
+    dataset: Dataset, seed: int=None) -> dict:
+    r"""Create a dictionary of PPM parameters.
+    
+    Args:
+        num_ears (int): Number of ears to generate.
+        ppm_params_labels (list): List of PPM parameter labels.
+        ppm_params_default (list): List of default PPM parameter values.
+        ppm_region_params_labels (list): List of PPM region parameter labels.
+        dataset (Dataset): Dataset object.
+        seed (int, optional): Seed for random number generator. Defaults to None.
+        
+    Returns:
+        dict: Dictionary of PPM parameters.
+    """
     if seed:
         np.random.seed(seed)
 
@@ -25,7 +43,9 @@ def create_ppm_params(num_ears, ppm_params_labels, ppm_params_default, ppm_regio
         for i, param_label in enumerate(ppm_params_labels):
             rng = default_rng()
             if param_label in ppm_region_params_labels:
-                if param_label in ['Shape_key_Crus_helicis-Prominence', 'Shape_key_Fossa_triangularis-Depth', 'Shape_key_Tragus-Upper_dent', 'Shape_key_Ear_canal-Diameter']:
+                if param_label in ['Shape_key_Crus_helicis-Prominence', \
+                    'Shape_key_Fossa_triangularis-Depth', 'Shape_key_Tragus-Upper_dent', \
+                    'Shape_key_Ear_canal-Diameter']:
                     if dataset == 'a':
                         params[param_label] = rng.uniform(-.1, .1)
                     elif dataset == 'b':
@@ -84,27 +104,44 @@ def create_ppm_params(num_ears, ppm_params_labels, ppm_params_default, ppm_regio
                     rotation_z = np.array([[np.cos(theta_z), -np.sin(theta_z), 0],
                                         [np.sin(theta_z), np.cos(theta_z), 0],
                                         [0, 0, 1]])
-                    
+
                     rotation = rotation_z @ rotation_y @ rotation_x
-                    q = Quaternion(matrix=rotation) 
-                    # q = q.normalised
-                    params[param_label] = q[0]
-                    params[param_label[:-1]+'X'] = q[1]
-                    params[param_label[:-1]+'Y'] = q[2]
-                    params[param_label[:-1]+'Z'] = q[3]
+                    quaternion = Quaternion(matrix=rotation)
+
+                    params[param_label] = quaternion[0]
+                    params[param_label[:-1]+'X'] = quaternion[1]
+                    params[param_label[:-1]+'Y'] = quaternion[2]
+                    params[param_label[:-1]+'Z'] = quaternion[3]
 
             else:
                 params[param_label] = ppm_params_default[i]
 
         ppm_params.append(params)
-    
+
     return ppm_params
 
 
 class DataGenerator(Dataset):
+    r"""Data generator for PPM dataset.
 
+    Args:
+        dataset (str): Dataset name.
+        ppm_region_csv (str): Path to PPM region csv file.
+        num_ears (int, optional): Number of ears to generate. Defaults to 10.
+        resolution (int, optional): Resolution of generated images. Defaults to 256.
+        multi_view (bool, optional): Generate multi-view images. Defaults to True.
+        write_to_disk (bool, optional): Write images to disk. Defaults to True.
+        write_to_disk_dir (str, optional): Directory to write images to. Defaults to 'out'.
+        split_data (bool, optional): Split data into train, val, test. Defaults to False.
+        params_only (bool, optional): Generate only PPM parameters. Defaults to False.
+    """
 
-    def __init__(self, dataset, ppm_region_csv, num_ears=10, resolution=256, multi_view=True, write_to_disk=True, write_to_disk_dir='out', split_data=False, params_only=False):
+    def __init__(
+        self, dataset: str, ppm_region_csv: str,
+        num_ears: int=10, resolution: int=256,
+        multi_view: bool=True, write_to_disk: bool=True,
+        write_to_disk_dir: str='out', split_data: bool=False,
+        params_only: bool=False):
 
         self.num_ears = num_ears
         self.resolution = resolution
@@ -120,16 +157,18 @@ class DataGenerator(Dataset):
             print('WARNING: Directory already exists. Overwriting existing files.')
             shutil.rmtree(self.write_to_disk_dir)
             self.make_dirs(split_data)
-        
-        
+
         csv_data = read_csv('./resources/PPM_params_default_v1.csv', header=None)
         self.ppm_params_labels = csv_data.iloc[:,0].values
         self.ppm_params_default = csv_data.iloc[:,1].values
 
-        ppm_params_region_labels = read_csv(f'./resources/{ppm_region_csv}.csv', header=None).iloc[:,0].values
+        ppm_params_region_labels = read_csv(
+                                        f'./resources/{ppm_region_csv}.csv',
+                                        header=None
+                                    ).iloc[:,0].values
 
-        self.ppm_params = create_ppm_params(num_ears=self.num_ears, 
-                        ppm_params_labels=self.ppm_params_labels, 
+        self.ppm_params = create_ppm_params(num_ears=self.num_ears,
+                        ppm_params_labels=self.ppm_params_labels,
                         ppm_params_default=self.ppm_params_default,
                         ppm_region_params_labels=ppm_params_region_labels,
 
@@ -137,18 +176,18 @@ class DataGenerator(Dataset):
 
         phi_start = np.deg2rad(315)
         phi_end = np.deg2rad(225)
-        
-        r = np.ones(25) * 145
+
+        radius = np.ones(25) * 145
         phi = np.linspace(phi_start,phi_end,5) # azimuth
         theta = np.linspace(np.deg2rad(50),np.deg2rad(-50),5) # elevation
         phi_theta = np.array(np.meshgrid(phi, theta)).T.reshape(-1,2)
-        
-        Theta = np.concatenate((r[:,np.newaxis],phi_theta), axis=1)
+
+        theta_m = np.concatenate((radius[:,np.newaxis],phi_theta), axis=1)
         # convert spherical to cartesian coordinates
-        x, y, z = Theta[:,0] * np.cos(Theta[:,2]) * np.cos(Theta[:,1]), \
-            Theta[:,0] * np.cos(Theta[:,2]) * np.sin(Theta[:,1]), Theta[:,0] * np.sin(Theta[:,2])
+        x, y, z = theta_m[:,0] * np.cos(theta_m[:,2]) * np.cos(theta_m[:,1]), \
+            theta_m[:,0] * np.cos(theta_m[:,2]) * np.sin(theta_m[:,1]), \
+            theta_m[:,0] * np.sin(theta_m[:,2])
         self.loc_cam = np.array([x, -y, z])
-        # self.loc_cam = np.array([x, y, z])
         self.loc_cam_ref = np.array([0, 72, 0])
 
         self.loc_cam = self.loc_cam + self.loc_cam_ref[:,np.newaxis]
@@ -162,6 +201,11 @@ class DataGenerator(Dataset):
         self.params_only = params_only
 
     def make_dirs(self, split_data):
+        r"""Make directories to write images to.
+
+        Args:
+            split_data (bool): Split data into train, val, test.
+        """
         os.makedirs(self.write_to_disk_dir)
 
         if split_data:
@@ -191,7 +235,7 @@ class DataGenerator(Dataset):
 
     def __len__(self):
         return self.num_ears
-    
+
     def __getitem__(self, idx):
         if self.write_to_disk:
             if idx < self.num_train and self.split_data:
@@ -204,13 +248,17 @@ class DataGenerator(Dataset):
                 save_dir = self.write_to_disk_dir
 
             # get random id
-            id = uuid.uuid4()
+            random_id = uuid.uuid4()
 
 
         if self.params_only:
 
             if self.write_to_disk:
-                np.save(os.path.join(save_dir+'/ppm_params', 'ppm_params_{}.npy'.format(id)), np.fromiter(self.ppm_params[idx].values(), dtype=np.float32))
+                np.save(os.path.join(
+                    save_dir+'/ppm_params', 'ppm_params_{random_id}.npy'),
+                    np.fromiter(self.ppm_params[idx].values(),
+                    dtype=np.float32)
+                )
 
             return {
                 'ppm_params': self.ppm_params[idx]
@@ -224,30 +272,50 @@ class DataGenerator(Dataset):
             img = np.zeros((self.loc_cam.shape[1],self.resolution,self.resolution))
             depth = np.zeros((self.loc_cam.shape[1],self.resolution,self.resolution))
             for i in range(self.loc_cam.shape[1]):
-                img_path, depth_path = ear.render(arg_res=self.resolution, cam_loc=self.loc_cam[:,i], cam_loc_ref=self.loc_cam_ref)
+                img_path, depth_path = ear.render(
+                                            arg_res=self.resolution,
+                                            cam_loc=self.loc_cam[:,i],
+                                            cam_loc_ref=self.loc_cam_ref
+                                        )
                 img[i,...] = ear.get_image(img_path)
                 depth[i,...] = ear.get_depth(depth_path)
 
-
-            # import matplotlib.pyplot as plt
-            # plt.imshow(img[12])
-        
         else:
             img_path, depth_path = ear.render(arg_res=self.resolution)
             img = ear.get_image(img_path)
             depth = ear.get_depth(depth_path)
 
         if self.write_to_disk:
-            
-            img = 255 * img 
+
+            img = 255 * img
             img = img.astype(np.uint8)
-            depth = 255 * depth 
+            depth = 255 * depth
             depth = depth.astype(np.uint8)
 
-            np.save(os.path.join(save_dir+'/img', 'img_{}.npy'.format(id)), img)
-            np.save(os.path.join(save_dir+'/depth', 'depth_{}.npy'.format(id)), depth)
-            np.save(os.path.join(save_dir+'/ppm_params', 'ppm_params_{}.npy'.format(id)), np.fromiter(self.ppm_params[idx].values(), dtype=np.float32))
-            np.save(os.path.join(save_dir+'/pt_clouds', 'point_cloud_{}.npy'.format(id)), point_cloud.astype(np.float32))
+            np.save(
+                os.path.join(save_dir+'/img',
+                f'img_{random_id}.npy'),
+                img
+            )
+
+            np.save(
+                os.path.join(save_dir+'/depth',
+                f'depth_{random_id}.npy'),
+                depth
+            )
+
+            np.save(os.path.join(
+                save_dir+'/ppm_params',
+                f'ppm_params_{random_id}.npy'),
+                np.fromiter(self.ppm_params[idx].values(),
+                dtype=np.float32)
+            )
+
+            np.save(os.path.join(
+                save_dir+'/pt_clouds',
+                f'point_cloud_{random_id}.npy'),
+                point_cloud.astype(np.float32)
+            )
 
         return {
             'img': img,
@@ -257,18 +325,25 @@ class DataGenerator(Dataset):
         }
 
 def main(args):
-    import json
-    DATASET = args[1]
-    PARAMS_ONLY = args[2]
-    PPM_REGION = args[3]
+    r"""Main function."""
+    dataset = args[1]
+    params_only = args[2]
+    ppm_region = args[3]
 
-    if type(PARAMS_ONLY) == str:
-        PARAMS_ONLY = json.loads(PARAMS_ONLY.lower())
+    if isinstance(params_only, str):
+        params_only = json.loads(params_only.lower())
 
-    dataset = DataGenerator(DATASET[-1], ppm_region_csv=PPM_REGION, num_ears=int(DATASET[:-1]), write_to_disk_dir=f'dataset{DATASET}', split_data=True, params_only=PARAMS_ONLY)
+    data = DataGenerator(
+        dataset[-1],
+        ppm_region_csv=ppm_region,
+        num_ears=int(dataset[:-1]),
+        write_to_disk_dir=f'dataset{dataset}',
+        split_data=True,
+        params_only=params_only
+    )
 
-    for i in tqdm.tqdm(range(dataset.__len__())):
-        dataset[i]
+    for i in tqdm.tqdm(range(len(data))):
+        _ = data[i]
 
 
 if __name__ == '__main__':
