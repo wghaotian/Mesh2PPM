@@ -326,21 +326,21 @@ class DataGenerator(Dataset):
 
 def main(args):
     r"""Main function."""
-    dataset = args[1]
-    params_only = args[2]
-    ppm_region = args[3]
+    dataset_name = args[1]
+    dataset_save_path = args[2]
+    params_only = args[3]
+    ppm_region = args[4]
 
     if isinstance(params_only, str):
         params_only = json.loads(params_only.lower())
 
-    data = DataGenerator(
-        dataset[-1],
-        ppm_region_csv=ppm_region,
-        num_ears=int(dataset[:-1]),
-        write_to_disk_dir=f'dataset{dataset}',
-        split_data=True,
-        params_only=params_only
-    )
+    data = DataGenerator(dataset_name[-1], \
+                         ppm_region_csv=ppm_region, \
+                         num_ears=int(dataset_name[:-1]), \
+                         write_to_disk_dir=dataset_save_path, \
+                         split_data=True, \
+                         params_only=params_only
+                         )
 
     for i in tqdm.tqdm(range(len(data))):
         _ = data[i]
