@@ -211,9 +211,9 @@ class TensorboardLogger(object):
                 self.update(head='MAE Scale', Validation=log_dict)
 
             log_dict = {param[:-2]: torch.mean(
-                            angular_distance_of_normal_vectors_of_the_quaternions(
+                            np.rad2deg(angular_distance_of_normal_vectors_of_the_quaternions(
                                 torch.tensor(val_predictions[:,i:i+4]).unsqueeze(2).permute((2,1,0)),
-                                torch.tensor(val_targets[:,i:i+4]).unsqueeze(2).permute((2,1,0)))).numpy()
+                                torch.tensor(val_targets[:,i:i+4]).unsqueeze(2).permute((2,1,0)))).numpy()*2*np.pi)
                             for i, param in enumerate(config['ppm_params_to_estimate'])
                                 if (('rotation' in param.lower()) and ('_W' in param))}            
             if len(log_dict) > 0:
