@@ -91,18 +91,18 @@ def main(args):
             hausdorff_stat["Std"].append(np.std(pt_hausdorff))
             hausdorff_stat["Mdn"].append(np.median(pt_hausdorff))
 
-            quat_error = angular_distance_of_normal_vectors_of_the_quaternions(torch.reshape(prediction[:,params_rotation_idx], (prediction.shape[0],4,-1,)), 
+            quat_error = np.rad2deg(angular_distance_of_normal_vectors_of_the_quaternions(torch.reshape(prediction[:,params_rotation_idx], (prediction.shape[0],4,-1,)), 
                                                                   torch.reshape(gr_truth[:,params_rotation_idx], (gr_truth.shape[0],4,-1,))
-                                                                  )[0].cpu().detach().numpy()
+                                                                  )[0].cpu().detach().numpy()*2*np.pi)
 
             quat_error_log["fileID"].append(batch['fileID'][0])
 
             if i == 0:
                 for param_i, err in enumerate(quat_error):
-                    quat_error_log[params_labels_rotation[param_i]] = [np.rad2deg(err*torch.pi)]
+                    quat_error_log[params_labels_rotation[param_i]] = [err]
             else:
                 for param_i, err in enumerate(quat_error):
-                    quat_error_log[params_labels_rotation[param_i]].append(np.rad2deg(err*torch.pi))
+                    quat_error_log[params_labels_rotation[param_i]].append(err)
 
     pred_df = pd.DataFrame(prediction_log)
     target_df = pd.DataFrame(target_log)
