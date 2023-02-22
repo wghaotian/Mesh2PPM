@@ -70,7 +70,7 @@ def main(args):
             train_targets.append(gr_truth.cpu().detach().numpy())
 
             if i == 0:
-                logger.add_ear_img(config, prediction, batch, type='Train')
+                logger.add_ear_img(config, prediction, batch, dataset_type='Train')
 
             if 'cov_weighting' in config["loss"]["type"]:
                 train_loss, alphas, train_loss_without_alphas = loss(prediction,
@@ -114,7 +114,7 @@ def main(args):
                     val_targets.append(gr_truth.cpu().numpy())
 
                     if i == 0:
-                        logger.add_ear_img(config, prediction, batch, 'Validation')
+                        logger.add_ear_img(config, prediction, batch, dataset_type='Validation')
 
                     val_epoch_hausdorff_distance.append(calc_hausdorff(config,
                         batch,

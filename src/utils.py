@@ -1,3 +1,4 @@
+r"""Util funcitons."""
 import os
 import sys
 from sys import platform
@@ -11,7 +12,8 @@ from tensorboardX import SummaryWriter
 
 from src.blender_helpers import Ear
 from src.math_helpers import hausdorff_dist, angular_distance_of_normal_vectors_of_the_quaternions
-from src.losses import *
+from src.losses import CoVWeightingLoss, LinearCombinedLoss, QuatHyperLoss
+from src.model import ConvNeXt, sonicom_cnn3_zhou2021
 
 class TensorboardLogger(object):
     r"""Class for logging to Tensorboard.
@@ -27,30 +29,38 @@ class TensorboardLogger(object):
         phi_start = np.deg2rad(315)
         phi_end = np.deg2rad(225)
 
-        r = np.ones(25) * 145
+        radius = np.ones(25) * 145
         phi = np.linspace(phi_start,phi_end,5) # azimuth
         theta = np.linspace(np.deg2rad(50),np.deg2rad(-50),5) # elevation
         phi_theta = np.array(np.meshgrid(phi, theta)).T.reshape(-1,2)
 
-        Theta = np.concatenate((r[:,np.newaxis],phi_theta), axis=1)
+        theta_m = np.concatenate((radius[:,np.newaxis],phi_theta), axis=1)
 
-        x, y, z = Theta[:,0] * np.cos(Theta[:,2]) * np.cos(Theta[:,1]), \
-            Theta[:,0] * np.cos(Theta[:,2]) * np.sin(Theta[:,1]), Theta[:,0] * np.sin(Theta[:,2])
-        loc_cam = np.array([x, -y, z])
+        x_position, y_position, z_position = \
+            theta_m[:,0] * np.cos(theta_m[:,2]) * np.cos(theta_m[:,1]), \
+            theta_m[:,0] * np.cos(theta_m[:,2]) * np.sin(theta_m[:,1]), \
+            theta_m[:,0] * np.sin(theta_m[:,2])
+        loc_cam = np.array([x_position, -y_position, z_position])
         self.loc_cam_ref = np.array([0, 72, 0])
         self.loc_cam = loc_cam + self.loc_cam_ref[:,np.newaxis]
         self.arg_res = 256
         self.ear_index_to_show = 12
 
 
-    def add_ear_img(self, config: dict, prediction: torch.Tensor, target: torch.Tensor, type: str='train'):
+    def add_ear_img(
+        self,
+        config: dict,
+        prediction: torch.Tensor,
+        target: torch.Tensor,
+        dataset_type: str='train'):
         r"""Adds the ear image to the Tensorboard.
 
         Args:
             config (dict): Dictionary containing the configuration parameters.
             prediction (torch.Tensor): Tensor containing the predicted parameters.
             target (torch.Tensor): Tensor containing the target parameters.
-            type (str): Type of the image to be logged. Can be either 'train' or 'validation'.
+            dataset_type (str): Type of the image to be logged.
+                Can be either 'train' or 'validation'.
         """
 
         target_ppm_params_full = target['ppm_params_full'][0]
@@ -70,11 +80,18 @@ class TensorboardLogger(object):
                             cam_loc_ref=self.loc_cam_ref)
         prediction_img = predicted_ear.get_image(path_to_img)[0]
 
-        self.writer.add_image(f'{type}/prediction', prediction_img, self.step, dataformats='HW')
-        self.writer.add_image(f'{type}/ground_truth',
-            target['img'].cpu().numpy()[0][self.ear_index_to_show],
-            self.step,
-            dataformats='HW')
+        self.writer.add_image(
+                f'{dataset_type}/prediction',
+                prediction_img,
+                self.step,
+                dataformats='HW'
+            )
+        self.writer.add_image(
+                f'{dataset_type}/ground_truth',
+                target['img'].cpu().numpy()[0][self.ear_index_to_show],
+                self.step,
+                dataformats='HW'
+            )
 
         self.flush()
 
@@ -99,18 +116,26 @@ class TensorboardLogger(object):
             **kwargs: Keyword arguments.
         """
 
-        for k, v in kwargs.items():
-            if v is None:
+        for key, value in kwargs.items():
+            if value is None:
                 continue
-            if isinstance(v, torch.Tensor):
-                v = v.item()
-            assert isinstance(v, (float, int, dict))
-            if isinstance(v, dict):
-                self.writer.add_scalars(head + "/" + k, v, self.step if step is None else step)
+            if isinstance(value, torch.Tensor):
+                value = value.item()
+            assert isinstance(value, (float, int, dict))
+            if isinstance(value, dict):
+                self.writer.add_scalars(
+                        head + "/" + key,
+                        value,
+                        self.step if step is None else step
+                    )
             else:
-                self.writer.add_scalar(head + "/" + k, v, self.step if step is None else step)
+                self.writer.add_scalar(
+                        head + "/" + key,
+                        value,
+                        self.step if step is None else step
+                    )
 
-            self.flush()     
+            self.flush()
 
     def flush(self):
         r"""Flushes the Tensorboard.
@@ -133,7 +158,7 @@ class TensorboardLogger(object):
 
         if 'train_epoch_alphas' in metrics_to_log:
 
-            self.update(head='Alphas', 
+            self.update(head='Alphas',
                     Train={'Alpha 1' : metrics_to_log['train_epoch_alphas'][0],
                         'Alpha 2' : metrics_to_log['train_epoch_alphas'][1],
                         'Alpha 3' : metrics_to_log['train_epoch_alphas'][2],
@@ -142,13 +167,23 @@ class TensorboardLogger(object):
 
         if epoch % config['training']['val_freq'] == 0:
             if config['log']['hausdorff_type'] == 'point':
-                val_epoch_hausdorff_distance = np.vstack(metrics_to_log['val_epoch_hausdorff_distance'])
+                val_epoch_hausdorff_distance = np.vstack(
+                        metrics_to_log['val_epoch_hausdorff_distance']
+                    )
 
                 self.update(head='Hausdorff Distance', Validation={
-                        'Hausdorff Distance Min' : np.min(np.min(val_epoch_hausdorff_distance, axis=1)),
-                        'Hausdorff Distance Max' : np.max(np.max(val_epoch_hausdorff_distance, axis=1)),
-                        'Hausdorff Distance Mean' : np.mean(np.mean(val_epoch_hausdorff_distance, axis=1)),
-                        'Hausdorff Distance Median' : np.median(np.median(val_epoch_hausdorff_distance, axis=1)),
+                        'Hausdorff Distance Min' : np.min(
+                                np.min(val_epoch_hausdorff_distance, axis=1)
+                            ),
+                        'Hausdorff Distance Max' : np.max(
+                            np.max(val_epoch_hausdorff_distance, axis=1)
+                            ),
+                        'Hausdorff Distance Mean' : np.mean(np.mean(
+                            val_epoch_hausdorff_distance, axis=1)
+                            ),
+                        'Hausdorff Distance Median' : np.median(
+                            np.median(val_epoch_hausdorff_distance, axis=1)
+                            ),
                         })
             else:
                 val_epoch_hausdorff_distance = np.hstack(val_epoch_hausdorff_distance)
@@ -181,7 +216,7 @@ class TensorboardLogger(object):
             self.update(head='MAE Scale', Train=log_dict)
 
         log_dict = {param[:-2]: torch.mean(angular_distance_of_normal_vectors_of_the_quaternions(
-                torch.tensor(train_predictions[:,i:i+4]).unsqueeze(2).permute((2,1,0)), 
+                torch.tensor(train_predictions[:,i:i+4]).unsqueeze(2).permute((2,1,0)),
                 torch.tensor(train_targets[:,i:i+4]).unsqueeze(2).permute((2,1,0)))).numpy()
                 for i, param in enumerate(config['ppm_params_to_estimate'])
                     if (('rotation' in param.lower()) and ('_W' in param))}
@@ -193,7 +228,7 @@ class TensorboardLogger(object):
             val_targets = np.concatenate(metrics_to_log['val_targets'], axis=0)
 
             log_dict = {param: np.mean(np.abs(val_predictions[:,i] - val_targets[:,i]))
-                for i, param in enumerate(config['ppm_params_to_estimate']) 
+                for i, param in enumerate(config['ppm_params_to_estimate'])
                     if 'shape_key' in param.lower()}
             if len(log_dict) > 0:
                 self.update(head='MAE Shape Keys', Validation=log_dict)
@@ -211,11 +246,13 @@ class TensorboardLogger(object):
                 self.update(head='MAE Scale', Validation=log_dict)
 
             log_dict = {param[:-2]: torch.mean(
-                            np.rad2deg(angular_distance_of_normal_vectors_of_the_quaternions(
-                                torch.tensor(val_predictions[:,i:i+4]).unsqueeze(2).permute((2,1,0)),
-                                torch.tensor(val_targets[:,i:i+4]).unsqueeze(2).permute((2,1,0)))).numpy()*2*np.pi)
-                            for i, param in enumerate(config['ppm_params_to_estimate'])
-                                if (('rotation' in param.lower()) and ('_W' in param))}            
+                np.rad2deg(angular_distance_of_normal_vectors_of_the_quaternions(
+                    torch.tensor(val_predictions[:,i:i+4]).unsqueeze(2).permute((2,1,0)),
+                    torch.tensor(
+                        val_targets[:,i:i+4]).unsqueeze(2).permute((2,1,0)))
+                    ).numpy()*2*np.pi)
+                for i, param in enumerate(config['ppm_params_to_estimate'])
+                    if (('rotation' in param.lower()) and ('_W' in param))}
             if len(log_dict) > 0:
                 self.update(head='Angular Rotation Error', Validation=log_dict)
 
@@ -237,7 +274,7 @@ def calc_hausdorff(config: dict, target: np.ndarray, prediction: np.ndarray,
     """
     target_pt_clouds = target['pt_cloud']
     target_ppm_params_full = target['ppm_params_full']
-    
+
     if hausdorff_type == 'point':
         out = []
     else:
@@ -246,14 +283,20 @@ def calc_hausdorff(config: dict, target: np.ndarray, prediction: np.ndarray,
     for prediction_i in range(prediction.shape[0]):
         predicted_ear = Ear()
         # set to target ppm params
-        prediction_ppm_params = {config['ppm_params_labels_full'][i]: target_ppm_params_full[prediction_i][i] for i in range(len(config['ppm_params_labels_full']))}
+        prediction_ppm_params = {
+                config['ppm_params_labels_full'][i]: target_ppm_params_full[prediction_i][i]
+                for i in range(len(config['ppm_params_labels_full']))
+            }
         # now change the ones predicted by the NN
         for i in range(len(config['ppm_params_to_estimate'])):
             prediction_ppm_params[config['ppm_params_to_estimate'][i]] = prediction[0][i]
         predicted_ear.set_ppm_params(prediction_ppm_params)
         prediction_pt_cloud = predicted_ear.get_pc()
 
-        dist = hausdorff_dist(prediction_pt_cloud, target_pt_clouds[prediction_i].numpy(), hausdorff_type)
+        dist = hausdorff_dist(
+            prediction_pt_cloud,
+            target_pt_clouds[prediction_i].numpy(),
+            hausdorff_type)
         if hausdorff_type == 'point':
             out.append(dist)
         else:
@@ -280,8 +323,7 @@ def save_model(output_dir: str, epoch: int, model: torch.nn.Module,
 
     if not os.path.exists(output_dir):
         os.makedirs(output_dir)
-    epoch_name = str(epoch)
-    checkpoint_path = output_dir + '/checkpoint-%s.pth' % epoch_name
+    checkpoint_path = f'{output_dir}/checkpoint-{str(epoch)}.pth'
     torch.save({
         'model_state_dict': model.state_dict(),
         'optimizer_state_dict': optimizer.state_dict(),
@@ -310,19 +352,23 @@ def load_config(config_path: str) -> dict:
         print(f"Config file not found in directory {config_path}")
         sys.exit(1)
 
-    with open(config_path + '/config.toml') as f:
-        config = toml.load(f)
-        print("Loaded config file from %s" % config_path)
+    with open(config_path + '/config.toml', encoding="utf8") as config_file:
+        config = toml.load(config_file)
+        print(f"Loaded config file from {config_path}" )
 
     config['training']['general_results_dir'] = config_path
     config['training']['model_dir'] = config_path + '/model_weights'
     config['training']['log_dir'] = config_path + '/logs'
 
-    config['ppm_params_labels_full'] = read_csv('./resources/PPM_params_default_v1.csv', header=None).iloc[:,0].values
+    config['ppm_params_labels_full'] = read_csv('./resources/PPM_params_default_v1.csv',
+        header=None).iloc[:,0].values
     config['ppm_params_labels_full'] = [i for i in config['ppm_params_labels_full'].tolist()]
-    config['ppm_params_to_estimate'] = read_csv(f"resources/{config['model']['params']['estimate_params']}.csv", header=None).values
+    config['ppm_params_to_estimate'] = read_csv(
+            f"resources/{config['model']['params']['estimate_params']}.csv",
+            header=None
+        ).values
     config['ppm_params_to_estimate'] = [i[0] for i in config['ppm_params_to_estimate'].tolist()]
-    
+
     if 'num_in_chan' not in config['model']['params']:
         print('Warning: num_in_chan not set in model params, default is 25.')
         config['model']['params']['num_in_chan'] = 25
@@ -338,7 +384,10 @@ def load_config(config_path: str) -> dict:
     return config
 
 
-def initialize_optimizer(model: nn.Module, config: dict, start_epoch:int=0) -> torch.optim.Optimizer:
+def initialize_optimizer(
+    model: nn.Module,
+    config: dict,
+    start_epoch:int=0) -> torch.optim.Optimizer:
     r"""Initialize optimizer
 
     Args:
@@ -383,7 +432,7 @@ def initialize_loss(config: dict, device: torch.device) -> torch.nn.Module:
                             'quat_hyper',
                             '',
                             1)
-                            
+
     elif config['loss']['type'] == 'cov_weighting_penalized':
         loss = CoVWeightingLoss(device,
                             config['ppm_params_to_estimate'],
@@ -391,7 +440,7 @@ def initialize_loss(config: dict, device: torch.device) -> torch.nn.Module:
                             'quat_hyper_penalized',
                             '',
                             1)
-                            
+
     elif config['loss']['type'] == 'combined':
         loss = LinearCombinedLoss(device,
                     config['ppm_params_to_estimate'],
@@ -409,10 +458,10 @@ def initialize_loss(config: dict, device: torch.device) -> torch.nn.Module:
 
     elif config['loss']['type'] == 'mse':
         loss = torch.functional.F.mse_loss
-    
+
     else:
-        raise NotImplementedError(f'Loss function {config["loss"]["type"]} is not implemented') 
-    
+        raise NotImplementedError(f'Loss function {config["loss"]["type"]} is not implemented')
+
     return loss
 
 def initialize_model(config: dict, load_weights:bool=False) -> tuple:
@@ -428,14 +477,11 @@ def initialize_model(config: dict, load_weights:bool=False) -> tuple:
 
     model_type = config['model']['description']['type'].lower()
     if model_type == 'sonicom_cnn3_zhou2021':
-        from src.model import sonicom_cnn3_zhou2021
         model = sonicom_cnn3_zhou2021(config['model']['params'])
     elif 'convnext' in model_type:
-        from src.model import ConvNeXt
-
         csv_file = f'resources/{config["model"]["params"]["estimate_params"]}.csv'
         num_ppm_params = len(read_csv(csv_file, header=None).values)
-        
+
         if model_type == 'convnext-t':
             model = ConvNeXt(
                 in_chans=config['model']['params']['num_in_chan'],
@@ -478,22 +524,29 @@ def initialize_model(config: dict, load_weights:bool=False) -> tuple:
     print('-'*44)
     print("Model's state_dict:")
     print('-'*44)
-    for param_tensor in model.state_dict():
-        print('{:40s} {:40s}'.format(param_tensor, str(model.state_dict()[param_tensor].size())))
+
+    model_info = model.state_dict().copy()
+
+    for param_tensor in model_info:
+        print(f'{param_tensor} {str(model_info[param_tensor].size())}')
     print('-'*44)
     print('-'*44)
-    print(f'The model has {sum(p.numel() for p in model.parameters() if p.requires_grad):,} trainable parameters')
-    print(f'The model has {sum(p.numel() for p in model.parameters() if not p.requires_grad):,} non trainable parameters')
+    print(f'The model has \
+        {sum(p.numel() for p in model.parameters() if p.requires_grad):,} trainable parameters')
+    print(f'The model has \
+        {sum(p.numel() for p in model.parameters()if not p.requires_grad):,} \
+        non trainable parameters')
     print(f'The model has {sum(p.numel() for p in model.parameters()):,} total parameters')
     print('-'*44)
-    
+
     if load_weights:
         if 'load_model_epoch_weights' in config['training']:
             model, start_epoch = load_model_weights(model, config)
         else:
             start_epoch = 0
-            print(f'No model weights found, starting from scratch')
-            print(f'make sure to set load_model_epoch_weights in config.toml in model node if you want to resume training')
+            print('No model weights found, starting from scratch')
+            print('make sure to set load_model_epoch_weights in config.toml \
+                in model node if you want to resume training')
     else:
         start_epoch = 0
 
@@ -513,11 +566,13 @@ def load_model_weights(model: nn.Module, params: dict) -> tuple:
     if os.path.exists(params['training']['model_dir']):
         trained_models = os.listdir(params['training']['model_dir'])
         if len(trained_models) < params['model']['load_model_epoch_weights']:
-            warnings.warn(f'No model weights for epoch {params["training"]["load_model_epoch_weights"]} found')
+            warnings.warn(f'No model weights for epoch \
+                {params["training"]["load_model_epoch_weights"]} found')
             model_file = params['model']['model_dir'] + f'/checkpoint-{len(trained_models)}.pth'
             epoch = len(trained_models)
         else:
-            model_file = params['training']['model_dir'] + f'/checkpoint-{params["model"]["load_model_epoch_weights"]}.pth'
+            model_file = params['training']['model_dir'] + \
+                f'/checkpoint-{params["model"]["load_model_epoch_weights"]}.pth'
             epoch = params["model"]['load_model_epoch_weights']
 
         checkpoint = torch.load(model_file)
@@ -525,8 +580,9 @@ def load_model_weights(model: nn.Module, params: dict) -> tuple:
 
         print(f'Loaded model weights from {model_file}')
     else:
-        warnings.warn(f'No model weights for epoch {params["model"]["load_model_epoch_weights"]} found')
-        print(f'No weights loaded.')
+        warnings.warn(f'No model weights for epoch \
+            {params["model"]["load_model_epoch_weights"]} found')
+        print('No weights loaded.')
         epoch = 0
 
     return model, epoch
@@ -541,8 +597,8 @@ def check_available_device() -> torch.device:
 
     if torch.cuda.is_available():
         device = torch.device('cuda')
-    elif platform == "darwin":    
-            device = torch.device('mps') if torch.backends.mps.is_available() else torch.device('cpu')
+    elif platform == "darwin":
+        device = torch.device('mps') if torch.backends.mps.is_available() else torch.device('cpu')
     else:
         device = torch.device('cpu')
     print(f'Using device {device}')
