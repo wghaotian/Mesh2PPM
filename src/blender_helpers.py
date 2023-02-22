@@ -28,7 +28,7 @@ class Bone():
 
         self.name = name
         ear.bones.append(self)
-        ear.bonesLookup[self.name] = self
+        ear.bones_lookup[self.name] = self
 
     def rotation(self, point, axis, val):
         r"""Rotate bone."""
