@@ -247,7 +247,7 @@ class TensorboardLogger(object):
             self.update(head='MAE Scale', Train=log_dict)
 
         log_dict = {param[:-2]: np.rad2deg(
-            torch.mean(
+            np.mean(
                 angular_distance_of_normal_vectors_of_the_quaternions(
                     torch.tensor(train_predictions[:,i:i+4]).unsqueeze(2).permute((2,1,0)),
                     torch.tensor(
