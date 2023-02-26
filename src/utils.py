@@ -187,7 +187,7 @@ class TensorboardLogger(object):
                 'Validation' : metrics_to_log['val_loss'] }
                 if epoch % config['training']['val_freq'] == 0 else None)
 
-        if 'train_epoch_alphas' in metrics_to_log:
+        if metrics_to_log.get('train_epoch_alphas') is not None:
 
             self.update(head='Alphas',
                     Train={'Alpha 1' : metrics_to_log['train_epoch_alphas'][0],

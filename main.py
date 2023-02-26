@@ -141,9 +141,10 @@ def main(args):
             lowest_val_loss['value'] = val_epoch_loss
             lowest_val_loss['epoch'] = epoch
 
-        train_epoch_alphas = np.mean(
-                                np.reshape(
-                                    np.concatenate(train_epoch_alphas, axis=-1),
+        if 'cov_weighting' in config["loss"]["type"]:
+            train_epoch_alphas = np.mean(
+                                    np.reshape(
+                                        np.concatenate(train_epoch_alphas, axis=-1),
                                         (4, len(train_dataset)
                                     )
                                 ),
