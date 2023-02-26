@@ -36,11 +36,11 @@ def normalize_batch(batch: torch.Tensor, ppm_params_labels: list) -> torch.Tenso
                                    torch.mean(batch[:,location_index])) /\
                                    torch.std(batch[:,location_index])
     if len(scale_index) > 0:
-        batch[:,scale_index] = (batch[:,scale_index] - 
+        batch[:,scale_index] = (batch[:,scale_index] -
                                 torch.mean(batch[:,scale_index])) /\
                                 torch.std(batch[:,scale_index])
     if len(shape_key_index) > 0:
-        batch[:,shape_key_index] = (batch[:,shape_key_index] - 
+        batch[:,shape_key_index] = (batch[:,shape_key_index] -
                                     torch.mean(batch[:,shape_key_index])) /\
                                     torch.std(batch[:,shape_key_index])
 
