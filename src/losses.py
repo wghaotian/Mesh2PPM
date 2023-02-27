@@ -361,4 +361,5 @@ class LinearCombinedLoss(BaseLoss):
         shape_key_loss = self.geometric_loss(pred[:, shape_key_idx], target[:, shape_key_idx])
         rotation_loss = self.quaternion_loss(pred[:, rotation_idx], target[:, rotation_idx])
 
-        return torch.sum(location_loss + scale_loss + shape_key_loss + rotation_loss)
+        return torch.nansum(torch.stack((location_loss, scale_loss, shape_key_loss, rotation_loss)))
+    
