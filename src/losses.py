@@ -1,4 +1,5 @@
 r""" Loss functions for the PPM model."""
+import warnings
 import torch
 
 from src.math_helpers import angular_distance_of_normal_vectors_of_the_quaternions, quaternion_norm
@@ -361,5 +362,12 @@ class LinearCombinedLoss(BaseLoss):
         shape_key_loss = self.geometric_loss(pred[:, shape_key_idx], target[:, shape_key_idx])
         rotation_loss = self.quaternion_loss(pred[:, rotation_idx], target[:, rotation_idx])
 
-        return torch.nansum(torch.stack((location_loss, scale_loss, shape_key_loss, rotation_loss)))
+        loss = torch.stack((location_loss, scale_loss, shape_key_loss, rotation_loss))
+
+        if torch.isnan(loss).any():
+            warnings.warn(
+                    "Detected NaN values in combined linear loss. Summation is executed without."
+                )
+
+        return torch.sum(loss[torch.where(loss>0)])
     
