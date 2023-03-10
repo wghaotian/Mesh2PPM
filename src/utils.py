@@ -13,7 +13,7 @@ from tensorboardX import SummaryWriter
 from src.blender_helpers import Ear
 from src.math_helpers import hausdorff_dist, angular_distance_of_normal_vectors_of_the_quaternions
 from src.losses import CoVWeightingLoss, LinearCombinedLoss, QuatHyperLoss
-from src.model import ConvNeXt, ResNet
+from src.model import ConvNeXt, ResNet, SwinTransformerV2
 
 def normalize_batch(batch: torch.Tensor, ppm_params_labels: list) -> torch.Tensor:
     r"""Performs a parameter type dependent z-score normalization on the batch.
@@ -500,10 +500,11 @@ def initialize_loss(config: dict, device: torch.device) -> torch.nn.Module:
 
     return loss
 
-def initialize_model(config: dict, load_weights:bool=False) -> tuple:
+def initialize_model(device, config: dict, load_weights:bool=False) -> tuple:
     r"""Initialize model
 
     Args:
+        device (torch.device): device
         config (dict): config
 
     Returns:
@@ -512,12 +513,12 @@ def initialize_model(config: dict, load_weights:bool=False) -> tuple:
     """
 
     model_type = config['model']['description']['type'].lower()
+    csv_file = f'resources/{config["model"]["params"]["estimate_params"]}.csv'
+    num_ppm_params = len(read_csv(csv_file, header=None).values)
+    
     if model_type == 'sonicom_cnn3_zhou2021':
         model = ResNet(config['model']['params'])
     elif 'convnext' in model_type:
-        csv_file = f'resources/{config["model"]["params"]["estimate_params"]}.csv'
-        num_ppm_params = len(read_csv(csv_file, header=None).values)
-
         if model_type == 'convnext-t':
             model = ConvNeXt(
                 in_chans=config['model']['params']['num_in_chan'],
@@ -553,6 +554,14 @@ def initialize_model(config: dict, load_weights:bool=False) -> tuple:
                 depths=[3,3,27,3],
                 dims=[256,512,1024,2048],
             )
+    elif model_type == 'swintransformerv2':
+        model = SwinTransformerV2(
+            device=device,
+            img_size=256,
+            in_chans=config['model']['params']['num_in_chan'],
+            num_classes=num_ppm_params,
+            window_size=8,
+        )
     else:
         raise NotImplementedError(f'model {model_type} is not implemented')
 

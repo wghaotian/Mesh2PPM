@@ -30,7 +30,7 @@ def main(args):
 
     device = check_available_device()
 
-    model, start_epoch = initialize_model(config, load_weights=True)
+    model, start_epoch = initialize_model(device, config, load_weights=True)
     model.to(device)
     optimizer = initialize_optimizer(model, config, start_epoch)
 
