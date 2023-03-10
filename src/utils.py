@@ -515,7 +515,7 @@ def initialize_model(device, config: dict, load_weights:bool=False) -> tuple:
     model_type = config['model']['description']['type'].lower()
     csv_file = f'resources/{config["model"]["params"]["estimate_params"]}.csv'
     num_ppm_params = len(read_csv(csv_file, header=None).values)
-    
+
     if model_type == 'sonicom_cnn3_zhou2021':
         model = ResNet(config['model']['params'])
     elif 'convnext' in model_type:
