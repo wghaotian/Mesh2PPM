@@ -19,29 +19,31 @@ class ResidualBlock(nn.Module):
     
     """
 
-    def __init__(self, in_channels: int, out_channels: int):
+    def __init__(self, in_channels: int, out_channels: int, kernel_size=3):
         super().__init__()
 
         self.out_channels = out_channels
         self.in_channels = in_channels
 
+        padding = (kernel_size - 1)//2
+
         self.conv1 = nn.Conv2d(in_channels=self.in_channels,
                             out_channels=self.out_channels,
-                            kernel_size=3,
+                            kernel_size=kernel_size,
                             stride=1,
-                            padding=1)
+                            padding=padding)
 
         self.conv2 = nn.Conv2d(in_channels=self.out_channels,
                             out_channels=self.out_channels,
-                            kernel_size=3,
+                            kernel_size=kernel_size,
                             stride=1,
-                            padding=1)
+                            padding=padding)
 
         self.conv3 = nn.Conv2d(in_channels=self.out_channels,
                             out_channels=self.out_channels,
-                            kernel_size=3,
+                            kernel_size=kernel_size,
                             stride=1,
-                            padding=1)
+                            padding=padding)
 
         self.bn1 = nn.BatchNorm2d(self.out_channels)
         self.bn2 = nn.BatchNorm2d(self.out_channels)
@@ -97,22 +99,26 @@ class ResNet(nn.Module):
         # num_chan x D/2 x D/2
         self.block1 = ResidualBlock(
                 in_channels=cnn3_args['num_in_chan'],
-                out_channels=cnn3_args['num_chan']
+                out_channels=cnn3_args['num_chan'],
+                kernel_size=cnn3_args['kernel_size']
             )
         # num_chan*2 x D/4 x D/4
         self.block2 = ResidualBlock(
                 in_channels=cnn3_args['num_chan'],
-                out_channels=cnn3_args['num_chan']*2
+                out_channels=cnn3_args['num_chan']*2,
+                kernel_size=cnn3_args['kernel_size']
             )
         # num_chan*4 x D/8 x D/8
         self.block3 = ResidualBlock(
                 in_channels=cnn3_args['num_chan']*2,
-                out_channels=cnn3_args['num_chan']*4
+                out_channels=cnn3_args['num_chan']*4,
+                kernel_size=cnn3_args['kernel_size']
             )
         # num_chan*16 x D/16 x D/16
         self.block4 = ResidualBlock(
                 in_channels=cnn3_args['num_chan']*4,
-                out_channels=cnn3_args['num_chan']*16
+                out_channels=cnn3_args['num_chan']*16,
+                kernel_size=cnn3_args['kernel_size']
             )
 
         # num_chan*16 x 1 x 1
