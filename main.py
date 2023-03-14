@@ -28,7 +28,12 @@ def main(args):
                     batch_size=config['training']['num_batch'],
                     shuffle=False)
 
-    device = check_available_device()
+    if 'force_cpu' in config['training'].keys():
+        device = torch.device('cpu') if config['training']['force_cpu'] else check_available_device()
+        if config['training']['force_cpu']:
+            print(f'Using device {device}, as specified in config file.')
+    else:
+        device = check_available_device()
 
     model, start_epoch = initialize_model(device, config, load_weights=True)
     model.to(device)

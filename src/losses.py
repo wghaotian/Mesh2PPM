@@ -388,6 +388,5 @@ class LinearCombinedLoss(BaseLoss):
             self.losses.append(loss)
 
     def forward(self, pred, target):
-
         return sum([loss['loss'](pred[:, loss['idx']], target[:, loss['idx']]) for loss in self.losses])
     
