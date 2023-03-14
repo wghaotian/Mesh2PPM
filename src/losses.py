@@ -331,43 +331,63 @@ class LinearCombinedLoss(BaseLoss):
             geometric_loss_type,
             quaternion_loss_type)
 
-        self.ppm_params_labels = ppm_params_labels
 
-        if geometric_loss_type == 'huber':
-            self.geometric_loss = torch.nn.HuberLoss()
-        elif geometric_loss_type == 'mse':
-            self.geometric_loss = torch.nn.MSELoss()
-        else:
-            raise NotImplementedError(f'loss_fn_type {geometric_loss_type} is not implemented!')
+        location_idx = [i for i, s in enumerate(ppm_params_labels) if 'Location' in s]
+        scale_idx = [i for i, s in enumerate(ppm_params_labels) if 'Scale' in s]
+        shape_key_idx = [i for i, s in enumerate(ppm_params_labels) if 'Shape_key' in s]
+        rotation_idx = [i for i, s in enumerate(ppm_params_labels) if 'Rotation' in s]
 
-        if quaternion_loss_type == 'quat_geo':
-            self.quaternion_loss = QuatGeoLoss()
-        elif quaternion_loss_type == 'quat_euc':
-            self.quaternion_loss = QuatEucLoss()
-        elif quaternion_loss_type == 'quat_hyper':
-            self.quaternion_loss = QuatHyperLoss()
-        elif quaternion_loss_type == 'quat_hyper_penalized':
-            self.quaternion_loss = QuatHyperLossPenalized()
-        else:
-            raise NotImplementedError(f'loss_fn_type {quaternion_loss_type} is not implemented!')
+        self.losses = []
+
+        if len(location_idx) > 0:
+            loss = {}
+            loss['idx'] = location_idx
+            if geometric_loss_type == 'huber':
+                loss['loss'] = torch.nn.HuberLoss()
+            elif geometric_loss_type == 'mse':
+                loss['loss'] = torch.nn.MSELoss()
+            else:
+                raise NotImplementedError(f'loss_fn_type {geometric_loss_type} is not implemented!')
+            self.losses.append(loss)
+
+        if len(scale_idx) > 0:
+            loss = {}
+            loss['idx'] = scale_idx
+            if geometric_loss_type == 'huber':
+                loss['loss'] = torch.nn.HuberLoss()
+            elif geometric_loss_type == 'mse':
+                loss['loss'] = torch.nn.MSELoss()
+            else:
+                raise NotImplementedError(f'loss_fn_type {geometric_loss_type} is not implemented!')
+            self.losses.append(loss)
+
+        if len(shape_key_idx) > 0:
+            loss = {}
+            loss['idx'] = shape_key_idx
+            if geometric_loss_type == 'huber':
+                loss['loss'] = torch.nn.HuberLoss()
+            elif geometric_loss_type == 'mse':
+                loss['loss'] = torch.nn.MSELoss()
+            else:
+                raise NotImplementedError(f'loss_fn_type {geometric_loss_type} is not implemented!')
+            self.losses.append(loss)
+
+        if len(rotation_idx) > 0:
+            loss = {}
+            loss['idx'] = rotation_idx
+            if quaternion_loss_type == 'quat_geo':
+                loss['loss'] = QuatGeoLoss()
+            elif quaternion_loss_type == 'quat_euc':
+                loss['loss'] = QuatEucLoss()
+            elif quaternion_loss_type == 'quat_hyper':
+                loss['loss'] = QuatHyperLoss()
+            elif quaternion_loss_type == 'quat_hyper_penalized':
+                loss['loss'] = QuatHyperLossPenalized()
+            else:
+                raise NotImplementedError(f'loss_fn_type {quaternion_loss_type} is not implemented!')
+            self.losses.append(loss)
 
     def forward(self, pred, target):
-        location_idx = [i for i, s in enumerate(self.ppm_params_labels) if 'Location' in s]
-        scale_idx = [i for i, s in enumerate(self.ppm_params_labels) if 'Scale' in s]
-        shape_key_idx = [i for i, s in enumerate(self.ppm_params_labels) if 'Shape_key' in s]
-        rotation_idx = [i for i, s in enumerate(self.ppm_params_labels) if 'Rotation' in s]
 
-        location_loss = self.geometric_loss(pred[:, location_idx], target[:, location_idx])
-        scale_loss = self.geometric_loss(pred[:, scale_idx], target[:, scale_idx])
-        shape_key_loss = self.geometric_loss(pred[:, shape_key_idx], target[:, shape_key_idx])
-        rotation_loss = self.quaternion_loss(pred[:, rotation_idx], target[:, rotation_idx])
-
-        loss = torch.stack((location_loss, scale_loss, shape_key_loss, rotation_loss))
-
-        if torch.isnan(loss).any():
-            warnings.warn(
-                    "Detected NaN values in combined linear loss. Summation is executed without."
-                )
-
-        return torch.sum(loss[torch.where(loss>0)])
+        return sum([loss['loss'](pred[:, loss['idx']], target[:, loss['idx']]) for loss in self.losses])
     
