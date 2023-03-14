@@ -138,3 +138,21 @@ def get_rotation_matrix_from_quaternion(Q:np.ndarray) -> np.ndarray:
                         [2*(q1*q2 + q0*q3)   , 2*(q0**2 + q2**2) - 1, 2*(q2*q3 - q0*q1)],
                         [2*(q1*q3 - q0*q2)   , 2*(q2*q3 + q0*q1)   , 2*(q0**2 + q3**2) - 1]
                     ]).transpose(2,0,1))
+
+def get_quaternion_from_rotation_matrix(R:np.ndarray) -> np.ndarray:
+    """
+    Returns a quaternion from a rotation matrix.
+
+    Args:
+        R (np.ndarray): Rotation matrix of shape (N,3,3) or (3,3)
+    Returns:
+        np.ndarray: Quaternion of shape (N,4) or (4,)
+    """
+    if R.ndim == 2:
+        R = R[None,:,:]
+
+    q0 = np.sqrt(1 + R[:,0,0] + R[:,1,1] + R[:,2,2]) / 2
+    q1 = (R[:,2,1] - R[:,1,2]) / (4*q0)
+    q2 = (R[:,0,2] - R[:,2,0]) / (4*q0)
+    q3 = (R[:,1,0] - R[:,0,1]) / (4*q0)
+    return np.squeeze(np.array([q0,q1,q2,q3]).transpose(1,0))
