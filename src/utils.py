@@ -518,6 +518,8 @@ def initialize_model(device, config: dict, load_weights:bool=False) -> tuple:
 
     if model_type == 'sonicom_cnn3_zhou2021':
         model = ResNet(config['model']['params'])
+    elif model_type == 'resnet':
+        model = ResNet(config['model']['params'])
     elif 'convnext' in model_type:
         if model_type == 'convnext-t':
             model = ConvNeXt(
