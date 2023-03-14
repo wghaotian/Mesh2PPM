@@ -117,42 +117,62 @@ def quaternion_norm(quaternion: torch.Tensor) -> torch.Tensor:
 
     return torch.norm(quaternion, p=2, dim=1)**2
 
-def get_rotation_matrix_from_quaternion(Q:np.ndarray) -> np.ndarray:
+def get_rotation_matrix_from_quaternion(Q:torch.Tensor) -> torch.Tensor:
     """
     Returns a rotation matrix from a quaternion.
 
     Args:
-        Q (np.ndarray): Quaternion of shape (N,4) or (4,)
+        Q (torch.Tensor): Quaternion of shape (Nbatch,N,4)
     Returns:
-        np.ndarray: Rotation matrix of shape (N,3,3) or (3,3)
+        torch.Tensor: Rotation matrix of shape (Nbatch,N,3,3)
     """
-    if Q.ndim == 1:
-        Q = Q[None,:]
 
-    q0=Q[:,0]
-    q1=Q[:,1]
-    q2=Q[:,2]
-    q3=Q[:,3]
-    return np.squeeze(np.array([
-                        [2*(q0**2 + q1**2) - 1, 2*(q1*q2 - q0*q3)    , 2*(q1*q3 + q0*q2)],
-                        [2*(q1*q2 + q0*q3)   , 2*(q0**2 + q2**2) - 1, 2*(q2*q3 - q0*q1)],
-                        [2*(q1*q3 - q0*q2)   , 2*(q2*q3 + q0*q1)   , 2*(q0**2 + q3**2) - 1]
-                    ]).transpose(2,0,1))
+    R = torch.zeros((Q.shape[0],Q.shape[1],3,3), dtype=Q.dtype, device=Q.device)
 
-def get_quaternion_from_rotation_matrix(R:np.ndarray) -> np.ndarray:
+    R[...,0,0] = 2*(Q[...,0]**2 + Q[...,1]**2) - 1
+    R[...,0,1] = 2*(Q[...,1]*Q[...,2] - Q[...,0]*Q[...,3])
+    R[...,0,2] = 2*(Q[...,1]*Q[...,3] + Q[...,0]*Q[...,2])
+    R[...,1,0] = 2*(Q[...,1]*Q[...,2] + Q[...,0]*Q[...,3])
+    R[...,1,1] = 2*(Q[...,0]**2 + Q[...,2]**2) - 1
+    R[...,1,2] = 2*(Q[...,2]*Q[...,3] - Q[...,0]*Q[...,1])
+    R[...,2,0] = 2*(Q[...,1]*Q[...,3] - Q[...,0]*Q[...,2])
+    R[...,2,1] = 2*(Q[...,2]*Q[...,3] + Q[...,0]*Q[...,1])
+    R[...,2,2] = 2*(Q[...,0]**2 + Q[...,3]**2) - 1
+
+    return R    
+
+def get_quaternion_from_rotation_matrix(R:torch.tensor) -> torch.tensor:
     """
     Returns a quaternion from a rotation matrix.
 
     Args:
-        R (np.ndarray): Rotation matrix of shape (N,3,3) or (3,3)
+        R (np.ndarray): Rotation matrix of shape (Nbatch,N,3,3)
     Returns:
-        np.ndarray: Quaternion of shape (N,4) or (4,)
+        np.ndarray: Quaternion of shape (Nbatch,N,4)
     """
-    if R.ndim == 2:
-        R = R[None,:,:]
+    Q = torch.zeros((R.shape[0],R.shape[1],4), dtype=R.dtype, device=R.device)
 
-    q0 = np.sqrt(1 + R[:,0,0] + R[:,1,1] + R[:,2,2]) / 2
-    q1 = (R[:,2,1] - R[:,1,2]) / (4*q0)
-    q2 = (R[:,0,2] - R[:,2,0]) / (4*q0)
-    q3 = (R[:,1,0] - R[:,0,1]) / (4*q0)
-    return np.squeeze(np.array([q0,q1,q2,q3]).transpose(1,0))
+    Q[...,0] = torch.sqrt(1 + R[...,0,0] + R[...,1,1] + R[...,2,2]) / 2
+    Q[...,1] = (R[...,2,1] - R[...,1,2]) / (4*Q[...,0])
+    Q[...,2] = (R[...,0,2] - R[...,2,0]) / (4*Q[...,0])
+    Q[...,3] = (R[...,1,0] - R[...,0,1]) / (4*Q[...,0])
+    return Q
+
+def gram_schmidt_mapping(x: torch.Tensor) -> torch.Tensor:
+    """Gram Schmidt mapping
+    
+    Args:
+        x (torch.Tensor): input tensor of shape (Nbatch, N, 4)
+        
+    Returns:
+        torch.Tensor: output tensor of shape (Nbatch, N, 3, 3)
+    """
+
+    B = get_rotation_matrix_from_quaternion(x)
+    B = B[..., :3]
+
+    b1 = torch.nn.functional.normalize(B[..., 0], p=2, dim=-1)
+    b2 = torch.nn.functional.normalize(B[..., 1] - torch.einsum('ij,ijk->ijk', torch.einsum('ijk,ijk->ij',b1,B[..., 1]),b1), p=2, dim=-1)
+    b3 = torch.linalg.cross(b1, b2)
+
+    return torch.stack([b1, b2, b3], dim=2).mT.squeeze(-1)
