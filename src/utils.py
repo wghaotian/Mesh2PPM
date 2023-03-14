@@ -12,7 +12,7 @@ from tensorboardX import SummaryWriter
 
 from src.blender_helpers import Ear
 from src.math_helpers import hausdorff_dist, angular_distance_of_normal_vectors_of_the_quaternions
-from src.losses import CoVWeightingLoss, LinearCombinedLoss, QuatHyperLoss
+from src.losses import CoVWeightingLoss, LinearCombinedLoss, QuatHyperLoss, GeodesicLoss6D
 from src.model import ConvNeXt, ResNet, SwinTransformerV2
 
 def normalize_batch(batch: torch.Tensor, ppm_params_labels: list) -> torch.Tensor:
@@ -494,7 +494,11 @@ def initialize_loss(config: dict, device: torch.device) -> torch.nn.Module:
 
     elif config['loss']['type'] == 'mse':
         loss = torch.functional.F.mse_loss
-
+    elif config['loss']['type'] == 'GeodesicLoss6D':
+        loss = GeodesicLoss6D(device,
+                    config['ppm_params_to_estimate'],
+                    'huber',
+                    'quat_hyper')
     else:
         raise NotImplementedError(f'Loss function {config["loss"]["type"]} is not implemented')
 
@@ -516,10 +520,8 @@ def initialize_model(device, config: dict, load_weights:bool=False) -> tuple:
     csv_file = f'resources/{config["model"]["params"]["estimate_params"]}.csv'
     num_ppm_params = len(read_csv(csv_file, header=None).values)
 
-    if model_type == 'sonicom_cnn3_zhou2021':
-        model = ResNet(config['model']['params'])
-    elif model_type == 'resnet':
-        model = ResNet(config['model']['params'])
+    if model_type in ['resnet', 'sonicom_cnn3_zhou2021']:
+        model = ResNet(config)
     elif 'convnext' in model_type:
         if model_type == 'convnext-t':
             model = ConvNeXt(

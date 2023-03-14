@@ -1,8 +1,7 @@
 r""" Loss functions for the PPM model."""
-import warnings
 import torch
 
-from src.math_helpers import angular_distance_of_normal_vectors_of_the_quaternions, quaternion_norm
+from src.math_helpers import angular_distance_of_normal_vectors_of_the_quaternions, quaternion_norm, gram_schmidt_mapping
 
 class QuatGeoLoss(torch.nn.Module):
     r"""Geodesic quaternion-based loss function.
@@ -390,3 +389,63 @@ class LinearCombinedLoss(BaseLoss):
     def forward(self, pred, target):
         return sum([loss['loss'](pred[:, loss['idx']], target[:, loss['idx']]) for loss in self.losses])
     
+
+class GeodesicLoss6D(torch.nn.Module):
+    def __init__(self, device, ppm_params_labels, geometric_loss_type, quaternion_loss_type, eps=1e-7):
+        super().__init__()
+
+        self.ppm_params_labels = ppm_params_labels
+        location_idx = [i for i, s in enumerate(ppm_params_labels) if 'Location' in s]
+        scale_idx = [i for i, s in enumerate(ppm_params_labels) if 'Scale' in s]
+        shape_key_idx = [i for i, s in enumerate(ppm_params_labels) if 'Shape_key' in s]
+        self.rotation_idx = [i for i, s in enumerate(ppm_params_labels) if 'Rotation' in s]
+
+        self.losses = []
+
+        if len(location_idx) > 0:
+            loss = {}
+            loss['idx'] = location_idx
+            if geometric_loss_type == 'huber':
+                loss['loss'] = torch.nn.HuberLoss()
+            elif geometric_loss_type == 'mse':
+                loss['loss'] = torch.nn.MSELoss()
+            else:
+                raise NotImplementedError(f'loss_fn_type {geometric_loss_type} is not implemented!')
+            self.losses.append(loss)
+
+        if len(scale_idx) > 0:
+            loss = {}
+            loss['idx'] = scale_idx
+            if geometric_loss_type == 'huber':
+                loss['loss'] = torch.nn.HuberLoss()
+            elif geometric_loss_type == 'mse':
+                loss['loss'] = torch.nn.MSELoss()
+            else:
+                raise NotImplementedError(f'loss_fn_type {geometric_loss_type} is not implemented!')
+            self.losses.append(loss)
+
+        if len(shape_key_idx) > 0:
+            loss = {}
+            loss['idx'] = shape_key_idx
+            if geometric_loss_type == 'huber':
+                loss['loss'] = torch.nn.HuberLoss()
+            elif geometric_loss_type == 'mse':
+                loss['loss'] = torch.nn.MSELoss()
+            else:
+                raise NotImplementedError(f'loss_fn_type {geometric_loss_type} is not implemented!')
+            self.losses.append(loss)
+        self.eps = eps
+
+    def forward(self, pred, target):
+        target_rot_mat = gram_schmidt_mapping(torch.reshape(target[:, self.rotation_idx], (target[:, self.rotation_idx].shape[0],-1,4,)))
+        pred_rot_mat = torch.reshape(pred[:, len(self.ppm_params_labels)-len(self.rotation_idx):], (pred[:, len(self.ppm_params_labels)-len(self.rotation_idx):].shape[0],-1,3,2))
+        pred_rot_mat = torch.cat((pred_rot_mat, torch.linalg.cross(pred_rot_mat[...,0], pred_rot_mat[...,1]).unsqueeze(-1).to(pred_rot_mat.device)), dim=3)
+
+        m = torch.einsum('bijk,bijk->bikj', pred_rot_mat, target_rot_mat)
+        
+        cos = (  m[...,0,0] + m[...,1,1] + m[...,2,2] - 1 )/2        
+        theta = torch.acos(torch.clamp(cos, -1+self.eps, 1-self.eps))
+         
+        rot_loss = torch.mean(theta)
+
+        return sum([loss['loss'](pred[:, loss['idx']], target[:, loss['idx']]) for loss in self.losses])

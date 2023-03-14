@@ -6,6 +6,7 @@ import torch.utils.checkpoint as checkpoint
 from timm.models.layers import trunc_normal_, DropPath, to_2tuple
 import numpy as np
 from pandas import read_csv
+from src.math_helpers import get_rotation_matrix_from_quaternion, get_quaternion_from_rotation_matrix, gram_schmidt_mapping
 
 class ResidualBlock(nn.Module):
     r"""Residual Block
@@ -89,48 +90,58 @@ class ResNet(nn.Module):
     (w/ images instead of voxelised ear meshes)
     """
 
-    def __init__(self,cnn3_args, head_init_scale=1.):
+    def __init__(self, config, head_init_scale=1.):
         super().__init__()
-
-        csv_file = f'resources/{cnn3_args["estimate_params"]}.csv'
-        num_ppm_params = len(read_csv(csv_file, header=None).values)
+        ppm_params_labels = config['ppm_params_to_estimate']
+        self.num_ppm_params = len(ppm_params_labels)
+        
+        if config['loss']['type'] == 'GeodesicLoss6D':
+            self.transform_quaternions = True
+            self.rotation_idx = [i for i, s in enumerate(ppm_params_labels) if 'Rotation' in s]
+            self.not_rotation_idx = [i for i, s in enumerate(ppm_params_labels) if 'Rotation' not in s]
+        else:
+            self.transform_quaternions = False
 
         # D = img_size
         # num_chan x D/2 x D/2
         self.block1 = ResidualBlock(
-                in_channels=cnn3_args['num_in_chan'],
-                out_channels=cnn3_args['num_chan'],
-                kernel_size=cnn3_args['kernel_size']
+                in_channels=config["model"]["params"]['num_in_chan'],
+                out_channels=config["model"]["params"]['num_chan'],
+                kernel_size=config["model"]["params"]['kernel_size']
             )
         # num_chan*2 x D/4 x D/4
         self.block2 = ResidualBlock(
-                in_channels=cnn3_args['num_chan'],
-                out_channels=cnn3_args['num_chan']*2,
-                kernel_size=cnn3_args['kernel_size']
+                in_channels=config["model"]["params"]['num_chan'],
+                out_channels=config["model"]["params"]['num_chan']*2,
+                kernel_size=config["model"]["params"]['kernel_size']
             )
         # num_chan*4 x D/8 x D/8
         self.block3 = ResidualBlock(
-                in_channels=cnn3_args['num_chan']*2,
-                out_channels=cnn3_args['num_chan']*4,
-                kernel_size=cnn3_args['kernel_size']
+                in_channels=config["model"]["params"]['num_chan']*2,
+                out_channels=config["model"]["params"]['num_chan']*4,
+                kernel_size=config["model"]["params"]['kernel_size']
             )
         # num_chan*16 x D/16 x D/16
         self.block4 = ResidualBlock(
-                in_channels=cnn3_args['num_chan']*4,
-                out_channels=cnn3_args['num_chan']*16,
-                kernel_size=cnn3_args['kernel_size']
+                in_channels=config["model"]["params"]['num_chan']*4,
+                out_channels=config["model"]["params"]['num_chan']*16,
+                kernel_size=config["model"]["params"]['kernel_size']
             )
 
         # num_chan*16 x 1 x 1
         self.avg = nn.AdaptiveAvgPool2d(1)
 
-        # num_ppm_params
-        self.fc = nn.Linear(in_features=cnn3_args['num_chan']*16, out_features=num_ppm_params)
 
-        if cnn3_args['init_weights']:
+        if self.transform_quaternions:
+            self.fc = nn.Linear(in_features=config["model"]["params"]['num_chan']*16, out_features=len(self.not_rotation_idx)+len(self.rotation_idx)//4*6)
+        else:
+            self.fc = nn.Linear(in_features=config["model"]["params"]['num_chan']*16, out_features=self.num_ppm_params)
+
+        if config["model"]["params"]['init_weights']:
             self.apply(self._init_weights)
             self.fc.weight.data.mul_(head_init_scale)
             self.fc.bias.data.mul_(head_init_scale)
+
 
 
     def _init_weights(self, m):
@@ -141,7 +152,6 @@ class ResNet(nn.Module):
 
     def forward(self, x):
         r"""Forward pass of the network"""
-
         x = self.block1(x)
         x = self.block2(x)
         x = self.block3(x)
@@ -151,6 +161,14 @@ class ResNet(nn.Module):
 
         x = torch.flatten(x, start_dim=1, end_dim=-1)
         x = self.fc(x)
+
+        if self.transform_quaternions:
+            x_rotation = torch.reshape(gram_schmidt_mapping(torch.reshape(x[:, self.rotation_idx], (x[:, self.rotation_idx].shape[0],-1,4,)))[...,:2], (x[:, self.rotation_idx].shape[0],-1,))
+
+            return torch.cat((x[:, self.not_rotation_idx], x_rotation), dim=1)
+
+            
+
 
         return x
 
