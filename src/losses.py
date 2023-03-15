@@ -391,8 +391,10 @@ class LinearCombinedLoss(BaseLoss):
     
 
 class GeodesicLoss6D(torch.nn.Module):
-    def __init__(self, device, ppm_params_labels, geometric_loss_type, quaternion_loss_type, eps=1e-7):
+    def __init__(self, device, ppm_params_labels, geometric_loss_type, eps=1e-7):
         super().__init__()
+
+        self.device = device
 
         self.ppm_params_labels = ppm_params_labels
         location_idx = [i for i, s in enumerate(ppm_params_labels) if 'Location' in s]
@@ -400,11 +402,17 @@ class GeodesicLoss6D(torch.nn.Module):
         shape_key_idx = [i for i, s in enumerate(ppm_params_labels) if 'Shape_key' in s]
         self.rotation_idx = [i for i, s in enumerate(ppm_params_labels) if 'Rotation' in s]
 
+        ppm_params_labels_without_rotation = [label for label in ppm_params_labels if 'Rotation' not in label]
+        location_idx_without_rotation = [i for i, s in enumerate(ppm_params_labels_without_rotation) if 'Location' in s]
+        scale_idx_without_rotation = [i for i, s in enumerate(ppm_params_labels_without_rotation) if 'Scale' in s]
+        shape_key_idx_without_rotation = [i for i, s in enumerate(ppm_params_labels_without_rotation) if 'Shape_key' in s]
+        
         self.losses = []
 
         if len(location_idx) > 0:
             loss = {}
             loss['idx'] = location_idx
+            loss['idx_without_rotation'] = location_idx_without_rotation
             if geometric_loss_type == 'huber':
                 loss['loss'] = torch.nn.HuberLoss()
             elif geometric_loss_type == 'mse':
@@ -416,6 +424,7 @@ class GeodesicLoss6D(torch.nn.Module):
         if len(scale_idx) > 0:
             loss = {}
             loss['idx'] = scale_idx
+            loss['idx_without_rotation'] = scale_idx_without_rotation
             if geometric_loss_type == 'huber':
                 loss['loss'] = torch.nn.HuberLoss()
             elif geometric_loss_type == 'mse':
@@ -427,6 +436,7 @@ class GeodesicLoss6D(torch.nn.Module):
         if len(shape_key_idx) > 0:
             loss = {}
             loss['idx'] = shape_key_idx
+            loss['idx_without_rotation'] = shape_key_idx_without_rotation
             if geometric_loss_type == 'huber':
                 loss['loss'] = torch.nn.HuberLoss()
             elif geometric_loss_type == 'mse':
@@ -437,15 +447,21 @@ class GeodesicLoss6D(torch.nn.Module):
         self.eps = eps
 
     def forward(self, pred, target):
+
+        target = target.to(self.device)
+
         target_rot_mat = gram_schmidt_mapping(torch.reshape(target[:, self.rotation_idx], (target[:, self.rotation_idx].shape[0],-1,4,)))
         pred_rot_mat = torch.reshape(pred[:, len(self.ppm_params_labels)-len(self.rotation_idx):], (pred[:, len(self.ppm_params_labels)-len(self.rotation_idx):].shape[0],-1,3,2))
         pred_rot_mat = torch.cat((pred_rot_mat, torch.linalg.cross(pred_rot_mat[...,0], pred_rot_mat[...,1]).unsqueeze(-1).to(pred_rot_mat.device)), dim=3)
 
         m = torch.einsum('bijk,bijk->bikj', pred_rot_mat, target_rot_mat)
-        
+
         cos = (  m[...,0,0] + m[...,1,1] + m[...,2,2] - 1 )/2        
         theta = torch.acos(torch.clamp(cos, -1+self.eps, 1-self.eps))
-         
-        rot_loss = torch.mean(theta)
 
-        return sum([loss['loss'](pred[:, loss['idx']], target[:, loss['idx']]) for loss in self.losses])
+        loss = torch.mean(theta) / torch.pi
+
+        if len(self.losses) > 1:
+            loss += sum([loss['loss'](pred[:, loss['idx_without_rotation']], target[:, loss['idx']]) for loss in self.losses])
+
+        return loss

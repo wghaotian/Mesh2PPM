@@ -497,8 +497,7 @@ def initialize_loss(config: dict, device: torch.device) -> torch.nn.Module:
     elif config['loss']['type'] == 'GeodesicLoss6D':
         loss = GeodesicLoss6D(device,
                     config['ppm_params_to_estimate'],
-                    'huber',
-                    'quat_hyper')
+                    'huber',)
     else:
         raise NotImplementedError(f'Loss function {config["loss"]["type"]} is not implemented')
 
