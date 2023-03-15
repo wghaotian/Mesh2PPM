@@ -419,6 +419,30 @@ def load_config(config_path: str) -> dict:
 
     return config
 
+def initialize_scheduler(
+    optimizer: torch.optim.Optimizer,
+    config: dict,
+    start_epoch:int=0) -> torch.optim.lr_scheduler:
+    r"""Initialize scheduler
+
+    Args:
+        config (dict): config
+        optimizer (torch.optim.Optimizer): optimizer
+
+    Returns:
+        torch.optim.lr_scheduler: scheduler
+    """
+
+    scheduler_type = config['scheduler']['type'].lower()
+    if scheduler_type == 'steplr':
+        scheduler = torch.optim.lr_scheduler.StepLR(optimizer,**config['scheduler']['params'])
+    else:
+        raise NotImplementedError(f'scheduler {scheduler_type} is not implemented')
+
+    if start_epoch > 0:
+        scheduler.last_epoch = start_epoch - 1
+
+    return scheduler
 
 def initialize_optimizer(
     model: nn.Module,
@@ -437,7 +461,7 @@ def initialize_optimizer(
     optizer_type = config['optimizer']['type'].lower()
     if optizer_type == 'adam':
         optimizer = torch.optim.Adam(model.parameters(),**config['optimizer']['params'])
-    if optizer_type == 'adamw':
+    elif optizer_type == 'adamw':
         optimizer = torch.optim.AdamW(model.parameters(),**config['optimizer']['params'])
     elif optizer_type == 'sgd':
         optimizer = torch.optim.SGD(model.parameters(),**config['optimizer']['params'])

@@ -12,7 +12,7 @@ from tqdm import tqdm
 from src.dataset import Mesh2PPMDataset
 from src.utils import save_model, load_config, initialize_model, \
     initialize_optimizer, check_available_device, TensorboardLogger, \
-    calc_hausdorff, initialize_loss, normalize_batch
+    calc_hausdorff, initialize_loss, normalize_batch, initialize_scheduler
 
 
 def main(args):
@@ -38,6 +38,9 @@ def main(args):
     model, start_epoch = initialize_model(device, config, load_weights=True)
     model.to(device)
     optimizer = initialize_optimizer(model, config, start_epoch)
+
+    if 'scheduler' in config.keys():
+        scheduler = initialize_scheduler(optimizer, config, start_epoch)
 
     logger = TensorboardLogger(config['training']['log_dir'])
 
@@ -167,6 +170,8 @@ def main(args):
                 if 'cov_weighting' in config["loss"]["type"] else None,
         }
         logger.log(config, epoch, metrics_to_log)
+        if 'scheduler' in config.keys():
+            scheduler.step()
 
         save_model(config['training']['model_dir'],
             epoch,
