@@ -102,40 +102,68 @@ class ResNet(nn.Module):
         else:
             self.transform_quaternions = False
 
-        # D = img_size
-        # num_chan x D/2 x D/2
-        self.block1 = ResidualBlock(
-                in_channels=config["model"]["params"]['num_in_chan'],
-                out_channels=config["model"]["params"]['num_chan'],
-                kernel_size=config["model"]["params"]['kernel_size']
-            )
-        # num_chan*2 x D/4 x D/4
-        self.block2 = ResidualBlock(
-                in_channels=config["model"]["params"]['num_chan'],
-                out_channels=config["model"]["params"]['num_chan']*2,
-                kernel_size=config["model"]["params"]['kernel_size']
-            )
-        # num_chan*4 x D/8 x D/8
-        self.block3 = ResidualBlock(
-                in_channels=config["model"]["params"]['num_chan']*2,
-                out_channels=config["model"]["params"]['num_chan']*4,
-                kernel_size=config["model"]["params"]['kernel_size']
-            )
-        # num_chan*16 x D/16 x D/16
-        self.block4 = ResidualBlock(
-                in_channels=config["model"]["params"]['num_chan']*4,
-                out_channels=config["model"]["params"]['num_chan']*16,
-                kernel_size=config["model"]["params"]['kernel_size']
-            )
+        num_blocks = config["model"]["params"]['num_blocks'] if 'num_blocks' in config["model"]["params"].keys() else 4
+        # assert if num_blocks is more than 4
+        if num_blocks > 4:
+            raise ValueError('num_blocks cannot be more than 4')
+        
+
+        self.blocks = nn.ModuleList()
+
+        for i in range(num_blocks):
+            # D = img_size
+            if i == 0:
+                # num_chan x D/2 x D/2
+                self.blocks.append(
+                        ResidualBlock(
+                            in_channels=config["model"]["params"]['num_in_chan'],
+                            out_channels=config["model"]["params"]['num_chan'],
+                            kernel_size=config["model"]["params"]['kernel_size']
+                        )
+                    )
+                fc_in_features = 1
+                
+            elif i == 1:
+                # num_chan*2 x D/4 x D/4
+                self.blocks.append(
+                        ResidualBlock(
+                            in_channels=config["model"]["params"]['num_chan'],
+                            out_channels=config["model"]["params"]['num_chan']*2,
+                            kernel_size=config["model"]["params"]['kernel_size']
+                        )
+                    )
+                fc_in_features = 2
+
+            elif i == 2:
+                # num_chan*4 x D/8 x D/8
+                self.blocks.append(
+                        ResidualBlock(
+                            in_channels=config["model"]["params"]['num_chan']*2,
+                            out_channels=config["model"]["params"]['num_chan']*4,
+                            kernel_size=config["model"]["params"]['kernel_size']
+                        )
+                    )
+                fc_in_features = 4
+
+            elif i == 3:
+                # num_chan*16 x D/16 x D/16
+                self.blocks.append(
+                        ResidualBlock(
+                            in_channels=config["model"]["params"]['num_chan']*4,
+                            out_channels=config["model"]["params"]['num_chan']*16,
+                            kernel_size=config["model"]["params"]['kernel_size']
+                        )
+                    )
+                fc_in_features = 16
 
         # num_chan*16 x 1 x 1
         self.avg = nn.AdaptiveAvgPool2d(1)
 
 
         if self.transform_quaternions:
-            self.fc = nn.Linear(in_features=config["model"]["params"]['num_chan']*16, out_features=len(self.not_rotation_idx)+len(self.rotation_idx)//4*6)
+            self.fc = nn.Linear(in_features=config["model"]["params"]['num_chan']*fc_in_features, out_features=len(self.not_rotation_idx)+len(self.rotation_idx)//4*6)
         else:
-            self.fc = nn.Linear(in_features=config["model"]["params"]['num_chan']*16, out_features=self.num_ppm_params)
+            self.fc = nn.Linear(in_features=config["model"]["params"]['num_chan']*fc_in_features, out_features=self.num_ppm_params)
 
         if config["model"]["params"]['init_weights']:
             self.apply(self._init_weights)
@@ -152,10 +180,8 @@ class ResNet(nn.Module):
 
     def forward(self, x):
         r"""Forward pass of the network"""
-        x = self.block1(x)
-        x = self.block2(x)
-        x = self.block3(x)
-        x = self.block4(x)
+        for block in self.blocks:
+            x = block(x)
 
         x = self.avg(x)
 
@@ -166,9 +192,6 @@ class ResNet(nn.Module):
             x_rotation = torch.reshape(gram_schmidt_mapping(torch.reshape(x[:, self.rotation_idx], (x[:, self.rotation_idx].shape[0],-1,4,)))[...,:2], (x[:, self.rotation_idx].shape[0],-1,))
 
             return torch.cat((x[:, self.not_rotation_idx], x_rotation), dim=1)
-
-            
-
 
         return x
 
