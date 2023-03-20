@@ -37,6 +37,8 @@ def main(args):
 
     model, start_epoch = initialize_model(device, config, load_weights=True)
     model.to(device)
+    if torch.__version__ >= '2.0'and device == torch.device('cuda'):
+        model = torch.compile(model, mode='reduce-overhead')
     optimizer = initialize_optimizer(model, config, start_epoch)
 
     if 'scheduler' in config.keys():
