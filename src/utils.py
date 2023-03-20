@@ -588,6 +588,9 @@ def initialize_model(device, config: dict, load_weights:bool=False) -> tuple:
             in_chans=config['model']['params']['num_in_chan'],
             num_classes=num_ppm_params,
             window_size=8,
+            depths = [2, 6],
+            num_heads = [6, 12],
+
         )
     else:
         raise NotImplementedError(f'model {model_type} is not implemented')

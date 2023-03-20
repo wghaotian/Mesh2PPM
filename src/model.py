@@ -159,6 +159,24 @@ class ResNet(nn.Module):
         # num_chan*16 x 1 x 1
         self.avg = nn.AdaptiveAvgPool2d(1)
 
+        if 'post_block' in config["model"]["params"].keys():
+
+            if config["model"]["params"]['post_block']:
+                
+                self.post_block = nn.Sequential(
+                    nn.Linear(in_features=config["model"]["params"]['num_chan']*fc_in_features, out_features=config["model"]["params"]['num_chan']*fc_in_features),
+                    nn.ELU(),
+                    nn.Linear(in_features=config["model"]["params"]['num_chan']*fc_in_features, out_features=config["model"]["params"]['num_chan']*fc_in_features*2),
+                    nn.ELU(),
+                    nn.Linear(in_features=config["model"]["params"]['num_chan']*fc_in_features*2, out_features=config["model"]["params"]['num_chan']*fc_in_features),
+                    nn.ELU(),
+                )
+                self.use_post_block = True
+            else:
+                self.use_post_block = False
+        else:
+            self.use_post_block = False
+
 
         if self.transform_quaternions:
             self.fc = nn.Linear(in_features=config["model"]["params"]['num_chan']*fc_in_features, out_features=len(self.not_rotation_idx)+len(self.rotation_idx)//4*6)
@@ -186,6 +204,10 @@ class ResNet(nn.Module):
         x = self.avg(x)
 
         x = torch.flatten(x, start_dim=1, end_dim=-1)
+
+        if self.use_post_block:
+            x = self.post_block(x)
+
         x = self.fc(x)
 
         if self.transform_quaternions:
