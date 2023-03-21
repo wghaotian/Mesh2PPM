@@ -436,6 +436,8 @@ def initialize_scheduler(
     scheduler_type = config['scheduler']['type'].lower()
     if scheduler_type == 'steplr':
         scheduler = torch.optim.lr_scheduler.StepLR(optimizer,**config['scheduler']['params'])
+    elif scheduler_type == 'cosineannealinglr':
+        scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer,**config['scheduler']['params'])
     else:
         raise NotImplementedError(f'scheduler {scheduler_type} is not implemented')
 
