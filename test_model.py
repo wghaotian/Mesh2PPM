@@ -11,7 +11,7 @@ from torch.utils.data import DataLoader
 from src.dataset import Mesh2PPMDataset
 from src.math_helpers import angular_distance_of_normal_vectors_of_the_quaternions
 from src.utils import load_config, initialize_model, \
-    initialize_optimizer, check_available_device, calc_hausdorff
+    check_available_device, calc_hausdorff
 
 def main(args):
     r"""Main function."""
@@ -27,12 +27,10 @@ def main(args):
     else:
         device = check_available_device()
 
-    model, start_epoch = initialize_model(device, config, load_weights=True)
+    model, _ = initialize_model(device, config, load_weights=True)
     model.to(device)
     if torch.__version__ >= '2.0'and device == torch.device('cuda'):
         model = torch.compile(model, mode='reduce-overhead')
-    optimizer = initialize_optimizer(model, config, start_epoch)
-
     model.train(False)
 
     params_labels = config['ppm_params_to_estimate']
@@ -100,7 +98,7 @@ def main(args):
             for j, param in enumerate(params_labels):
                 prediction_log[param].append(prediction[0][j].item())
                 target_log[param].append(gr_truth[0][j].item())
-            
+
             for j, param in enumerate(params_labels_not_rotation):
                 absolute_error_log[param].append(abs(prediction[0][j].item()-gr_truth[0][j].item()))
 
