@@ -589,9 +589,9 @@ def initialize_model(device, config: dict, load_weights:bool=False) -> tuple:
             img_size=256,
             in_chans=config['model']['params']['num_in_chan'],
             num_classes=num_ppm_params,
-            window_size=8,
-            depths = [2, 6],
-            num_heads = [6, 12],
+            window_size=config['model']['params']['window_size'],
+            depths = [2, 6, 2],
+            num_heads = [32, 64, 128],
 
         )
     else:
