@@ -103,28 +103,21 @@ class Bone():
             else:
                 
                 self.pose_bone_location_mod[axis_idx] += float(val)
+                # transform pose_bone.matrix to world coordinates
+                mtx_world = obj.matrix_world @ pose_bone.matrix
 
-                if axis=='Z':
+                # decompose world matrix
+                vec_world_location, vec_world_rotation, vec_world_scale = mtx_world.decompose()
 
-                    # transform pose_bone.matrix to world coordinates
-                    mtx_world = obj.matrix_world @ pose_bone.matrix
+                # change location in world coordinates
+                vec_world_location_mod = vec_world_location.copy()
+                vec_world_location_mod = vec_world_location_mod + self.pose_bone_location_mod
 
-                    # decompose world matrix
-                    vec_world_location, vec_world_rotation, vec_world_scale = mtx_world.decompose()
+                # compose new world matrix
+                mtx_world_mod = Matrix.LocRotScale(vec_world_location_mod, vec_world_rotation, vec_world_scale)
 
-                    # change location in world coordinates
-                    vec_world_location_mod = vec_world_location.copy()
-                    vec_world_location_mod = vec_world_location_mod + self.pose_bone_location_mod
-
-                    # compose new world matrix
-                    mtx_world_mod = Matrix.LocRotScale(vec_world_location_mod, vec_world_rotation, vec_world_scale)
-
-                    # transform modified world matrix back to pose matrix
-                    pose_bone.matrix = obj.matrix_world.inverted() @ mtx_world_mod
-
-                    # # translate object to compensate for change in pose_bone.location
-                    # T = Matrix.Translation(self.pose_bone_location_ini-pose_bone.location)
-                    # obj.matrix_world = obj.matrix_world @ T
+                # transform modified world matrix back to pose matrix
+                pose_bone.matrix = obj.matrix_world.inverted() @ mtx_world_mod
         else:
             
             pose_bone.location[axis_idx] += float(val)

@@ -84,6 +84,9 @@ def create_ppm_params(
                         params[param_label] = ppm_params_default[i] + rng.uniform(-2, 2)
                     elif dataset == 'd':
                         params[param_label] = ppm_params_default[i] + rng.uniform(-1, 1)
+                    elif dataset == 'e':
+                        params[param_label] = ppm_params_default[i] + rng.uniform(-5, 5)
+
 
                 elif 'Scale' in param_label:
                     if dataset == 'a':
@@ -277,7 +280,8 @@ class DataGenerator(Dataset):
             return {
                 'ppm_params': self.ppm_params[idx]
             }
-
+            
+            
         ear = Ear()
         ear.set_ppm_params(self.ppm_params[idx])
 
@@ -298,6 +302,7 @@ class DataGenerator(Dataset):
             img_path, depth_path = ear.render(arg_res=self.resolution)
             img = ear.get_image(img_path)
             depth = ear.get_depth(depth_path)
+
 
         if self.write_to_disk:
 
@@ -330,6 +335,8 @@ class DataGenerator(Dataset):
                 f'point_cloud_{random_id}.npy'),
                 point_cloud.astype(np.float32)
             )
+
+
 
         return {
             'img': img,
