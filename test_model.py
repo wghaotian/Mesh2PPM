@@ -166,19 +166,19 @@ def main(args):
     # set PPM parameters to recreate best and worst ears (target and predicted)
     target_ppm_params_full_best = target_df.loc[best_idx].drop('fileID',axis=1).to_dict('list')
     target_ppm_params_full_best = {str(key): value[0] for key, value in target_ppm_params_full_best.items()}
-    mesh_target_best = target_ear_best.set_ppm_params(target_ppm_params_full_best)
+    target_ear_best.set_ppm_params(target_ppm_params_full_best)
 
     target_ppm_params_full_worst = target_df.iloc[worst_idx].drop('fileID',axis=1).to_dict('list')
     target_ppm_params_full_worst = {str(key): value[0] for key, value in target_ppm_params_full_worst.items()}
-    mesh_target_worst = target_ear_worst.set_ppm_params(target_ppm_params_full_worst)
+    target_ear_worst.set_ppm_params(target_ppm_params_full_worst)
 
     predicted_ppm_params_full_best = pred_df.iloc[best_idx].drop('fileID',axis=1).to_dict('list')
     predicted_ppm_params_full_best = {str(key): value[0] for key, value in predicted_ppm_params_full_best.items()}
-    mesh_prediction_best = predicted_ear_best.set_ppm_params(predicted_ppm_params_full_best)
+    predicted_ear_best.set_ppm_params(predicted_ppm_params_full_best)
 
     predicted_ppm_params_full_worst = pred_df.iloc[worst_idx].drop('fileID',axis=1).to_dict('list')
     predicted_ppm_params_full_worst = {str(key): value[0] for key, value in predicted_ppm_params_full_worst.items()}
-    mesh_prediction_worst = predicted_ear_best.set_ppm_params(predicted_ppm_params_full_worst)
+    predicted_ear_worst.set_ppm_params(predicted_ppm_params_full_worst)
 
     if not os.path.exists(args[2]):
         os.makedirs(args[2])
