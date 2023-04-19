@@ -12,6 +12,7 @@ from src.dataset import Mesh2PPMDataset
 from src.math_helpers import angular_distance_of_normal_vectors_of_the_quaternions
 from src.utils import load_config, initialize_model, \
     check_available_device, calc_hausdorff
+from src.blender_helpers import Ear
 
 def main(args):
     r"""Main function."""
@@ -150,12 +151,38 @@ def main(args):
 
     absolute_error_df['best'] = False
     absolute_error_df.loc[absolute_error_df_min_logical.sum(axis=1).idxmax(axis=0),'best'] = True
+    best_idx = np.where(absolute_error_df['best']==True)
 
     absolute_error_df['worst'] = False
     absolute_error_df.loc[absolute_error_df_max_logical.sum(axis=1).idxmax(axis=0),'worst'] = True
+    worst_idx = np.where(absolute_error_df['worst']==True)
+
+    target_ear_best = Ear()
+    target_ear_worst = Ear()
+
+    predicted_ear_best = Ear()
+    predicted_ear_worst = Ear()
+
+    # set PPM parameters to recreate best and worst ears (target and predicted)
+    target_ppm_params_full_best = target_df.loc[best_idx].drop('fileID',axis=1).to_dict('list')
+    target_ppm_params_full_best = {str(key): value[0] for key, value in target_ppm_params_full_best.items()}
+    mesh_target_best = target_ear_best.set_ppm_params(target_ppm_params_full_best)
+
+    target_ppm_params_full_worst = target_df.iloc[worst_idx].drop('fileID',axis=1).to_dict('list')
+    target_ppm_params_full_worst = {str(key): value[0] for key, value in target_ppm_params_full_worst.items()}
+    mesh_target_worst = target_ear_worst.set_ppm_params(target_ppm_params_full_worst)
+
+    predicted_ppm_params_full_best = pred_df.iloc[best_idx].drop('fileID',axis=1).to_dict('list')
+    predicted_ppm_params_full_best = {str(key): value[0] for key, value in predicted_ppm_params_full_best.items()}
+    mesh_prediction_best = predicted_ear_best.set_ppm_params(predicted_ppm_params_full_best)
+
+    predicted_ppm_params_full_worst = pred_df.iloc[worst_idx].drop('fileID',axis=1).to_dict('list')
+    predicted_ppm_params_full_worst = {str(key): value[0] for key, value in predicted_ppm_params_full_worst.items()}
+    mesh_prediction_worst = predicted_ear_best.set_ppm_params(predicted_ppm_params_full_worst)
 
     if not os.path.exists(args[2]):
         os.makedirs(args[2])
+        os.makedirs(args[2]+'/meshes')
 
     pred_df.to_csv(args[2]+'/prediction.csv', index=False)
     target_df.to_csv(args[2]+'/target.csv', index=False)
@@ -163,6 +190,16 @@ def main(args):
     hausdorff_df.to_csv(args[2]+'/hausdorff.csv', index=False)
     hausdorff_stat_df.to_csv(args[2]+'/hausdorff_stat.csv', index=False)
     quat_error_df.to_csv(args[2]+'/quat_error.csv', index=False)
+
+    mesh_target_best = target_ear_best.export_mesh()
+    mesh_target_worst = target_ear_worst.export_mesh()
+    mesh_prediction_best = predicted_ear_best.export_mesh()
+    mesh_prediction_worst = predicted_ear_worst.export_mesh()
+
+    os.rename(mesh_target_best, args[2]+'/meshes/'+'mesh_target_best.stl')
+    os.rename(mesh_target_worst, args[2]+'/meshes/'+'mesh_target_worst.stl')
+    os.rename(mesh_prediction_best, args[2]+'/meshes/'+'mesh_prediction_best.stl')
+    os.rename(mesh_prediction_worst, args[2]+'/meshes/'+'mesh_prediction_worst.stl')
 
 if __name__ == '__main__':
     main(sys.argv)
