@@ -78,7 +78,7 @@ class Bone():
             "-" + point].rotation_quaternion[axis_idx] = float(val)
 
 
-    def location(self, point, axis, val, coordinate_system:str='global'):
+    def location(self, point, axis, val, coordinate_system:str='local'):
 
         obj = bpy.data.objects["Armature"]
         pose_bone = bpy.data.objects["Armature"].pose.bones[self.name + "-" + point]
