@@ -548,6 +548,13 @@ def initialize_model(device, config: dict, load_weights:bool=False) -> tuple:
     if model_type in ['resnet', 'sonicom_cnn3_zhou2021']:
         model = ResNet(config)
     elif 'convnext' in model_type:
+        if model_type == 'convnext-t-small': # small variant as used for Forum Acusticum proceedings paper (Pausch et al., 2023)
+            model = ConvNeXt(
+                in_chans=config['model']['params']['num_in_chan'],
+                num_ppm_params=num_ppm_params,
+                depths=[18,18,36],
+                dims=[32,64,128],
+            )
         if model_type == 'convnext-t':
             model = ConvNeXt(
                 in_chans=config['model']['params']['num_in_chan'],
@@ -583,17 +590,27 @@ def initialize_model(device, config: dict, load_weights:bool=False) -> tuple:
                 depths=[3,3,27,3],
                 dims=[256,512,1024,2048],
             )
-    elif model_type == 'swintransformerv2':
-        model = SwinTransformerV2(
-            device=device,
-            img_size=256,
-            in_chans=config['model']['params']['num_in_chan'],
-            num_classes=num_ppm_params,
-            window_size=config['model']['params']['window_size'],
-            depths = [2, 6, 2],
-            num_heads = [32, 64, 128],
-
-        )
+    elif 'swintransformerv2' in model_type:
+        if model_type == 'swintransformerv2':
+            model = SwinTransformerV2(
+                device=device,
+                img_size=256,
+                in_chans=config['model']['params']['num_in_chan'],
+                num_classes=num_ppm_params,
+                window_size=config['model']['params']['window_size'],
+                depths = [2, 6, 2],
+                num_heads = [96, 192, 384],
+            )
+        elif model_type == 'swintransformerv2-small': # small variant as used for Forum Acusticum proceedings paper (Pausch et al., 2023)
+            model = SwinTransformerV2(
+                device=device,
+                img_size=256,
+                in_chans=config['model']['params']['num_in_chan'],
+                num_classes=num_ppm_params,
+                window_size=config['model']['params']['window_size'],
+                depths = [2, 3, 2],
+                num_heads = [32, 64, 128],
+            )
     else:
         raise NotImplementedError(f'model {model_type} is not implemented')
 
