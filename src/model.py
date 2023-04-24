@@ -303,7 +303,12 @@ class ConvNeXt(nn.Module):
             layer_scale_init_value=1e-6,
             head_init_scale=1.,
         ):
+        if len(depths) != len(dims):
+            raise ValueError("depths and dims must have the same length.")
+        
         super().__init__()
+        
+        self.num_blocks=len(depths)
 
         self.downsample_layers = nn.ModuleList() # stem and 3 intermediate downsampling conv layers
         stem = nn.Sequential(
@@ -311,7 +316,7 @@ class ConvNeXt(nn.Module):
             LayerNorm(dims[0], eps=1e-6, data_format="channels_first")
         )
         self.downsample_layers.append(stem)
-        for i in range(3):
+        for i in range(self.num_blocks-1):
             downsample_layer = nn.Sequential(
                     LayerNorm(dims[i], eps=1e-6, data_format="channels_first"),
                     nn.Conv2d(dims[i], dims[i+1], kernel_size=2, stride=2),
@@ -322,7 +327,7 @@ class ConvNeXt(nn.Module):
         self.stages = nn.ModuleList()
         dp_rates=[x.item() for x in torch.linspace(0, drop_path_rate, sum(depths))]
         cur = 0
-        for i in range(4):
+        for i in range(self.num_blocks):
             stage = nn.Sequential(
                 *[Block(dim=dims[i], drop_path=dp_rates[cur + j],
                 layer_scale_init_value=layer_scale_init_value) for j in range(depths[i])]
@@ -344,7 +349,7 @@ class ConvNeXt(nn.Module):
 
     def forward_features(self, x):
         r"""Forward pass of the model, returning the features"""
-        for i in range(4):
+        for i in range(self.num_blocks):
             x = self.downsample_layers[i](x)
             x = self.stages[i](x)
         return self.norm(x.mean([-2, -1])) # global average pooling, (N, C, H, W) -> (N, C)
