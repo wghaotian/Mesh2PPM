@@ -9,7 +9,7 @@ import toml
 import torch
 import torch.nn as nn
 from tensorboardX import SummaryWriter
-from fvcore.nn import FlopCountAnalysis
+# from fvcore.nn import FlopCountAnalysis
 
 from src.blender_helpers import Ear
 from src.math_helpers import hausdorff_dist, angular_distance_of_normal_vectors_of_the_quaternions
@@ -599,8 +599,8 @@ def initialize_model(device, config: dict, load_weights:bool=False) -> tuple:
                 in_chans=config['model']['params']['num_in_chan'],
                 num_classes=num_ppm_params,
                 window_size=config['model']['params']['window_size'],
-                depths = [2, 6, 2],
-                num_heads = [96, 192, 384],
+                # depths = [2, 6, 2],
+                # num_heads = [96, 192, 384],
             )
         elif model_type == 'swintransformerv2-small': # small variant as used for Forum Acusticum proceedings paper (Pausch et al., 2023)
             model = SwinTransformerV2(
@@ -634,17 +634,17 @@ def initialize_model(device, config: dict, load_weights:bool=False) -> tuple:
     print(f'The model has {sum(p.numel() for p in model.parameters()):,} total parameters')
     print('-'*44)
 
-    print('Model FLOPS: ', FlopCountAnalysis(model[0] 
-                                             if type(model)==tuple 
-                                             else model, 
-                                             torch.zeros((
-                                                        1, 
-                                                        config['model']['params']['num_in_chan'], 
-                                                        256, 
-                                                        256)
-                                                    )
-                                                 ).total()
-                                            )
+    # print('Model FLOPS: ', FlopCountAnalysis(model[0] 
+    #                                          if type(model)==tuple 
+    #                                          else model, 
+    #                                          torch.zeros((
+    #                                                     1, 
+    #                                                     config['model']['params']['num_in_chan'], 
+    #                                                     256, 
+    #                                                     256)
+    #                                                 )
+    #                                              ).total()
+    #                                         )
 
     if load_weights:
         if 'load_model_epoch_weights' in config['training']:
