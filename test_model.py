@@ -159,54 +159,76 @@ def main(args):
     absolute_error_df.loc[absolute_error_df_max_logical.sum(axis=1).idxmax(axis=0),'worst'] = True
     worst_idx = np.where(absolute_error_df['worst']==True)
 
+    if not os.path.exists(args[2]):
+        os.makedirs(args[2])
+        os.makedirs(args[2]+'/meshes')
+        os.makedirs(args[2]+'/img')
+        os.makedirs(args[2]+'/img_depth')
+
     # set PPM parameters to recreate best and worst ears (target and predicted)
     ear = Ear()
     target_ppm_params_full_best = target_df.loc[best_idx].drop('fileID',axis=1).to_dict('list')
     target_ppm_params_full_best = {str(key): value[0] for key, value in target_ppm_params_full_best.items()}
     ear.set_ppm_params(target_ppm_params_full_best)
     mesh_target_best = ear.export_mesh()
+    img_target_best = ear.render(arg_res=256)
     try:
         os.rename(mesh_target_best, args[2]+'/meshes/'+'mesh_target_best.stl')
+        os.rename(img_target_best[0], args[2]+'/img/'+'img_target_best.png')
+        os.rename(img_target_best[1], args[2]+'/img_depth/'+'img_target_best.exr')
     except FileExistsError:
         warnings.warn('mesh_target_best.stl already exists and will be overwritten.')
         os.replace(mesh_target_best, args[2]+'/meshes/'+'mesh_target_best.stl')
+        os.replace(img_target_best[0], args[2]+'/img/'+'img_target_best.png')
+        os.replace(img_target_best[1], args[2]+'/img_depth/'+'img_target_best.exr')
 
     ear = Ear()
     target_ppm_params_full_worst = target_df.iloc[worst_idx].drop('fileID',axis=1).to_dict('list')
     target_ppm_params_full_worst = {str(key): value[0] for key, value in target_ppm_params_full_worst.items()}
     ear.set_ppm_params(target_ppm_params_full_worst)
     mesh_target_worst = ear.export_mesh()
-    try: 
+    img_target_worst = ear.render(arg_res=256)
+    try:
         os.rename(mesh_target_worst, args[2]+'/meshes/'+'mesh_target_worst.stl')
+        os.rename(img_target_worst[0], args[2]+'/img/'+'img_target_worst.png')
+        os.rename(img_target_worst[1], args[2]+'/img_depth/'+'img_target_worst.exr')
     except FileExistsError:
         warnings.warn('mesh_target_worst.stl already exists and will be overwritten.')
         os.replace(mesh_target_worst, args[2]+'/meshes/'+'mesh_target_worst.stl')
+        os.replace(img_target_worst[0], args[2]+'/img/'+'img_target_worst.png')
+        os.replace(img_target_worst[1], args[2]+'/img_depth/'+'img_target_worst.exr')
 
     ear = Ear()
     predicted_ppm_params_full_best = pred_df.iloc[best_idx].drop('fileID',axis=1).to_dict('list')
     predicted_ppm_params_full_best = {str(key): value[0] for key, value in predicted_ppm_params_full_best.items()}
     ear.set_ppm_params(predicted_ppm_params_full_best)
     mesh_prediction_best = ear.export_mesh()
-    try: 
+    img_prediction_best = ear.render(arg_res=256)
+    try:
         os.rename(mesh_prediction_best, args[2]+'/meshes/'+'mesh_prediction_best.stl')
+        os.rename(img_prediction_best[0], args[2]+'/img/'+'img_prediction_best.png')
+        os.rename(img_prediction_best[1], args[2]+'/img_depth/'+'img_prediction_best.exr')
     except FileExistsError:
         warnings.warn('mesh_prediction_best.stl already exists and will be overwritten.')
         os.replace(mesh_prediction_best, args[2]+'/meshes/'+'mesh_prediction_best.stl')
+        os.replace(img_prediction_best[0], args[2]+'/img/'+'img_prediction_best.png')
+        os.replace(img_prediction_best[1], args[2]+'/img_depth/'+'img_prediction_best.exr')
 
     ear = Ear()
     predicted_ppm_params_full_worst = pred_df.iloc[worst_idx].drop('fileID',axis=1).to_dict('list')
     predicted_ppm_params_full_worst = {str(key): value[0] for key, value in predicted_ppm_params_full_worst.items()}
     ear.set_ppm_params(predicted_ppm_params_full_worst)
     mesh_prediction_worst = ear.export_mesh()
-    try: 
+    img_prediction_worst = ear.render(arg_res=256)
+    try:
         os.rename(mesh_prediction_worst, args[2]+'/meshes/'+'mesh_prediction_worst.stl')
+        os.rename(img_prediction_worst[0], args[2]+'/img/'+'img_prediction_worst.png')
+        os.rename(img_prediction_worst[1], args[2]+'/img_depth/'+'img_prediction_worst.exr')
     except FileExistsError:
         warnings.warn('mesh_prediction_worst.stl already exists and will be overwritten.')
         os.replace(mesh_prediction_worst, args[2]+'/meshes/'+'mesh_prediction_worst.stl')
-
-    if not os.path.exists(args[2]):
-        os.makedirs(args[2])
-        os.makedirs(args[2]+'/meshes')
+        os.replace(img_prediction_worst[0], args[2]+'/img/'+'img_prediction_worst.png')
+        os.replace(img_prediction_worst[1], args[2]+'/img_depth/'+'img_prediction_worst.exr')
 
     pred_df.to_csv(args[2]+'/prediction.csv', index=False)
     target_df.to_csv(args[2]+'/target.csv', index=False)
