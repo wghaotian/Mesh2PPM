@@ -30,8 +30,8 @@ def hausdorff_dist(
     
     """
 
-    if np.all(prediction == target):
-        return np.asarray(0.0, dtype=np.float32)
+    # if np.all(prediction == target):
+    #     return np.asarray(0.0, dtype=np.float32)
 
     if htype == 'dir':
         dist = np.asarray(directed_hausdorff(prediction, target)[0], dtype=np.float32)
@@ -46,9 +46,8 @@ def hausdorff_dist(
 
         dist = torch.zeros(prediction.shape[0], dtype=torch.float32)
         for idx_pred in range(dist.shape[0]):
-            dist_min_direction_1 = torch.min(torch.linalg.norm(prediction[idx_pred]-target, axis=1))
-            dist_min_direction_2 = torch.min(torch.linalg.norm(target-prediction[idx_pred], axis=1))
-            dist[idx_pred] = torch.max(dist_min_direction_1, dist_min_direction_2)
+            dist_min = torch.min(torch.linalg.norm(prediction[idx_pred]-target, axis=1))
+            dist[idx_pred] = torch.max(dist_min)
     else:
         raise NotImplementedError(f'htype {htype} is not implemented!')
 
