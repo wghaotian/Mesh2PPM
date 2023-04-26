@@ -40,14 +40,15 @@ def hausdorff_dist(
                             directed_hausdorff(target, prediction)[0]), dtype=np.float32)
     elif htype == 'point':
         if isinstance(prediction, np.ndarray):
-            prediction = torch.from_numpy(prediction)
+            prediction = torch.from_numpy(prediction).to(device)
         if isinstance(target, np.ndarray):
-            target = torch.from_numpy(target)
+            target = torch.from_numpy(target).to(device)
 
         dist = torch.zeros(prediction.shape[0], dtype=torch.float32)
         for idx_pred in range(dist.shape[0]):
-            dist_min = torch.linalg.norm(prediction[idx_pred].to(device)-target.to(device), axis=1)
-            dist[idx_pred] = torch.min(dist_min)
+            dist_min_direction_1 = torch.min(torch.linalg.norm(prediction[idx_pred]-target, axis=1))
+            dist_min_direction_2 = torch.min(torch.linalg.norm(target-prediction[idx_pred], axis=1))
+            dist[idx_pred] = torch.max(dist_min_direction_1, dist_min_direction_2)
     else:
         raise NotImplementedError(f'htype {htype} is not implemented!')
 
