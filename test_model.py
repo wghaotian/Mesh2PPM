@@ -76,6 +76,7 @@ def main(args):
             'Mean': [],
             'Std': [],
             'Mdn': [],
+            'Generalised': [],
     }
 
     quat_error_log = {
@@ -106,6 +107,7 @@ def main(args):
                 absolute_error_log[param].append(abs(prediction[0][j].item()-gr_truth[0][j].item()))
 
             pt_hausdorff = calc_hausdorff(config, batch, prediction, 'point')[0]
+            hausdorff_gen = calc_hausdorff(config, batch, prediction, 'gen')[0]
 
             if i == 0:
                 for point_i, point in enumerate(pt_hausdorff):
@@ -120,6 +122,7 @@ def main(args):
             hausdorff_stat["Mean"].append(np.mean(pt_hausdorff))
             hausdorff_stat["Std"].append(np.std(pt_hausdorff))
             hausdorff_stat["Mdn"].append(np.median(pt_hausdorff))
+            hausdorff_stat["Generalised"].append(hausdorff_gen)
 
             quat_error = np.rad2deg(
                 angular_distance_of_normal_vectors_of_the_quaternions(
@@ -166,9 +169,9 @@ def main(args):
         os.makedirs(args[2]+'/img_depth')
 
     # set PPM parameters to recreate best and worst ears (target and predicted)
-    ear = Ear()
     target_ppm_params_full_best = target_df.loc[best_idx].drop('fileID',axis=1).to_dict('list')
     target_ppm_params_full_best = {str(key): value[0] for key, value in target_ppm_params_full_best.items()}
+    ear = Ear()
     ear.set_ppm_params(target_ppm_params_full_best)
     mesh_target_best = ear.export_mesh()
     img_target_best = ear.render(arg_res=256)
