@@ -13,6 +13,7 @@ import torch
 from torchvision import transforms
 import matplotlib.pyplot as plt
 import bpy
+import bmesh
 import mathutils
 from mathutils import Vector, Matrix, Quaternion, Euler
 os.environ["OPENCV_IO_ENABLE_OPENEXR"]="1"
@@ -217,38 +218,36 @@ class Ear:
 
     def get_pc(self) -> np.ndarray:
         """Get point cloud from blender"""
+        self.select('ARI_PPM_v1', True)
 
-        # get the updated mesh data
-        # self.select('Armature', True)
-        # bpy.ops.object.mode_set(mode='POSE')
-        # self.select('Armature', False)
-        # self.select('ARI_PPM_v1', True)
-        # put object in edit mode
-        # bpy.ops.object.posemode_toggle()
+        if bpy.ops.object.mode_set.poll():
+            bpy.ops.object.mode_set(mode='OBJECT')
 
+        context = bpy.context
+        context.window.cursor_set('WAIT')
+        obs = context.selected_objects
 
+        depsgraph = context.evaluated_depsgraph_get()
+        bm = bmesh.new()
 
-        # mesh = bpy.data.objects["ARI_PPM_v1"].data
-        # bm = bmesh.new()
-        # bm.from_mesh(mesh)
-        # bmesh.ops.triangulate(bm, faces=bm.faces)
-        # bpy.ops.object.mode_set(mode='OBJECT')
-        # bm.to_mesh(mesh)
-        # bm.free()
+        for ob in obs:
+            ob_eval = ob.evaluated_get(depsgraph)
 
-        # # get the vertices
-        # vertices = [v.co for v in mesh.vertices]
-        # self.select('Armature', False)
+            try:
+                me = ob_eval.to_mesh()
+            except RuntimeError:
+                continue
 
+            me.transform(ob.matrix_world)
+            bm.from_mesh(me)
+            ob_eval.to_mesh_clear()
 
-        # # return vertices
-        # return np.array(vertices)
+        # save mesh
+        mesh = np.array([vert.co for vert in bm.verts])
 
-        cloud = PyntCloud.from_file(self.export_pc())
-        cloud = cloud.points.values
+        bm.free()
 
-
-        return cloud.astype(np.float32)
+        return mesh
 
     def export_pc(self):
         """Export point cloud from blender"""

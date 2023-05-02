@@ -37,8 +37,10 @@
             "console": "integratedTerminal",
             "justMyCode": true,
             "args": [
-                "-t", "/home/felixperfler/ISF/Mesh2PPM/data100/test/img",
-                "-o", "out.csv"
+                "-t", "/home/felixperfler/ISF/Mesh2PPM/data1/test/img",
+                "-o", "out.csv",
+                "-m", "model",
+                "-p", "PPM_params_location",
             ]
         },
     ]
