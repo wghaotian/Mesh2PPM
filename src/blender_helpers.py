@@ -218,36 +218,42 @@ class Ear:
 
     def get_pc(self) -> np.ndarray:
         """Get point cloud from blender"""
-        self.select('ARI_PPM_v1', True)
+        # self.select('ARI_PPM_v1', True)
 
-        if bpy.ops.object.mode_set.poll():
-            bpy.ops.object.mode_set(mode='OBJECT')
+        # if bpy.ops.object.mode_set.poll():
+        #     bpy.ops.object.mode_set(mode='OBJECT')
 
-        context = bpy.context
-        context.window.cursor_set('WAIT')
-        obs = context.selected_objects
+        # context = bpy.context
+        # context.window.cursor_set('WAIT')
+        # obs = context.selected_objects
 
-        depsgraph = context.evaluated_depsgraph_get()
-        bm = bmesh.new()
+        # depsgraph = context.evaluated_depsgraph_get()
+        # bm = bmesh.new()
 
-        for ob in obs:
-            ob_eval = ob.evaluated_get(depsgraph)
+        # for ob in obs:
+        #     ob_eval = ob.evaluated_get(depsgraph)
 
-            try:
-                me = ob_eval.to_mesh()
-            except RuntimeError:
-                continue
+        #     try:
+        #         me = ob_eval.to_mesh()
+        #     except RuntimeError:
+        #         continue
 
-            me.transform(ob.matrix_world)
-            bm.from_mesh(me)
-            ob_eval.to_mesh_clear()
+        #     me.transform(ob.matrix_world)
+        #     bm.from_mesh(me)
+        #     ob_eval.to_mesh_clear()
 
-        # save mesh
-        mesh = np.array([vert.co for vert in bm.verts])
+        # # save mesh
+        # mesh = np.array([vert.co for vert in bm.verts])
 
-        bm.free()
+        # bm.free()
 
-        return mesh
+        # return mesh
+
+        cloud = PyntCloud.from_file(self.export_pc())
+        cloud = cloud.points.values
+
+
+        return cloud.astype(np.float32)
 
     def export_pc(self):
         """Export point cloud from blender"""

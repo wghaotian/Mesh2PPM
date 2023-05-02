@@ -1,5 +1,5 @@
 # Usage:
-# python run_local.py -t path/to/input -o out.csv
+# python run_local.py -t path/to/input -o out.csv -m model_name -p param_group_name(opyional)
 #
 
 import argparse
