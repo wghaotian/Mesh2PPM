@@ -33,12 +33,12 @@
             "name": "Python: Test Model",
             "type": "python",
             "request": "launch",
-            "program": "test_model.py",
+            "program": "run_local.py",
             "console": "integratedTerminal",
             "justMyCode": true,
             "args": [
-                "models/test",
-                "out",
+                "-t", "/home/felixperfler/ISF/Mesh2PPM/data100/test/img",
+                "-o", "out.csv"
             ]
         },
     ]
