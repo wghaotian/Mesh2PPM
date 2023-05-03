@@ -6,21 +6,20 @@ import pandas as pd
 import numpy as np
 from tqdm import tqdm
 
+
 # %%
 inference_results = read_csv('inference_results.csv', index_col=0)
 ground_truth = pd.DataFrame(columns=inference_results.columns)
-hausdorff_distances = pd.DataFrame()
 
-hausdorff_distances['id'] = np.nan
-hausdorff_distances['path'] = np.nan
-hausdorff_distances['hausdorff_max_dir1'] = np.nan
-hausdorff_distances['hausdorff_min_dir1'] = np.nan
-hausdorff_distances['hausdorff_median_dir1'] = np.nan
-hausdorff_distances['hausdorff_mean_dir1'] = np.nan
-hausdorff_distances['hausdorff_max_dir2'] = np.nan
-hausdorff_distances['hausdorff_min_dir2'] = np.nan
-hausdorff_distances['hausdorff_median_dir2'] = np.nan
-hausdorff_distances['hausdorff_mean_dir2'] = np.nan
+hausdorff_distances_dir1 = pd.DataFrame()
+hausdorff_distances_dir1['id'] = np.nan
+hausdorff_distances_dir1['path'] = np.nan
+hausdorff_distances_dir1['hausdorff_max'] = np.nan
+hausdorff_distances_dir1['hausdorff_min'] = np.nan
+hausdorff_distances_dir1['hausdorff_median'] = np.nan
+hausdorff_distances_dir1['hausdorff_mean'] = np.nan
+
+hausdorff_distances_dir2 = hausdorff_distances_dir1.copy()
 
 ppm_params_names = read_csv('resources/PPM_params_default_v1.csv', index_col=0, header=None).index.values
 ear = Ear()
@@ -36,19 +35,21 @@ for i, result in tqdm(inference_results.iterrows()):
     result_point_cloud = np.load(f'{result_path}/pt_clouds/point_cloud_{result_id}.npy')
     
     hs_dist1 = hausdorff_dist(p, result_point_cloud, htype='point').numpy()
-    hausdorff_distances.loc[i, 'hausdorff_max_dir1'] = np.max(hs_dist1)
-    hausdorff_distances.loc[i, 'hausdorff_min_dir1'] = np.min(hs_dist1)
-    hausdorff_distances.loc[i, 'hausdorff_median_dir1'] = np.median(hs_dist1)
-    hausdorff_distances.loc[i, 'hausdorff_mean_dir1'] = np.mean(hs_dist1)
+    hausdorff_distances_dir1.loc[i, 'id'] = result_id
+    hausdorff_distances_dir1.loc[i, 'path'] = result_path
+    hausdorff_distances_dir1.loc[i, 'hausdorff_max'] = np.max(hs_dist1)
+    hausdorff_distances_dir1.loc[i, 'hausdorff_min'] = np.min(hs_dist1)
+    hausdorff_distances_dir1.loc[i, 'hausdorff_median'] = np.median(hs_dist1)
+    hausdorff_distances_dir1.loc[i, 'hausdorff_mean'] = np.mean(hs_dist1)
 
     hs_dist2 = hausdorff_dist(result_point_cloud,p, htype='point').numpy()
-    hausdorff_distances.loc[i, 'hausdorff_max_dir2'] = np.max(hs_dist2)
-    hausdorff_distances.loc[i, 'hausdorff_min_dir2'] = np.min(hs_dist2)
-    hausdorff_distances.loc[i, 'hausdorff_median_dir2'] = np.median(hs_dist2)
-    hausdorff_distances.loc[i, 'hausdorff_mean_dir2'] = np.mean(hs_dist2)
+    hausdorff_distances_dir2.loc[i, 'id'] = result_id
+    hausdorff_distances_dir2.loc[i, 'path'] = result_path
+    hausdorff_distances_dir2.loc[i, 'hausdorff_max'] = np.max(hs_dist2)
+    hausdorff_distances_dir2.loc[i, 'hausdorff_min'] = np.min(hs_dist2)
+    hausdorff_distances_dir2.loc[i, 'hausdorff_median'] = np.median(hs_dist2)
+    hausdorff_distances_dir2.loc[i, 'hausdorff_mean'] = np.mean(hs_dist2)
 
-    hausdorff_distances.loc[i, 'id'] = result_id
-    hausdorff_distances.loc[i, 'path'] = result_path
 
     ground_truth.loc[i, 'id'] = result_id
     ground_truth.loc[i, 'path'] = result_path
@@ -58,12 +59,5 @@ for i, result in tqdm(inference_results.iterrows()):
         ground_truth.loc[i, parameter_name] = parameters_ground_truth[j]
 
 ground_truth.to_csv('ground_truth.csv') 
-hausdorff_distances.to_csv('hausdorff_distances.csv')
-# %%
-inference_results = read_csv('inference_results.csv', index_col=0)
-ground_truth = read_csv('ground_truth.csv', index_col=0)
-hausdorff_distances = read_csv('hausdorff_distances.csv', index_col=0)
-
-                                                  
-
-# %%
+hausdorff_distances_dir1.to_csv('hausdorff_distances_direction_1.csv')
+hausdorff_distances_dir2.to_csv('hausdorff_distances_direction_2.csv')
