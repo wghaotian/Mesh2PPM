@@ -711,3 +711,15 @@ def check_available_device() -> torch.device:
     print(f'Using device {device}')
 
     return device
+
+
+def export_to_onnx(model, model_weight_file, output, model_output_path="model.onnx"):
+    model.load_state_dict(torch.load(model_weight_file ,map_location=torch.device('cpu'))['model_state_dict'])
+    model.eval()
+    torch.onnx.export(model,
+                    output,
+                    model_output_path,
+                    input_names = ['input'],   # the model's input names
+                    output_names = ['output'], # the model's output names
+                    dynamic_axes={'input' : {0 : 'batch_size'},
+                                    'output' : {0 : 'batch_size'}})
