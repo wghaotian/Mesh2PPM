@@ -1,4 +1,7 @@
 # %%
+import os.path, sys
+sys.path.append(os.path.join(os.path.dirname(os.path.realpath(__file__)), os.pardir))
+
 from src.blender_helpers import Ear
 from src.math_helpers import hausdorff_dist
 from pandas import read_csv
@@ -6,9 +9,11 @@ import pandas as pd
 import numpy as np
 from tqdm import tqdm
 
+result_dir = 'model_evaluation/test'
+
 
 # %%
-inference_results = read_csv('inference_results.csv', index_col=0)
+inference_results = read_csv(f'{result_dir}/inference_results.csv', index_col=0)
 ground_truth = pd.DataFrame(columns=inference_results.columns)
 
 hausdorff_distances_dir1 = pd.DataFrame()
@@ -58,6 +63,10 @@ for i, result in tqdm(inference_results.iterrows()):
     for j, parameter_name in enumerate(ppm_params_names):
         ground_truth.loc[i, parameter_name] = parameters_ground_truth[j]
 
-ground_truth.to_csv('ground_truth.csv') 
-hausdorff_distances_dir1.to_csv('hausdorff_distances_direction_1.csv')
-hausdorff_distances_dir2.to_csv('hausdorff_distances_direction_2.csv')
+
+    if i == 5:
+        break
+
+ground_truth.to_csv(f'{result_dir}/ground_truth.csv') 
+hausdorff_distances_dir1.to_csv(f'{result_dir}/hausdorff_distances_direction_1.csv')
+hausdorff_distances_dir2.to_csv(f'{result_dir}/hausdorff_distances_direction_2.csv')

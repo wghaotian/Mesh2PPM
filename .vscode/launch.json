@@ -33,7 +33,7 @@
             "name": "Python: Test Model",
             "type": "python",
             "request": "launch",
-            "program": "inference.py",
+            "program": "run.py",
             "console": "integratedTerminal",
             "justMyCode": true,
             "args": [
