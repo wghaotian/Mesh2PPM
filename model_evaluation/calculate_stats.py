@@ -64,9 +64,6 @@ for i, result in tqdm(inference_results.iterrows()):
         ground_truth.loc[i, parameter_name] = parameters_ground_truth[j]
 
 
-    if i == 5:
-        break
-
 ground_truth.to_csv(f'{result_dir}/ground_truth.csv') 
 hausdorff_distances_dir1.to_csv(f'{result_dir}/hausdorff_distances_direction_1.csv')
 hausdorff_distances_dir2.to_csv(f'{result_dir}/hausdorff_distances_direction_2.csv')
