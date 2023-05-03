@@ -18,6 +18,8 @@ import mathutils
 from mathutils import Vector, Matrix, Quaternion, Euler
 os.environ["OPENCV_IO_ENABLE_OPENEXR"]="1"
 
+FULL_PATH = os.path.join(os.path.dirname(os.path.realpath(__file__)), os.pardir)
+
 class Bone():
     r"""Bone class.
     
@@ -161,7 +163,7 @@ class Ear:
         self.log_file_d = os.open(self.logfile, os.O_WRONLY)
 
         # load standard ear
-        bpy.ops.wm.open_mainfile(filepath='./resources/PPM_modified_v1.blend')
+        bpy.ops.wm.open_mainfile(filepath=f'{FULL_PATH}/resources/PPM_modified_v1.blend')
 
         # disable output redirection
         os.close(self.log_file_d)
