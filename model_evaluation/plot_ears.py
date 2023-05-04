@@ -1,17 +1,25 @@
 # %%
 import os.path, sys
-sys.path.append(os.path.join(os.path.dirname(os.path.realpath(__file__)), os.pardir))
+# sys.path.append(os.path.join(os.path.dirname(os.path.realpath(__file__)), os.pardir))
+
+module_path = os.path.abspath(os.path.join('../Mesh2PPM/src'))
+if module_path not in sys.path:
+    sys.path.append(module_path)
 
 from src.blender_helpers import Ear
 import pandas as pd
 import cv2
 import matplotlib.pyplot as plt
-# %%
-model1_dir1 = pd.read_csv('/Users/felixperfler/Documents/ISF/Mesh2PPM/model_evaluation/test/hausdorff_distances_direction_1.csv', index_col=0)
-model1_dir2 = pd.read_csv('/Users/felixperfler/Documents/ISF/Mesh2PPM/model_evaluation/test/hausdorff_distances_direction_2.csv', index_col=0)
 
-model2_dir1 = pd.read_csv('/Users/felixperfler/Documents/ISF/Mesh2PPM/model_evaluation/test copy/hausdorff_distances_direction_1.csv', index_col=0)
-model2_dir2 = pd.read_csv('/Users/felixperfler/Documents/ISF/Mesh2PPM/model_evaluation/test copy/hausdorff_distances_direction_2.csv', index_col=0)
+# %%
+result_dir1 = 'D:/git/Mesh2PPM/models/SWinTransformer_D2_P4/test_results'
+result_dir2 = 'D:/git/Mesh2PPM/models/SWinTransformer_D2_P4/test_results copy'
+
+model1_dir1 = pd.read_csv(os.path.join(result_dir1,'hausdorff_distances_direction_1.csv').replace("\\","/"), index_col=0)
+model1_dir2 = pd.read_csv(os.path.join(result_dir1,'hausdorff_distances_direction_2.csv').replace("\\","/"), index_col=0)
+
+model2_dir1 = pd.read_csv(os.path.join(result_dir2,'hausdorff_distances_direction_1.csv').replace("\\","/"), index_col=0)
+model2_dir2 = pd.read_csv(os.path.join(result_dir2,'hausdorff_distances_direction_2.csv').replace("\\","/"), index_col=0)
 
 # %%
 # get worst ear ids
@@ -24,36 +32,36 @@ model2_worst_id = model2['id'][model2['hausdorff_max'].idxmax()]
 model2_path = model2['path'][model2['hausdorff_max'].idxmax()]
 # %%
 # get ground truth
-model1_params_gt = pd.read_csv('/Users/felixperfler/Documents/ISF/Mesh2PPM/model_evaluation/test/ground_truth.csv', index_col=0)
+model1_params_gt = pd.read_csv(os.path.join(result_dir1,'ground_truth.csv'), index_col=0)
 model1_params_gt = model1_params_gt[model1_params_gt['id'] == model1_worst_id]
 model1_params_gt.drop(['id', 'path'], axis=1, inplace=True)
 model1_params_gt = model1_params_gt.to_dict('records')[0]
 
-model2_params_gt = pd.read_csv('/Users/felixperfler/Documents/ISF/Mesh2PPM/model_evaluation/test copy/ground_truth.csv', index_col=0)
+model2_params_gt = pd.read_csv(os.path.join(result_dir2,'ground_truth.csv'), index_col=0)
 model2_params_gt = model2_params_gt[model2_params_gt['id'] == model2_worst_id]
 model2_params_gt.drop(['id', 'path'], axis=1, inplace=True)
 model2_params_gt = model2_params_gt.to_dict('records')[0]
 
 # %%
 # get inference prediction
-model1_params = pd.read_csv('/Users/felixperfler/Documents/ISF/Mesh2PPM/model_evaluation/test/inference_results.csv', index_col=0)
+model1_params = pd.read_csv(os.path.join(result_dir1,'inference_results.csv'), index_col=0)
 model1_params = model1_params[model1_params['id'] == model1_worst_id]
 model1_params.drop(['id', 'path'], axis=1, inplace=True)
 model1_params = model1_params.to_dict('records')[0]
 
-model2_params = pd.read_csv('/Users/felixperfler/Documents/ISF/Mesh2PPM/model_evaluation/test copy/inference_results.csv', index_col=0)
+model2_params = pd.read_csv(os.path.join(result_dir2,'inference_results.csv'), index_col=0)
 model2_params = model2_params[model2_params['id'] == model2_worst_id]
 model2_params.drop(['id', 'path'], axis=1, inplace=True)
 model2_params = model2_params.to_dict('records')[0]
 
 #  %%
 # get inference prediction
-model1_params_model2 = pd.read_csv('/Users/felixperfler/Documents/ISF/Mesh2PPM/model_evaluation/test/inference_results.csv', index_col=0)
+model1_params_model2 = pd.read_csv(os.path.join(result_dir1,'inference_results.csv'), index_col=0)
 model1_params_model2 = model1_params_model2[model1_params_model2['id'] == model2_worst_id]
 model1_params_model2.drop(['id', 'path'], axis=1, inplace=True)
 model1_params_model2 = model1_params_model2.to_dict('records')[0]
 
-model2_params_model1 = pd.read_csv('/Users/felixperfler/Documents/ISF/Mesh2PPM/model_evaluation/test copy/inference_results.csv', index_col=0)
+model2_params_model1 = pd.read_csv(os.path.join(result_dir2,'inference_results.csv'), index_col=0)
 model2_params_model1 = model2_params_model1[model2_params_model1['id'] == model1_worst_id]
 model2_params_model1.drop(['id', 'path'], axis=1, inplace=True)
 model2_params_model1 = model2_params_model1.to_dict('records')[0]
