@@ -162,3 +162,6 @@ models
 *.ply
 *.npy
 *.stl
+
+
+pyrightconfig.json
