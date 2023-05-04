@@ -90,11 +90,13 @@ def main(args):
     df = pd.DataFrame(rows)
     if args.csv_path:
         csv_path = args.csv_path
-        try:
-            os.makedirs(os.path.dirname(csv_path), exist_ok=True)
-            print("Created '%s'" %os.path.dirname(csv_path))
-        except OSError:
-            print("Directory '%s' cannot be created")
+        # Create the directory if it does not exist
+        if not os.path.exists(os.path.dirname(csv_path)):
+            try:
+                os.makedirs(os.path.dirname(csv_path), exist_ok=True)
+                print("Created '%s'" %os.path.dirname(csv_path))
+            except OSError:
+                print("Directory '%s' cannot be created")
         df.to_csv(csv_path)
     else:
         print(df.describe())
