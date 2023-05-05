@@ -9,11 +9,11 @@ import pandas as pd
 import numpy as np
 from tqdm import tqdm
 
-result_dir = 'model_evaluation/test'
+result_dir = os.path.dirname(__file__).replace("\\","/")+'/../models/ResNet_S2_V4_D2_P4_wd0/test_results/'
 
 
 # %%
-inference_results = read_csv(f'{result_dir}/inference_results.csv', index_col=0)
+inference_results = read_csv(result_dir + 'inference_results.csv', index_col=0)
 ground_truth = pd.DataFrame(columns=inference_results.columns)
 
 hausdorff_distances_dir1 = pd.DataFrame()
@@ -26,10 +26,10 @@ hausdorff_distances_dir1['hausdorff_mean'] = np.nan
 
 hausdorff_distances_dir2 = hausdorff_distances_dir1.copy()
 
-ppm_params_names = read_csv('resources/PPM_params_default_v1.csv', index_col=0, header=None).index.values
-ear = Ear()
-# %%
+ppm_params_names = read_csv('D:/git/Mesh2PPM/resources/PPM_params_default_v1.csv', index_col=0, header=None).index.values
 
+# %%
+ear = Ear()
 for i, result in tqdm(inference_results.iterrows()):
     result_id = result['id']
     result_path = result['path']
@@ -37,7 +37,8 @@ for i, result in tqdm(inference_results.iterrows()):
     result.pop('path')
     ear.set_ppm_params(result.to_dict())
     p = ear.get_pc()
-    result_point_cloud = np.load(f'{result_path}/pt_clouds/point_cloud_{result_id}.npy')
+    result_id = result_id[4:]
+    result_point_cloud = np.load(f'{result_path}/test/pt_clouds/point_cloud_{result_id}.npy')
     
     hs_dist1 = hausdorff_dist(p, result_point_cloud, htype='point').numpy()
     hausdorff_distances_dir1.loc[i, 'id'] = result_id
@@ -59,7 +60,7 @@ for i, result in tqdm(inference_results.iterrows()):
     ground_truth.loc[i, 'id'] = result_id
     ground_truth.loc[i, 'path'] = result_path
 
-    parameters_ground_truth = np.load(f'{result_path}/ppm_params/ppm_params_{result_id}.npy')
+    parameters_ground_truth = np.load(f'{result_path}/test/ppm_params/ppm_params_{result_id}.npy')
     for j, parameter_name in enumerate(ppm_params_names):
         ground_truth.loc[i, parameter_name] = parameters_ground_truth[j]
 
