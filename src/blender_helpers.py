@@ -123,7 +123,7 @@ class Bone():
                 pose_bone.matrix = obj.matrix_world.inverted() @ mtx_world_mod
         else:
             
-            pose_bone.location[axis_idx] += float(val)
+            pose_bone.location[axis_idx] = float(val)
 
 
     def scaling(self, point, axis, val):
