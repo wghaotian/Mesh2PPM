@@ -1,5 +1,5 @@
 # Usage:
-# python run_local.py -t path/to/input -o out.csv -m model_name -p param_group_name(optional)
+# python run.py -t path/to/input -o out.csv -m model_name -p param_group_name(optional)
 #
 
 import argparse
@@ -34,14 +34,24 @@ class Run:
 
     def __call__(self, fpath):
 
+        input_features = np.load(fpath)
+        if input_features.dtype == np.uint8:
+            input_features = input_features.astype(np.float32) / 255.0
+        else:
+            input_features = input_features.astype(np.float32)
+        
         if self.model_uses_depth:
-            input_features = np.load(fpath)
             input_features_depth = np.load(fpath.replace('/img/img_', '/depth/depth_'))
+            if input_features_depth.dtype == np.uint8:
+                input_features_depth = input_features_depth.astype(np.float32) / 255.0
+            else:
+                input_features_depth = input_features_depth.astype(np.float32)
 
             input_features = np.concatenate((input_features, input_features_depth), axis=0)
 
+        input_features = input_features[np.newaxis, ...]
 
-        model_out = self.onnx_sess.run(None, {'input': input_features.astype('float32')[np.newaxis, ...]})[0][0]
+        model_out = self.onnx_sess.run(None, {'input': input_features})[0][0]
 
         if self.param_group_only:
             estimated_parameters = self.default_parameters
