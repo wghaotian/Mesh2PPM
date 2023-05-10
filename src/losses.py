@@ -1,7 +1,7 @@
 r""" Loss functions for the PPM model."""
 import torch
 
-from src.math_helpers import angular_distance_of_normal_vectors_of_the_quaternions, quaternion_norm, gram_schmidt_mapping
+from src.math_helpers import angular_distance_of_normal_vectors_of_the_quaternions, quaternion_norm, get_rotation_matrix_from_quaternion
 
 class QuatGeoLoss(torch.nn.Module):
     r"""Geodesic quaternion-based loss function.
@@ -9,7 +9,7 @@ class QuatGeoLoss(torch.nn.Module):
     S. Mahendran, H. Ali, and R. Vidal, 3D Pose Regression using
     Convolutional Neural Networks. arXiv, 2017.
     doi: 10.48550/ARXIV.1708.05628.
-    
+
     Args:
         prediction (torch.Tensor): input tensor (model's prediction)
         gr_truth (torch.Tensor): target tensor (ground truth)
@@ -41,7 +41,7 @@ class QuatEucLoss(torch.nn.Module):
     Pose Regression with Deep Learning,” in 2017 IEEE Conference on
     Computer Vision and Pattern Recognition (CVPR), 2017, pp. 6555–6564.
     doi: 10.1109/CVPR.2017.694.
-    
+
     Args:
         prediction (torch.Tensor): input tensor (model's prediction)
         gr_truth (torch.Tensor): target tensor (ground truth)
@@ -132,8 +132,8 @@ class QuatHyperLoss(torch.nn.Module):
 
 
 class BaseLoss(torch.nn.modules.Module):
-    """ Base class for all losses. 
-    
+    """ Base class for all losses.
+
     Args:
         device (torch.device): device to use
         ppm_params_label (str): label of the PPM parameters
@@ -388,80 +388,21 @@ class LinearCombinedLoss(BaseLoss):
 
     def forward(self, pred, target):
         return sum([loss['loss'](pred[:, loss['idx']], target[:, loss['idx']]) for loss in self.losses])
-    
+
 
 class GeodesicLoss6D(torch.nn.Module):
-    def __init__(self, device, ppm_params_labels, geometric_loss_type, eps=1e-7):
+    def __init__(self, eps=1e-7):
         super().__init__()
-
-        self.device = device
-
-        self.ppm_params_labels = ppm_params_labels
-        location_idx = [i for i, s in enumerate(ppm_params_labels) if 'Location' in s]
-        scale_idx = [i for i, s in enumerate(ppm_params_labels) if 'Scale' in s]
-        shape_key_idx = [i for i, s in enumerate(ppm_params_labels) if 'Shape_key' in s]
-        self.rotation_idx = [i for i, s in enumerate(ppm_params_labels) if 'Rotation' in s]
-
-        ppm_params_labels_without_rotation = [label for label in ppm_params_labels if 'Rotation' not in label]
-        location_idx_without_rotation = [i for i, s in enumerate(ppm_params_labels_without_rotation) if 'Location' in s]
-        scale_idx_without_rotation = [i for i, s in enumerate(ppm_params_labels_without_rotation) if 'Scale' in s]
-        shape_key_idx_without_rotation = [i for i, s in enumerate(ppm_params_labels_without_rotation) if 'Shape_key' in s]
-        
-        self.losses = []
-
-        if len(location_idx) > 0:
-            loss = {}
-            loss['idx'] = location_idx
-            loss['idx_without_rotation'] = location_idx_without_rotation
-            if geometric_loss_type == 'huber':
-                loss['loss'] = torch.nn.HuberLoss()
-            elif geometric_loss_type == 'mse':
-                loss['loss'] = torch.nn.MSELoss()
-            else:
-                raise NotImplementedError(f'loss_fn_type {geometric_loss_type} is not implemented!')
-            self.losses.append(loss)
-
-        if len(scale_idx) > 0:
-            loss = {}
-            loss['idx'] = scale_idx
-            loss['idx_without_rotation'] = scale_idx_without_rotation
-            if geometric_loss_type == 'huber':
-                loss['loss'] = torch.nn.HuberLoss()
-            elif geometric_loss_type == 'mse':
-                loss['loss'] = torch.nn.MSELoss()
-            else:
-                raise NotImplementedError(f'loss_fn_type {geometric_loss_type} is not implemented!')
-            self.losses.append(loss)
-
-        if len(shape_key_idx) > 0:
-            loss = {}
-            loss['idx'] = shape_key_idx
-            loss['idx_without_rotation'] = shape_key_idx_without_rotation
-            if geometric_loss_type == 'huber':
-                loss['loss'] = torch.nn.HuberLoss()
-            elif geometric_loss_type == 'mse':
-                loss['loss'] = torch.nn.MSELoss()
-            else:
-                raise NotImplementedError(f'loss_fn_type {geometric_loss_type} is not implemented!')
-            self.losses.append(loss)
         self.eps = eps
 
-    def forward(self, pred, target):
+    def forward(self, prediction, target):
+        with torch.no_grad():
+            target = get_rotation_matrix_from_quaternion(target.view(target.shape[0],-1,4))
+        # m = torch.bmm(prediction, target.transpose(1,2)) #batch*3*3
+        m = torch.matmul(prediction, target.transpose(2,3)) #batch*N*3*3
 
-        target = target.to(self.device)
 
-        target_rot_mat = gram_schmidt_mapping(torch.reshape(target[:, self.rotation_idx], (target[:, self.rotation_idx].shape[0],-1,4,)))
-        pred_rot_mat = torch.reshape(pred[:, len(self.ppm_params_labels)-len(self.rotation_idx):], (pred[:, len(self.ppm_params_labels)-len(self.rotation_idx):].shape[0],-1,3,2))
-        pred_rot_mat = torch.cat((pred_rot_mat, torch.linalg.cross(pred_rot_mat[...,0], pred_rot_mat[...,1]).unsqueeze(-1).to(pred_rot_mat.device)), dim=3)
-
-        m = torch.einsum('bijk,bijk->bikj', pred_rot_mat, target_rot_mat)
-
-        cos = (  m[...,0,0] + m[...,1,1] + m[...,2,2] - 1 )/2        
+        cos = (  m[...,0,0] + m[...,1,1] + m[...,2,2] - 1 )/2
         theta = torch.acos(torch.clamp(cos, -1+self.eps, 1-self.eps))
 
-        loss = torch.mean(theta) / torch.pi
-
-        if len(self.losses) > 1:
-            loss += sum([loss['loss'](pred[:, loss['idx_without_rotation']], target[:, loss['idx']]) for loss in self.losses])
-
-        return loss
+        return torch.mean(theta)

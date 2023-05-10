@@ -13,7 +13,7 @@ from src.dataset import Mesh2PPMDataset
 from src.utils import save_model, load_config, initialize_model, \
     initialize_optimizer, check_available_device, TensorboardLogger, \
     calc_hausdorff, initialize_loss, normalize_batch, initialize_scheduler
-
+from src.math_helpers import get_quaternion_from_rotation_matrix
 
 def main(args):
     r"""Main function for training the model."""
@@ -75,6 +75,7 @@ def main(args):
                 data = batch['img'].to(device)
 
             gr_truth = batch['ppm_params'].to(device)
+            
             prediction = model(data)
 
             # perform z-score normalization
@@ -85,7 +86,10 @@ def main(args):
             train_targets.append(gr_truth.cpu().detach().numpy())
 
             if i == 0:
-                logger.add_ear_img(config, prediction, batch, dataset_type='Train')
+                if 'GeodesicLoss6D' in config["loss"]["type"]:
+                    logger.add_ear_img(config, get_quaternion_from_rotation_matrix(prediction).view(prediction.shape[0],-1), batch, dataset_type='Train')
+                else:
+                    logger.add_ear_img(config, prediction, batch, dataset_type='Train')
 
             if 'cov_weighting' in config["loss"]["type"]:
                 train_loss, alphas, train_loss_without_alphas = loss(prediction_normalized,
@@ -129,12 +133,24 @@ def main(args):
                     val_targets.append(gr_truth.cpu().numpy())
 
                     if i == 0:
-                        logger.add_ear_img(config, prediction, batch, dataset_type='Validation')
+                        
+                        if 'GeodesicLoss6D' in config["loss"]["type"]:
+                            logger.add_ear_img(config, get_quaternion_from_rotation_matrix(prediction).view(prediction.shape[0],-1), batch, dataset_type='Validation')
+                        else:
+                            logger.add_ear_img(config, prediction, batch, dataset_type='Validation')
 
-                    val_epoch_hausdorff_distance.append(calc_hausdorff(config,
-                        batch,
-                        prediction,
-                        hausdorff_type=config['log']['hausdorff_type']))
+
+                    if 'GeodesicLoss6D' in config["loss"]["type"]:
+                        val_epoch_hausdorff_distance.append(calc_hausdorff(config,
+                            batch,
+                            get_quaternion_from_rotation_matrix(prediction).view(prediction.shape[0],-1),
+                            hausdorff_type=config['log']['hausdorff_type']))
+
+                    else:
+                        val_epoch_hausdorff_distance.append(calc_hausdorff(config,
+                            batch,
+                            prediction,
+                            hausdorff_type=config['log']['hausdorff_type']))
 
                     val_loss = loss(prediction, gr_truth)
                     val_epoch_loss += val_loss.item()

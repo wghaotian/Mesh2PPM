@@ -303,7 +303,7 @@ def calc_hausdorff(config: dict, target: np.ndarray, prediction: np.ndarray,
         target (np.ndarray): The target point cloud.
         prediction (np.ndarray): The predicted point cloud.
         hausdorff_type (str): The type of Hausdorff distance to calculate.
-            Can be 'gen' for general, 'point' for point-to-point 
+            Can be 'gen' for general, 'point' for point-to-point
             or 'point' for point-wise directed Hausdorff distance.
 
     Returns:
@@ -522,9 +522,7 @@ def initialize_loss(config: dict, device: torch.device) -> torch.nn.Module:
     elif config['loss']['type'] == 'mse':
         loss = torch.functional.F.mse_loss
     elif config['loss']['type'] == 'GeodesicLoss6D':
-        loss = GeodesicLoss6D(device,
-                    config['ppm_params_to_estimate'],
-                    'huber',)
+        loss = GeodesicLoss6D()
     else:
         raise NotImplementedError(f'Loss function {config["loss"]["type"]} is not implemented')
 
@@ -634,13 +632,13 @@ def initialize_model(device, config: dict, load_weights:bool=False) -> tuple:
     print(f'The model has {sum(p.numel() for p in model.parameters()):,} total parameters')
     print('-'*44)
 
-    # print('Model FLOPS: ', FlopCountAnalysis(model[0] 
-    #                                          if type(model)==tuple 
-    #                                          else model, 
+    # print('Model FLOPS: ', FlopCountAnalysis(model[0]
+    #                                          if type(model)==tuple
+    #                                          else model,
     #                                          torch.zeros((
-    #                                                     1, 
-    #                                                     config['model']['params']['num_in_chan'], 
-    #                                                     256, 
+    #                                                     1,
+    #                                                     config['model']['params']['num_in_chan'],
+    #                                                     256,
     #                                                     256)
     #                                                 )
     #                                              ).total()

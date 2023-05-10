@@ -13,11 +13,11 @@ class ResidualBlock(nn.Module):
 
     if the number of input channels is not equal to the number of output channels,
     then the input is zero padded in the skip connection
-    
+
     Args:
         in_channels (int): number of input channels
-        out_channels (int): number of output channels   
-    
+        out_channels (int): number of output channels
+
     """
 
     def __init__(self, in_channels: int, out_channels: int, kernel_size=3):
@@ -81,11 +81,11 @@ class ResidualBlock(nn.Module):
 
 class ResNet(nn.Module):
     """Sonicom convolutional neural network 3.
-    Adaption of the CNN-Reg model used in 
+    Adaption of the CNN-Reg model used in
     Y. Zhou, H. Jiang and V. K. Ithapu,
-    "On the Predictability of HRTFs From Ear Shapes Using Deep Networks," 
+    "On the Predictability of HRTFs From Ear Shapes Using Deep Networks,"
     ICASSP 2021 - 2021 IEEE International Conference on Acoustics,
-    Speech and Signal Processing (ICASSP), 2021, 
+    Speech and Signal Processing (ICASSP), 2021,
     pp. 441-445, doi: 10.1109/ICASSP39728.2021.9414042., cf. Figure 1a
     (w/ images instead of voxelised ear meshes)
     """
@@ -94,7 +94,7 @@ class ResNet(nn.Module):
         super().__init__()
         ppm_params_labels = config['ppm_params_to_estimate']
         self.num_ppm_params = len(ppm_params_labels)
-        
+
         if config['loss']['type'] == 'GeodesicLoss6D':
             self.transform_quaternions = True
             self.rotation_idx = [i for i, s in enumerate(ppm_params_labels) if 'Rotation' in s]
@@ -106,7 +106,7 @@ class ResNet(nn.Module):
         # assert if num_blocks is more than 4
         if num_blocks > 4:
             raise ValueError('num_blocks cannot be more than 4')
-        
+
 
         self.blocks = nn.ModuleList()
 
@@ -122,7 +122,7 @@ class ResNet(nn.Module):
                         )
                     )
                 fc_in_features = 1
-                
+
             elif i == 1:
                 # num_chan*2 x D/4 x D/4
                 self.blocks.append(
@@ -162,7 +162,7 @@ class ResNet(nn.Module):
         if 'post_block' in config["model"]["params"].keys():
 
             if config["model"]["params"]['post_block']:
-                
+
                 self.post_block = nn.Sequential(
                     nn.Linear(in_features=config["model"]["params"]['num_chan']*fc_in_features, out_features=config["model"]["params"]['num_chan']*fc_in_features),
                     nn.ELU(),
@@ -211,17 +211,42 @@ class ResNet(nn.Module):
         x = self.fc(x)
 
         if self.transform_quaternions:
-            x_rotation = torch.reshape(gram_schmidt_mapping(torch.reshape(x[:, self.rotation_idx], (x[:, self.rotation_idx].shape[0],-1,4,)))[...,:2], (x[:, self.rotation_idx].shape[0],-1,))
-
-            return torch.cat((x[:, self.not_rotation_idx], x_rotation), dim=1)
+            x = compute_rotation_matrix_from_ortho6d(x.view(x.shape[0],-1,6))
 
         return x
 
+def normalize_vector(vec: torch.tensor) -> torch.tensor:
+    batch = vec.shape[0]
+    vec_mag = torch.sqrt(vec.pow(2).sum(2))# batch
+    gpu = vec_mag.get_device()
+    if gpu < 0:
+        eps = torch.autograd.Variable(torch.FloatTensor([1e-8])).to(torch.device('cpu'))
+    else:
+        eps = torch.autograd.Variable(torch.FloatTensor([1e-8])).to(torch.device('cuda:%d' % gpu))
+    vec_mag = torch.max(vec_mag, eps)
+    vec_mag = vec_mag[..., None].expand(batch, vec.shape[1], 3)
+    vec = vec/vec_mag
+    return vec
+
+def compute_rotation_matrix_from_ortho6d(poses: torch.tensor) -> torch.tensor:
+    x_raw = poses[:, :, 0:3]
+    y_raw = poses[:, :, 3:6]
+
+    x = normalize_vector(x_raw)
+    z = torch.linalg.cross(x, y_raw, dim=2)
+    z = normalize_vector(z)
+    y = torch.linalg.cross(z, x, dim=2)
+
+    x = x.view(-1,poses.shape[1],3,1)
+    y = y.view(-1,poses.shape[1],3,1)
+    z = z.view(-1,poses.shape[1],3,1)
+    matrix = torch.cat((x,y,z), 3)
+    return matrix
 
 class LayerNorm(nn.Module):
-    r""" LayerNorm that supports two data formats: channels_last (default) or channels_first. 
-    The ordering of the dimensions in the inputs. channels_last corresponds to inputs with 
-    shape (batch_size, height, width, channels) while channels_first corresponds to inputs 
+    r""" LayerNorm that supports two data formats: channels_last (default) or channels_first.
+    The ordering of the dimensions in the inputs. channels_last corresponds to inputs with
+    shape (batch_size, height, width, channels) while channels_first corresponds to inputs
     with shape (batch_size, channels, height, width).
     """
     def __init__(self, normalized_shape, eps=1e-6, data_format="channels_last"):
@@ -253,7 +278,7 @@ class Block(nn.Module):
     (2) DwConv -> Permute to (N, H, W, C);
         LayerNorm (channels_last) -> Linear -> GELU -> Linear; Permute back
     We use (2) as we find it slightly faster in PyTorch
-    
+
     Args:
         dim (int): Number of input channels.
         drop_path (float): Stochastic depth rate. Default: 0.0
@@ -292,7 +317,7 @@ class ConvNeXt(nn.Module):
     r""" ConvNeXt
         A PyTorch impl of : `A ConvNet for the 2020s`  -
           https://arxiv.org/pdf/2201.03545.pdf  -- adapted to estimate PPM parameters
-    
+
     """
     def __init__(self,
             depths,
@@ -305,9 +330,9 @@ class ConvNeXt(nn.Module):
         ):
         if len(depths) != len(dims):
             raise ValueError("depths and dims must have the same length.")
-        
+
         super().__init__()
-        
+
         self.num_blocks=len(depths)
 
         self.downsample_layers = nn.ModuleList() # stem and 3 intermediate downsampling conv layers
