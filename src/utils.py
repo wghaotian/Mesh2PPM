@@ -225,73 +225,73 @@ class TensorboardLogger(object):
                         'Hausdorff Distance Mean' : np.mean(val_epoch_hausdorff_distance),
                         'Hausdorff Distance Median' : np.median(val_epoch_hausdorff_distance),
                         })
+        if 'train_predictions' in metrics_to_log and 'train_targets' in metrics_to_log:
+            train_predictions = np.concatenate(metrics_to_log['train_predictions'], axis=0)
+            train_targets = np.concatenate(metrics_to_log['train_targets'], axis=0)
 
-        train_predictions = np.concatenate(metrics_to_log['train_predictions'], axis=0)
-        train_targets = np.concatenate(metrics_to_log['train_targets'], axis=0)
-
-        log_dict = {param: np.mean(np.abs(train_predictions[:,i] - train_targets[:,i]))
-                        for i, param in enumerate(config['ppm_params_to_estimate'])
-                            if 'shape_key' in param.lower()}
-        if len(log_dict) > 0:
-            self.update(head='MAE Shape Keys', Train=log_dict)
-
-        log_dict = {param: np.mean(np.abs(train_predictions[:,i] - train_targets[:,i]))
-                        for i, param in enumerate(config['ppm_params_to_estimate'])
-                            if 'location' in param.lower()}
-        if len(log_dict) > 0:
-            self.update(head='MAE Location', Train=log_dict)
-
-        log_dict = {param: np.mean(np.abs(train_predictions[:,i] - train_targets[:,i]))
-                        for i, param in enumerate(config['ppm_params_to_estimate'])
-                        if 'scale' in param.lower()}
-        if len(log_dict) > 0:
-            self.update(head='MAE Scale', Train=log_dict)
-
-        log_dict = {param[:-2]: np.mean(
-            torch.rad2deg(
-                angular_distance_of_normal_vectors_of_the_quaternions(
-                    torch.tensor(train_predictions[:,i:i+4]).unsqueeze(2).permute((2,1,0)),
-                    torch.tensor(
-                        train_targets[:,i:i+4]).unsqueeze(2).permute((2,1,0)))
-                    ).numpy()*2*np.pi
-                )
-            for i, param in enumerate(config['ppm_params_to_estimate'])
-                if (('rotation' in param.lower()) and ('_W' in param))}
-        if len(log_dict) > 0:
-            self.update(head='Angular Rotation Error', Train=log_dict)
-
-        if epoch % config['training']['val_freq'] == 0:
-            val_predictions = np.concatenate(metrics_to_log['val_predictions'], axis=0)
-            val_targets = np.concatenate(metrics_to_log['val_targets'], axis=0)
-
-            log_dict = {param: np.mean(np.abs(val_predictions[:,i] - val_targets[:,i]))
-                for i, param in enumerate(config['ppm_params_to_estimate'])
-                    if 'shape_key' in param.lower()}
+            log_dict = {param: np.mean(np.abs(train_predictions[:,i] - train_targets[:,i]))
+                            for i, param in enumerate(config['ppm_params_to_estimate'])
+                                if 'shape_key' in param.lower()}
             if len(log_dict) > 0:
-                self.update(head='MAE Shape Keys', Validation=log_dict)
+                self.update(head='MAE Shape Keys', Train=log_dict)
 
-            log_dict = {param: np.mean(np.abs(val_predictions[:,i] - val_targets[:,i]))
-                for i, param in enumerate(config['ppm_params_to_estimate'])
-                    if 'location' in param.lower()}
+            log_dict = {param: np.mean(np.abs(train_predictions[:,i] - train_targets[:,i]))
+                            for i, param in enumerate(config['ppm_params_to_estimate'])
+                                if 'location' in param.lower()}
             if len(log_dict) > 0:
-                self.update(head='MAE Location', Validation=log_dict)
+                self.update(head='MAE Location', Train=log_dict)
 
-            log_dict = {param: np.mean(np.abs(val_predictions[:,i] - val_targets[:,i]))
-                for i, param in enumerate(config['ppm_params_to_estimate'])
-                    if 'scale' in param.lower()}
+            log_dict = {param: np.mean(np.abs(train_predictions[:,i] - train_targets[:,i]))
+                            for i, param in enumerate(config['ppm_params_to_estimate'])
+                            if 'scale' in param.lower()}
             if len(log_dict) > 0:
-                self.update(head='MAE Scale', Validation=log_dict)
+                self.update(head='MAE Scale', Train=log_dict)
 
             log_dict = {param[:-2]: np.mean(
-                torch.rad2deg(angular_distance_of_normal_vectors_of_the_quaternions(
-                    torch.tensor(val_predictions[:,i:i+4]).unsqueeze(2).permute((2,1,0)),
-                    torch.tensor(
-                        val_targets[:,i:i+4]).unsqueeze(2).permute((2,1,0)))
-                    ).numpy()*2*np.pi)
+                torch.rad2deg(
+                    angular_distance_of_normal_vectors_of_the_quaternions(
+                        torch.tensor(train_predictions[:,i:i+4]).unsqueeze(2).permute((2,1,0)),
+                        torch.tensor(
+                            train_targets[:,i:i+4]).unsqueeze(2).permute((2,1,0)))
+                        ).numpy()*2*np.pi
+                    )
                 for i, param in enumerate(config['ppm_params_to_estimate'])
                     if (('rotation' in param.lower()) and ('_W' in param))}
             if len(log_dict) > 0:
-                self.update(head='Angular Rotation Error', Validation=log_dict)
+                self.update(head='Angular Rotation Error', Train=log_dict)
+
+            if epoch % config['training']['val_freq'] == 0:
+                val_predictions = np.concatenate(metrics_to_log['val_predictions'], axis=0)
+                val_targets = np.concatenate(metrics_to_log['val_targets'], axis=0)
+
+                log_dict = {param: np.mean(np.abs(val_predictions[:,i] - val_targets[:,i]))
+                    for i, param in enumerate(config['ppm_params_to_estimate'])
+                        if 'shape_key' in param.lower()}
+                if len(log_dict) > 0:
+                    self.update(head='MAE Shape Keys', Validation=log_dict)
+
+                log_dict = {param: np.mean(np.abs(val_predictions[:,i] - val_targets[:,i]))
+                    for i, param in enumerate(config['ppm_params_to_estimate'])
+                        if 'location' in param.lower()}
+                if len(log_dict) > 0:
+                    self.update(head='MAE Location', Validation=log_dict)
+
+                log_dict = {param: np.mean(np.abs(val_predictions[:,i] - val_targets[:,i]))
+                    for i, param in enumerate(config['ppm_params_to_estimate'])
+                        if 'scale' in param.lower()}
+                if len(log_dict) > 0:
+                    self.update(head='MAE Scale', Validation=log_dict)
+
+                log_dict = {param[:-2]: np.mean(
+                    torch.rad2deg(angular_distance_of_normal_vectors_of_the_quaternions(
+                        torch.tensor(val_predictions[:,i:i+4]).unsqueeze(2).permute((2,1,0)),
+                        torch.tensor(
+                            val_targets[:,i:i+4]).unsqueeze(2).permute((2,1,0)))
+                        ).numpy()*2*np.pi)
+                    for i, param in enumerate(config['ppm_params_to_estimate'])
+                        if (('rotation' in param.lower()) and ('_W' in param))}
+                if len(log_dict) > 0:
+                    self.update(head='Angular Rotation Error', Validation=log_dict)
 
 
 def calc_hausdorff(config: dict, target: np.ndarray, prediction: np.ndarray,
