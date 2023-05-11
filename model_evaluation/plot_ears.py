@@ -7,15 +7,18 @@ import pandas as pd
 import cv2
 import matplotlib.pyplot as plt
 
+fontsize = 10
+# plt.rcParams.update({'font.size': fontsize})
+
 import matplotlib
-matplotlib.use("pgf")
 matplotlib.rcParams.update({
-    "pgf.texsystem": "pdflatex",
     'font.family': 'serif',
     'text.usetex': True,
-    'pgf.rcfonts': False,
     "font.serif" : ["Computer Modern Serif"],
+    "font.size" : fontsize,
 })
+
+import scipy.stats as stats
 
 # %%
 datapath = "D:/git/Mesh2PPM/data/S2_V4_P4/test/img"
@@ -40,6 +43,22 @@ model2_dir2['path'] = model2_dir2['path'].apply(lambda x: os.path.join(datapath,
 # get worst ear ids
 model1 = model1_dir1 if model1_dir1['hausdorff_max'].max() > model1_dir2['hausdorff_max'].max() else model1_dir2
 model2 = model2_dir1 if model2_dir1['hausdorff_max'].max() > model2_dir2['hausdorff_max'].max() else model2_dir2
+
+# calculate descriptive statistics
+model1_stats = model1.describe()
+print(model1_stats)
+# conduct t-test between hausdorff_max across models 
+
+# conduct t-test
+stats.ttest_ind(model1['hausdorff_max'],
+                model2['hausdorff_max'])
+stats.ttest_ind(model1['hausdorff_mean'],
+                model2['hausdorff_mean'])
+stats.ttest_ind(model1['hausdorff_median'],
+                model2['hausdorff_median'])
+
+model2_stats = model2.describe()
+print(model2_stats)
 
 model1_worst_id = model1['id'][model1['hausdorff_max'].idxmax()]
 model1_path = model1['path'][model1['hausdorff_max'].idxmax()]
@@ -113,19 +132,24 @@ img_model2_model1 = cv2.imread(path_to_img)
 fig, axs = plt.subplots(3, 2, figsize=(4, 6))
 axs[0,0].imshow(img_model1_gt)
 # axs[0, 0].set_title('Model 1 GT')
-axs[0,0].set_title('CNN-Reg')
+axs[0,0].set_title('CNN-Reg',fontdict={'fontsize': fontsize})
 axs[0,0].set_ylabel('Target\n(worst PPM)')
 axs[0,0].set_yticklabels([])
 axs[0,0].set_xticklabels([])
 axs[0,0].set_yticks([])
 axs[0,0].set_xticks([])
 axs[0,0].set_aspect('equal')
+axs[0,0].patch.set_edgecolor('blue')  
+axs[0,0].patch.set_linewidth('5')  
 
 axs[0,1].imshow(img_model2_gt)
 # axs[0, 1].set_title('Model 2 GT')
-axs[0,1].set_title('Swin-XT')
-axs[0,1].axis('off')
+axs[0,1].set_title('Swin-XT',fontdict={'fontsize': fontsize})
+axs[0,1].set_yticks([])
+axs[0,1].set_xticks([])
 axs[0,1].set_aspect('equal')
+axs[0,1].patch.set_edgecolor('red')  
+axs[0,1].patch.set_linewidth('5')  
 
 axs[1,0].imshow(img_model1)
 # axs[1, 0].set_title('Model 1')
@@ -135,28 +159,37 @@ axs[1,0].set_xticklabels([])
 axs[1,0].set_yticks([])
 axs[1,0].set_xticks([])
 axs[1,0].set_aspect('equal')
+axs[1,0].patch.set_edgecolor('blue')  
+axs[1,0].patch.set_linewidth('5')  
 
 axs[1,1].imshow(img_model2)
 # axs[1, 1].set_title('Model 2')
-axs[1,1].axis('off')
+axs[1,1].set_yticks([])
+axs[1,1].set_xticks([])
 axs[1,1].set_aspect('equal')
+axs[1,1].patch.set_edgecolor('red')  
+axs[1,1].patch.set_linewidth('5')  
 
 axs[2,0].imshow(img_model1_model2)
 # axs[2, 0].set_title('Model 1 with Model 2 params')
 axs[2,0].set_ylabel('Worst PPM\nSwin-XT')
-axs[2,0].set_yticklabels([])
-axs[2,0].set_xticklabels([])
 axs[2,0].set_yticks([])
 axs[2,0].set_xticks([])
 axs[2,0].set_aspect('equal')
+axs[2,0].patch.set_edgecolor('red')  
+axs[2,0].patch.set_linewidth('5')  
 
 axs[2,1].imshow(img_model2_model1)
 # axs[2, 1].set_title('Model 2 with Model 1 params')
-axs[2,1].axis('off')
+axs[2,1].set_yticklabels([])
+axs[2,1].set_xticklabels([])
+axs[2,1].set_yticks([])
+axs[2,1].set_xticks([])
 axs[2,1].set_aspect('equal')
+axs[2,1].patch.set_edgecolor('blue')  
+axs[2,1].patch.set_linewidth('5')  
 
 plt.subplots_adjust(wspace=None, hspace=None)
-
 
 
 
