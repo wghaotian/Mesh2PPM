@@ -45,8 +45,7 @@ ax = sns.boxplot(
     )
 
 ax.set(ylabel='Error [mm]')
-leg=ax.legend(loc='center left', bbox_to_anchor=(1.05, .5), title='Metric', frameon=False)
-leg._legend_box.align = "left"
+leg=ax.legend(loc='center left', bbox_to_anchor=(1.05, .5), title='Metric', frameon=False, alignment='left')
 
 # %%
 
