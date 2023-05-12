@@ -13,15 +13,17 @@ from src.math_helpers import hausdorff_dist
 
 
 data_dir = 'G:/data/S2_V4_P4/test'
-export_dir = 'D:\git\Mesh2PPM\export_test_2'
 
 # ResNet
 # config = load_config('D:/owncloud/SONICOM/Events (public)/2023/20230905 Forum Acusticum/Mesh2PPM Pausch Perfler Holighaus Majdak/proceedings_paper/models/ResNet_S2_V4_D2_P4_wd0')
 # checkpoint = torch.load('D:/owncloud/SONICOM/Events (public)/2023/20230905 Forum Acusticum/Mesh2PPM Pausch Perfler Holighaus Majdak/proceedings_paper/models/ResNet_S2_V4_D2_P4_wd0/model_weights/checkpoint-513.pth', map_location=torch.device('cpu'))
+# export_dir = 'D:/owncloud/SONICOM/Events (public)/2023/20230905 Forum Acusticum/Mesh2PPM Pausch Perfler Holighaus Majdak/proceedings_paper/models/ResNet_S2_V4_D2_P4_wd0/test_results'
 
 # Swin Transformer
 config = load_config('D:/owncloud/SONICOM/Events (public)/2023/20230905 Forum Acusticum/Mesh2PPM Pausch Perfler Holighaus Majdak/proceedings_paper/models/Swin-XT_S2_V4_D2_P4_wd0')
 checkpoint = torch.load('D:/owncloud/SONICOM/Events (public)/2023/20230905 Forum Acusticum/Mesh2PPM Pausch Perfler Holighaus Majdak/proceedings_paper/models/Swin-XT_S2_V4_D2_P4_wd0/model_weights/checkpoint-429.pth', map_location=torch.device('cpu'))
+export_dir = 'D:/owncloud/SONICOM/Events (public)/2023/20230905 Forum Acusticum/Mesh2PPM Pausch Perfler Holighaus Majdak/proceedings_paper/models/Swin-XT_S2_V4_D2_P4_wd0'
+
 
 model, _ = initialize_model('cpu', config, False)
 model.load_state_dict(checkpoint['model_state_dict'])
@@ -69,9 +71,9 @@ for file in tqdm( os.listdir(data_dir+'/img')[:5] ):
     pred_mesh = ear.get_pc()
 
 
-    img_path, _ = ear.render(256)
-    img = cv2.imread(img_path)
-    cv2.imshow('img', img)
+    # img_path, _ = ear.render(256)
+    # img = cv2.imread(img_path)
+    # cv2.imshow('img', img)
 
     ear = Ear()
 
@@ -87,8 +89,8 @@ for file in tqdm( os.listdir(data_dir+'/img')[:5] ):
 
     target_mesh = ear.get_pc()
 
-    img_path, _ = ear.render(256)
-    img2 = cv2.imread(img_path)
+    # img_path, _ = ear.render(256)
+    # img2 = cv2.imread(img_path)
 
     # calculate Hausdorff distance
     # dist = max(directed_hausdorff(pred_mesh, target_mesh)[0], directed_hausdorff(target_mesh, pred_mesh)[0])
@@ -121,11 +123,10 @@ for file in tqdm( os.listdir(data_dir+'/img')[:5] ):
 
 
     # create side-by-side image
-    img_both = np.concatenate([img, img2], axis=1)
+    # img_both = np.concatenate([img, img2], axis=1)
 
-    cv2.imshow('img', img_both)
+    # cv2.imshow('img', img_both)
 
-    breakpoint()
 
 ground_truth_df = pd.DataFrame(ground_truth_list_of_dicts)
 prediction_df = pd.DataFrame(prediction_list_of_dicts)

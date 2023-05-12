@@ -6,14 +6,14 @@ import seaborn as sns
 import matplotlib.pyplot as plt
 
 # %%
-# model1_dir_path = 'D:/owncloud/SONICOM/Events (public)/2023/20230905 Forum Acusticum/Mesh2PPM Pausch Perfler Holighaus Majdak/proceedings_paper/models/ResNet_S2_V4_D2_P4_wd0/test_results'
-# model2_dir_path = 'D:/owncloud/SONICOM/Events (public)/2023/20230905 Forum Acusticum/Mesh2PPM Pausch Perfler Holighaus Majdak/proceedings_paper/models/Swin-XT_S2_V4_D2_P4_wd0/test_results'
+model1_dir_path = 'D:/owncloud/SONICOM/Events (public)/2023/20230905 Forum Acusticum/Mesh2PPM Pausch Perfler Holighaus Majdak/proceedings_paper/models/ResNet_S2_V4_D2_P4_wd0/test_results'
+model2_dir_path = 'D:/owncloud/SONICOM/Events (public)/2023/20230905 Forum Acusticum/Mesh2PPM Pausch Perfler Holighaus Majdak/proceedings_paper/models/Swin-XT_S2_V4_D2_P4_wd0/test_results'
 
 # model1_dir_path = '/Users/felixperfler/Documents/ISF/Mesh2PPM/model_evaluation/test'
 # model2_dir_path = '/Users/felixperfler/Documents/ISF/Mesh2PPM/model_evaluation/test'
 
-model1_dir_path = 'D:\git\Mesh2PPM\export_test'
-model2_dir_path = 'D:\git\Mesh2PPM\export_test_2'
+# model1_dir_path = 'D:\git\Mesh2PPM\export_test'
+# model2_dir_path = 'D:\git\Mesh2PPM\export_test_2'
 
 model1_dir1 = pd.read_csv(f'{model1_dir_path}/hausdorff_distances_direction_1.csv', index_col=0)
 model1_dir2 = pd.read_csv(f'{model1_dir_path}/hausdorff_distances_direction_2.csv', index_col=0)
