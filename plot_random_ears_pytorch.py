@@ -12,17 +12,17 @@ from scipy.spatial.distance import directed_hausdorff
 from src.math_helpers import hausdorff_dist
 
 
-data_dir = 'G:/data/S2_V4_P4/test'
+data_dir = 'D:/git/Mesh2PPM/data/S2_V4_P4/test'
 
 # ResNet
-# config = load_config('D:/owncloud/SONICOM/Events (public)/2023/20230905 Forum Acusticum/Mesh2PPM Pausch Perfler Holighaus Majdak/proceedings_paper/models/ResNet_S2_V4_D2_P4_wd0')
-# checkpoint = torch.load('D:/owncloud/SONICOM/Events (public)/2023/20230905 Forum Acusticum/Mesh2PPM Pausch Perfler Holighaus Majdak/proceedings_paper/models/ResNet_S2_V4_D2_P4_wd0/model_weights/checkpoint-513.pth', map_location=torch.device('cpu'))
-# export_dir = 'D:/owncloud/SONICOM/Events (public)/2023/20230905 Forum Acusticum/Mesh2PPM Pausch Perfler Holighaus Majdak/proceedings_paper/models/ResNet_S2_V4_D2_P4_wd0/test_results'
+config = load_config('D:/owncloud/SONICOM/Events (public)/2023/20230905 Forum Acusticum/Mesh2PPM Pausch Perfler Holighaus Majdak/proceedings_paper/models/ResNet_S2_V4_D2_P4_wd0')
+checkpoint = torch.load('D:/owncloud/SONICOM/Events (public)/2023/20230905 Forum Acusticum/Mesh2PPM Pausch Perfler Holighaus Majdak/proceedings_paper/models/ResNet_S2_V4_D2_P4_wd0/model_weights/checkpoint-513.pth', map_location=torch.device('cpu'))
+export_dir = 'D:/owncloud/SONICOM/Events (public)/2023/20230905 Forum Acusticum/Mesh2PPM Pausch Perfler Holighaus Majdak/proceedings_paper/models/ResNet_S2_V4_D2_P4_wd0/test_results'
 
 # Swin Transformer
-config = load_config('D:/owncloud/SONICOM/Events (public)/2023/20230905 Forum Acusticum/Mesh2PPM Pausch Perfler Holighaus Majdak/proceedings_paper/models/Swin-XT_S2_V4_D2_P4_wd0')
-checkpoint = torch.load('D:/owncloud/SONICOM/Events (public)/2023/20230905 Forum Acusticum/Mesh2PPM Pausch Perfler Holighaus Majdak/proceedings_paper/models/Swin-XT_S2_V4_D2_P4_wd0/model_weights/checkpoint-429.pth', map_location=torch.device('cpu'))
-export_dir = 'D:/owncloud/SONICOM/Events (public)/2023/20230905 Forum Acusticum/Mesh2PPM Pausch Perfler Holighaus Majdak/proceedings_paper/models/Swin-XT_S2_V4_D2_P4_wd0/test_results'
+# config = load_config('D:/owncloud/SONICOM/Events (public)/2023/20230905 Forum Acusticum/Mesh2PPM Pausch Perfler Holighaus Majdak/proceedings_paper/models/Swin-XT_S2_V4_D2_P4_wd0')
+# checkpoint = torch.load('D:/owncloud/SONICOM/Events (public)/2023/20230905 Forum Acusticum/Mesh2PPM Pausch Perfler Holighaus Majdak/proceedings_paper/models/Swin-XT_S2_V4_D2_P4_wd0/model_weights/checkpoint-429.pth', map_location=torch.device('cpu'))
+# export_dir = 'D:/owncloud/SONICOM/Events (public)/2023/20230905 Forum Acusticum/Mesh2PPM Pausch Perfler Holighaus Majdak/proceedings_paper/models/Swin-XT_S2_V4_D2_P4_wd0/test_results'
 
 
 model, _ = initialize_model('cpu', config, False)
@@ -43,7 +43,7 @@ prediction_list_of_dicts = []
 hausdorff_dist_dir1_list_of_dicts = []
 hausdorff_dist_dir2_list_of_dicts = []
 
-for file in tqdm( os.listdir(data_dir+'/img')[:5] ):
+for file in tqdm( os.listdir(data_dir+'/img') ):
     img_file = np.load(os.path.join(f'{data_dir}/img', file))
     # divide by 255 to get values between 0 and 1
     img_file = (img_file).astype(np.float32) / 255.0
