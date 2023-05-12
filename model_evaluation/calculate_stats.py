@@ -9,7 +9,8 @@ import pandas as pd
 import numpy as np
 from tqdm import tqdm
 
-result_dir = os.path.dirname(__file__).replace("\\","/")+'/../models/ResNet_S2_V4_D2_P4_wd0/test_results/'
+# result_dir = os.path.dirname(__file__).replace("\\","/")+'/../models/ResNet_S2_V4_D2_P4_wd0/test_results/'
+result_dir = 'D:\git\Mesh2PPM\export_test'
 
 
 # %%

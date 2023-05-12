@@ -645,7 +645,7 @@ def initialize_model(device, config: dict, load_weights:bool=False) -> tuple:
     #                                         )
 
     if load_weights:
-        if 'load_model_epoch_weights' in config['training']:
+        if 'load_model_epoch_weights' in config['model']:
             model, start_epoch = load_model_weights(model, config)
         else:
             start_epoch = 0
@@ -672,7 +672,7 @@ def load_model_weights(model: nn.Module, params: dict) -> tuple:
         trained_models = os.listdir(params['training']['model_dir'])
         if len(trained_models) < params['model']['load_model_epoch_weights']:
             warnings.warn(f'No model weights for epoch \
-                {params["training"]["load_model_epoch_weights"]} found')
+                {params["model"]["load_model_epoch_weights"]} found')
             model_file = params['model']['model_dir'] + f'/checkpoint-{len(trained_models)}.pth'
             epoch = len(trained_models)
         else:
@@ -680,7 +680,7 @@ def load_model_weights(model: nn.Module, params: dict) -> tuple:
                 f'/checkpoint-{params["model"]["load_model_epoch_weights"]}.pth'
             epoch = params["model"]['load_model_epoch_weights']
 
-        checkpoint = torch.load(model_file)
+        checkpoint = torch.load(model_file, map_location=torch.device('cpu'))
         model.load_state_dict(checkpoint['model_state_dict'])
 
         print(f'Loaded model weights from {model_file}')

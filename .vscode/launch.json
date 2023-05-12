@@ -37,9 +37,9 @@
             "console": "integratedTerminal",
             "justMyCode": true,
             "args": [
-                "-t", "/Users/felixperfler/Documents/ISF/Mesh2PPM/dataset100c/test/img",
-                "-o", "inference_results.csv",
-                "-m", "model",
+                "-t", "G:/data/S2_V4_P4/train/img",
+                "-o", "inference_results_train.csv",
+                "-m", "ResNet_S2_V4_D2_P4_wd0",
                 "-p", "PPM_params_location",
             ]
         },
