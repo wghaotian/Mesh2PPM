@@ -23,11 +23,11 @@ import scipy.stats as stats
 # %%
 datapath = "D:/git/Mesh2PPM/data/S2_V4_P4/test/img"
 
-# result_dir1 = 'D:/owncloud/SONICOM/Events (public)/2023/20230905 Forum Acusticum/Mesh2PPM Pausch Perfler Holighaus Majdak/proceedings_paper/models/ResNet_S2_V4_D2_P4_wd0/test_results'
-# result_dir2 = 'D:/owncloud/SONICOM/Events (public)/2023/20230905 Forum Acusticum/Mesh2PPM Pausch Perfler Holighaus Majdak/proceedings_paper/models/Swin-XT_S2_V4_D2_P4_wd0/test_results'
+result_dir1 = 'D:/owncloud/SONICOM/Events (public)/2023/20230905 Forum Acusticum/Mesh2PPM Pausch Perfler Holighaus Majdak/proceedings_paper/models/ResNet_S2_V4_D2_P4_wd0/test_results'
+result_dir2 = 'D:/owncloud/SONICOM/Events (public)/2023/20230905 Forum Acusticum/Mesh2PPM Pausch Perfler Holighaus Majdak/proceedings_paper/models/Swin-XT_S2_V4_D2_P4_wd0/test_results'
 
-result_dir1 = 'D:/git/Mesh2PPM/export_test'
-result_dir2 = 'D:/git/Mesh2PPM/export_test_2'
+# result_dir1 = 'D:/git/Mesh2PPM/export_test'
+# result_dir2 = 'D:/git/Mesh2PPM/export_test_2'
 
 model1_dir1 = pd.read_csv(os.path.join(result_dir1,'hausdorff_distances_direction_1.csv').replace("\\","/"), index_col=0)
 model1_dir1['path'] = model1_dir1['path'].apply(lambda x: os.path.join(datapath, os.path.basename(x)))
@@ -196,10 +196,10 @@ axs[2,1].patch.set_edgecolor('blue')
 axs[2,1].patch.set_linewidth(5)  
 
 # plt.subplots_adjust(wspace=None, hspace=None)
-plt.show()
+# plt.show()
 
 
 # %%
 
-# plt.savefig("D:/owncloud/SONICOM/Events (public)/2023/20230905 Forum Acusticum/Mesh2PPM Pausch Perfler Holighaus Majdak/proceedings_paper/figures/images/img_comparison.eps", 
-#                 format="eps",bbox_inches='tight')
+plt.savefig("D:/owncloud/SONICOM/Events (public)/2023/20230905 Forum Acusticum/Mesh2PPM Pausch Perfler Holighaus Majdak/proceedings_paper/figures/images/img_comparison.eps", 
+                format="eps",bbox_inches='tight')

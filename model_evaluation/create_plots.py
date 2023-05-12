@@ -49,8 +49,6 @@ ax = sns.boxplot(
 
 ax.set(ylabel='Error [mm]')
 leg=ax.legend(loc='center left', bbox_to_anchor=(1.05, .5), title='Metric', frameon=False, alignment='left')
-plt.show()
-breakpoint()
 # %%
 
 model1_dir_max = model1_dir1 if model1_dir1['hausdorff_max'].max() > model1_dir2['hausdorff_max'].max() else model1_dir2
