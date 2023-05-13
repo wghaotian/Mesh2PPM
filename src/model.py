@@ -896,13 +896,28 @@ class SwinTransformerV2(nn.Module):
         pretrained_window_sizes (tuple(int)): Pretrained window sizes of each layer.
     """
 
-    def __init__(self, device, img_size=224, patch_size=4, in_chans=3, num_classes=1000,
+    def __init__(self, config, device, img_size=224, patch_size=4, in_chans=3, num_classes=1000,
                  embed_dim=96, depths=[2, 2, 6, 2], num_heads=[3, 6, 12, 24],
                  window_size=7, mlp_ratio=4., qkv_bias=True,
                  drop_rate=0., attn_drop_rate=0., drop_path_rate=0.1,
                  norm_layer=nn.LayerNorm, ape=False, patch_norm=True,
                  use_checkpoint=False, pretrained_window_sizes=[0, 0, 0, 0], **kwargs):
         super().__init__()
+
+
+        ppm_params_labels = config['ppm_params_to_estimate']
+        self.num_ppm_params = len(ppm_params_labels)
+
+        if config['loss']['type'] == 'GeodesicLoss6D':
+            self.transform_quaternions = True
+            self.rotation_idx = [i for i, s in enumerate(ppm_params_labels) if 'Rotation' in s]
+            self.not_rotation_idx = [i for i, s in enumerate(ppm_params_labels) if 'Rotation' not in s]
+        else:
+            self.transform_quaternions = False
+
+        if self.transform_quaternions:
+            num_classes=len(self.not_rotation_idx)+len(self.rotation_idx)//4*6
+
         self.device = device
         self.num_classes = num_classes
         self.num_layers = len(depths)
@@ -992,6 +1007,10 @@ class SwinTransformerV2(nn.Module):
     def forward(self, x):
         x = self.forward_features(x)
         x = self.head(x)
+
+        if self.transform_quaternions:
+            x = compute_rotation_matrix_from_ortho6d(x.view(x.shape[0],-1,6))
+
         return x
 
     def flops(self):

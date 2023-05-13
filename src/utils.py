@@ -592,6 +592,7 @@ def initialize_model(device, config: dict, load_weights:bool=False) -> tuple:
     elif 'swintransformerv2' in model_type:
         if model_type == 'swintransformerv2':
             model = SwinTransformerV2(
+                config=config,
                 device=device,
                 img_size=256,
                 in_chans=config['model']['params']['num_in_chan'],
@@ -602,6 +603,7 @@ def initialize_model(device, config: dict, load_weights:bool=False) -> tuple:
             )
         elif model_type == 'swintransformerv2-small': # small variant as used for Forum Acusticum proceedings paper (Pausch et al., 2023)
             model = SwinTransformerV2(
+                config=config,
                 device=device,
                 img_size=256,
                 in_chans=config['model']['params']['num_in_chan'],

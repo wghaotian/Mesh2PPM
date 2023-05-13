@@ -178,11 +178,11 @@ def main(args):
 
         metrics_to_log = {
             'train_loss' : train_epoch_loss,
-            'train_predictions': train_predictions,
-            'train_targets': train_targets,
+            # 'train_predictions': train_predictions,
+            # 'train_targets': train_targets,
             'val_loss' : val_epoch_loss,
-            'val_predictions': val_predictions,
-            'val_targets': val_targets,
+            # 'val_predictions': val_predictions,
+            # 'val_targets': val_targets,
             'val_epoch_hausdorff_distance' : val_epoch_hausdorff_distance,
             'train_epoch_alphas' : train_epoch_alphas\
                 if 'cov_weighting' in config["loss"]["type"] else None,
