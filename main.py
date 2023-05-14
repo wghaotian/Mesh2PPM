@@ -119,7 +119,6 @@ def main(args):
                 val_epoch_loss = 0
                 val_predictions = []
                 val_targets = []
-                val_epoch_hausdorff_distance = []
 
                 for i, batch in enumerate(tqdm(val_dataset)):
                     if config['model']['params']['use_depth']:
@@ -138,19 +137,6 @@ def main(args):
                             logger.add_ear_img(config, get_quaternion_from_rotation_matrix(prediction).view(prediction.shape[0],-1), batch, dataset_type='Validation')
                         else:
                             logger.add_ear_img(config, prediction, batch, dataset_type='Validation')
-
-
-                    if 'GeodesicLoss6D' in config["loss"]["type"]:
-                        val_epoch_hausdorff_distance.append(calc_hausdorff(config,
-                            batch,
-                            get_quaternion_from_rotation_matrix(prediction).view(prediction.shape[0],-1),
-                            hausdorff_type=config['log']['hausdorff_type']))
-
-                    else:
-                        val_epoch_hausdorff_distance.append(calc_hausdorff(config,
-                            batch,
-                            prediction,
-                            hausdorff_type=config['log']['hausdorff_type']))
 
                     val_loss = loss(prediction, gr_truth)
                     val_epoch_loss += val_loss.item()
@@ -183,7 +169,6 @@ def main(args):
             'val_loss' : val_epoch_loss,
             # 'val_predictions': val_predictions,
             # 'val_targets': val_targets,
-            'val_epoch_hausdorff_distance' : val_epoch_hausdorff_distance,
             'train_epoch_alphas' : train_epoch_alphas\
                 if 'cov_weighting' in config["loss"]["type"] else None,
         }

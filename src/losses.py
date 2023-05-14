@@ -406,3 +406,29 @@ class GeodesicLoss6D(torch.nn.Module):
         theta = torch.acos(torch.clamp(cos, -1+self.eps, 1-self.eps))
 
         return torch.mean(theta)
+
+class ALDE(torch.nn.Module):
+    def __init__(self, eps=1e-7):
+        super().__init__()
+        self.eps = eps
+
+    def forward(self, prediction, target):
+        # |ln(target) - ln(prediction)|
+
+        target = torch.abs(torch.where(target == 0, torch.ones_like(target) * self.eps, target))
+        prediction = torch.abs(torch.where(prediction == 0, torch.ones_like(prediction) * self.eps, prediction))
+
+        return torch.mean(torch.abs(torch.log(target) - torch.log(prediction)))
+
+class MAPE(torch.nn.Module):
+    def __init__(self, eps=1e-7):
+        super().__init__()
+        self.eps = eps
+
+    def forward(self, prediction, target):
+        # |(target - prediction) / target|
+
+        target = torch.where(target == 0, torch.ones_like(target) * self.eps, target)
+        prediction = torch.where(prediction == 0, torch.ones_like(prediction) * self.eps, prediction)
+
+        return torch.mean(torch.abs((target - prediction) / target))

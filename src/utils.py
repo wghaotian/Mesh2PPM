@@ -13,7 +13,7 @@ from tensorboardX import SummaryWriter
 
 from src.blender_helpers import Ear
 from src.math_helpers import hausdorff_dist, angular_distance_of_normal_vectors_of_the_quaternions
-from src.losses import CoVWeightingLoss, LinearCombinedLoss, QuatHyperLoss, GeodesicLoss6D
+from src.losses import CoVWeightingLoss, LinearCombinedLoss, QuatHyperLoss, GeodesicLoss6D, ALDE, MAPE
 from src.model import ConvNeXt, ResNet, SwinTransformerV2
 
 def normalize_batch(batch: torch.Tensor, ppm_params_labels: list) -> torch.Tensor:
@@ -198,32 +198,34 @@ class TensorboardLogger(object):
                     )
 
         if epoch % config['training']['val_freq'] == 0:
-            if config['log']['hausdorff_type'] == 'point':
-                val_epoch_hausdorff_distance = np.vstack(
-                        metrics_to_log['val_epoch_hausdorff_distance']
-                    )
+            
+            if 'val_epoch_hausdorff_distance' in metrics_to_log:
+                if config['log']['hausdorff_type'] == 'point':
+                    val_epoch_hausdorff_distance = np.vstack(
+                            metrics_to_log['val_epoch_hausdorff_distance']
+                        )
 
-                self.update(head='Hausdorff Distance', Validation={
-                        'Hausdorff Distance Min' : np.min(
-                                np.min(val_epoch_hausdorff_distance, axis=1)
-                            ),
-                        'Hausdorff Distance Max' : np.max(
-                            np.max(val_epoch_hausdorff_distance, axis=1)
-                            ),
-                        'Hausdorff Distance Mean' : np.mean(np.mean(
-                            val_epoch_hausdorff_distance, axis=1)
-                            ),
-                        'Hausdorff Distance Median' : np.median(
-                            np.median(val_epoch_hausdorff_distance, axis=1)
-                            ),
-                        })
-            else:
-                val_epoch_hausdorff_distance = np.hstack(val_epoch_hausdorff_distance)
-                self.update(head='Hausdorff Distance', Validation={
-                        'Hausdorff Distance Min' : np.min(val_epoch_hausdorff_distance),
-                        'Hausdorff Distance Max' : np.max(val_epoch_hausdorff_distance),
-                        'Hausdorff Distance Mean' : np.mean(val_epoch_hausdorff_distance),
-                        'Hausdorff Distance Median' : np.median(val_epoch_hausdorff_distance),
+                    self.update(head='Hausdorff Distance', Validation={
+                            'Hausdorff Distance Min' : np.min(
+                                    np.min(val_epoch_hausdorff_distance, axis=1)
+                                ),
+                            'Hausdorff Distance Max' : np.max(
+                                np.max(val_epoch_hausdorff_distance, axis=1)
+                                ),
+                            'Hausdorff Distance Mean' : np.mean(np.mean(
+                                val_epoch_hausdorff_distance, axis=1)
+                                ),
+                            'Hausdorff Distance Median' : np.median(
+                                np.median(val_epoch_hausdorff_distance, axis=1)
+                                ),
+                            })
+                else:
+                    val_epoch_hausdorff_distance = np.hstack(val_epoch_hausdorff_distance)
+                    self.update(head='Hausdorff Distance', Validation={
+                            'Hausdorff Distance Min' : np.min(val_epoch_hausdorff_distance),
+                            'Hausdorff Distance Max' : np.max(val_epoch_hausdorff_distance),
+                            'Hausdorff Distance Mean' : np.mean(val_epoch_hausdorff_distance),
+                            'Hausdorff Distance Median' : np.median(val_epoch_hausdorff_distance),
                         })
         if 'train_predictions' in metrics_to_log and 'train_targets' in metrics_to_log:
             train_predictions = np.concatenate(metrics_to_log['train_predictions'], axis=0)
@@ -519,8 +521,18 @@ def initialize_loss(config: dict, device: torch.device) -> torch.nn.Module:
     elif config['loss']['type'] == 'quat_hyper':
         loss = QuatHyperLoss()
 
-    elif config['loss']['type'] == 'mse':
+    elif config['loss']['type'] == 'ALDE':
+        loss = ALDE()
+    
+    elif config['loss']['type'] == 'MAPE':
+        loss = MAPE()
+
+    elif config['loss']['type'] == 'MSE':
         loss = torch.functional.F.mse_loss
+
+    elif config['loss']['type'] == 'MAE':
+        loss = torch.functional.F.l1_loss
+
     elif config['loss']['type'] == 'GeodesicLoss6D':
         loss = GeodesicLoss6D()
     else:
