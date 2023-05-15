@@ -14,7 +14,6 @@ import matplotlib
 matplotlib.rcParams.update({
     'font.family': 'serif',
     'text.usetex': True,
-    "font.serif" : ["Computer Modern Serif"],
     "font.size" : fontsize,
 })
 
