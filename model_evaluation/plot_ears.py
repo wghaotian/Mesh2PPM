@@ -63,10 +63,10 @@ stats.ttest_ind(model1['hausdorff_median'],
 model2_stats = model2.describe()
 print(model2_stats)
 
-model1_worst_id = model1['id'][model1['hausdorff_max'].idxmax()]
-model1_path = model1['path'][model1['hausdorff_max'].idxmax()]
-model2_worst_id = model2['id'][model2['hausdorff_max'].idxmax()]
-model2_path = model2['path'][model2['hausdorff_max'].idxmax()]
+model1_worst_id = model1['id'][model1['hausdorff_median'].idxmax()]
+model1_path = model1['path'][model1['hausdorff_median'].idxmax()]
+model2_worst_id = model2['id'][model2['hausdorff_median'].idxmax()]
+model2_path = model2['path'][model2['hausdorff_median'].idxmax()]
 # %%
 # get ground truth
 model1_params_gt = pd.read_csv(os.path.join(result_dir1,'ground_truth.csv'), index_col=0)
@@ -138,8 +138,8 @@ img_model2_model1 = cv2.imread(path_to_img)
 fig, axs = plt.subplots(3, 2, figsize=(4, 6))
 axs[0,0].imshow(img_model1_gt)
 # axs[0, 0].set_title('Model 1 GT')
-axs[0,0].set_title('CNN-Reg',fontdict={'fontsize': fontsize})
-axs[0,0].set_ylabel('Target\n(worst PPM)',multialignment='center')
+axs[0,0].set_title('Worst ear\nCNN-Reg',fontdict={'fontsize': fontsize})
+axs[0,0].set_ylabel('Target',multialignment='center')
 axs[0,0].set_yticklabels([])
 axs[0,0].set_xticklabels([])
 axs[0,0].set_yticks([])
@@ -150,7 +150,7 @@ axs[0,0].patch.set_linewidth(5)
 
 axs[0,1].imshow(img_model2_gt)
 # axs[0, 1].set_title('Model 2 GT')
-axs[0,1].set_title('Swin-XT',fontdict={'fontsize': fontsize})
+axs[0,1].set_title('Worst ear\nSwin-XT',fontdict={'fontsize': fontsize})
 axs[0,1].set_yticks([])
 axs[0,1].set_xticks([])
 axs[0,1].set_aspect('equal')
@@ -159,7 +159,7 @@ axs[0,1].patch.set_linewidth(5)
 
 axs[1,0].imshow(img_model1)
 # axs[1, 0].set_title('Model 1')
-axs[1,0].set_ylabel('Prediction\n(worst PPM)',multialignment='center')
+axs[1,0].set_ylabel('Prediction',multialignment='center')
 axs[1,0].set_yticklabels([])
 axs[1,0].set_xticklabels([])
 axs[1,0].set_yticks([])
@@ -176,19 +176,19 @@ axs[1,1].set_aspect('equal')
 axs[1,1].patch.set_edgecolor('red')  
 axs[1,1].patch.set_linewidth(5)  
 
-axs[2,0].imshow(img_model1_model2)
-# axs[2, 0].set_title('Model 1 with Model 2 params')
-axs[2,0].set_ylabel('Prediction of the\n other target PPM',multialignment='center')
+axs[2,0].imshow(img_model2_model1)
+# axs[2, 1].set_title('Model 2 with Model 1 params')
+axs[2,0].set_ylabel('Cross-prediction',multialignment='center')
+axs[2,0].set_yticklabels([])
+axs[2,0].set_xticklabels([])
 axs[2,0].set_yticks([])
 axs[2,0].set_xticks([])
 axs[2,0].set_aspect('equal')
 axs[2,0].patch.set_edgecolor('red')  
 axs[2,0].patch.set_linewidth(5)  
 
-axs[2,1].imshow(img_model2_model1)
-# axs[2, 1].set_title('Model 2 with Model 1 params')
-axs[2,1].set_yticklabels([])
-axs[2,1].set_xticklabels([])
+axs[2,1].imshow(img_model1_model2)
+# axs[2, 0].set_title('Model 1 with Model 2 params')
 axs[2,1].set_yticks([])
 axs[2,1].set_xticks([])
 axs[2,1].set_aspect('equal')
