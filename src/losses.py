@@ -413,12 +413,12 @@ class ALDE(torch.nn.Module):
         self.eps = eps
 
     def forward(self, prediction, target):
-        # |ln(target) - ln(prediction)|
+        # |ln(|target/prediction|)|
 
-        target = torch.abs(torch.where(target == 0, torch.ones_like(target) * self.eps, target))
-        prediction = torch.abs(torch.where(prediction == 0, torch.ones_like(prediction) * self.eps, prediction))
+        target = torch.where(target == 0, torch.ones_like(target) * self.eps, target)
+        prediction = torch.where(prediction == 0, torch.ones_like(prediction) * self.eps, prediction)
 
-        return torch.mean(torch.abs(torch.log(target) - torch.log(prediction)))
+        return torch.mean(torch.abs(torch.log(torch.abs(target/prediction))))
 
 class MAPE(torch.nn.Module):
     def __init__(self, eps=1e-7):
