@@ -54,6 +54,8 @@ def create_ppm_params(
                         params[param_label] = rng.uniform(-.4, .4)
                     elif dataset == 'd':
                         params[param_label] = rng.uniform(-1., 1.)
+                    elif dataset == 'e':
+                        params[param_label] = rng.uniform(-3., 3.)
 
                 elif param_label in ['Shape_key_Cavum_conchae-Depth']:
                     if dataset == 'a':
@@ -64,6 +66,8 @@ def create_ppm_params(
                         params[param_label] = rng.uniform(-.3, .3)
                     elif dataset == 'd':
                         params[param_label] = rng.uniform(-.5, .1)
+                    elif dataset == 'e':
+                        params[param_label] = rng.uniform(-3., 3.)
 
                 elif 'Shape_key' in param_label:
                     if dataset == 'a':
@@ -74,6 +78,8 @@ def create_ppm_params(
                         params[param_label] = rng.uniform(0, .4)
                     elif dataset == 'd':
                         params[param_label] = rng.uniform(0, 1.)
+                    elif dataset == 'e':
+                        params[param_label] = rng.uniform(-3., 3.)
 
                 elif 'Location' in param_label:
                     if dataset == 'a':
