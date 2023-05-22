@@ -10,6 +10,8 @@ from pandas import read_csv
 import tqdm
 from torch.utils.data import Dataset
 
+import sys
+sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from src.blender_helpers import Ear
 
 os.environ["OPENCV_IO_ENABLE_OPENEXR"]="1"
