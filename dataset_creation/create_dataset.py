@@ -105,6 +105,8 @@ def create_ppm_params(
                         params[param_label] = ppm_params_default[i] + rng.uniform(-.2, .2)
                     elif dataset == 'd':
                         params[param_label] = ppm_params_default[i] + rng.uniform(-.5, .5)
+                    elif dataset == 'e':
+                        params[param_label] = ppm_params_default[i] + rng.uniform(-.99, .99)
 
                 elif 'Rotation' and 'W' in param_label:
                     if dataset == 'a':
@@ -115,6 +117,8 @@ def create_ppm_params(
                         theta = 4
                     elif dataset == 'd':
                         theta = 20
+                    elif dataset == 'd':
+                        theta = 90
 
                     theta_x = np.deg2rad(rng.uniform(-theta, theta))
                     theta_y = np.deg2rad(rng.uniform(-theta, theta))
