@@ -1,58 +1,5 @@
-r"""Math helper functions."""
-from scipy.spatial.distance import directed_hausdorff
 import numpy as np
 import torch
-
-def hausdorff_dist(
-    prediction: torch.Tensor,
-    target: torch.Tensor,
-    htype: str='dir',
-    device: str='cpu') -> torch.Tensor:
-
-    r""" Calculates the Hausdorff distance between two point clouds.
-    
-    A. A. Taha and A. Hanbury, 
-    “An efficient algorithm for calculating the exact Hausdorff distance.” 
-    IEEE Transactions On Pattern Analysis And Machine Intelligence, vol. 37 pp. 2153-63, 2015.
-
-    Args:
-        prediction (np.array): redicted point cloud in Cartesian coordinates XYZ
-        target (np.array): target point cloud in Cartesian coordinates XYZ
-        htpe (str): Type of the Hausdorff distance to be calculated.
-            Can be 'gen' for general (maximum of both directed Hausdorff distances),
-            'point' for point-to-point (change order of prediction and target if required)
-            or 'point' for point-wise directed Hausdorff distance
-            (change order of prediction and target if required).
-        device (str): Device on which the tensors are stored.
-
-    Returns:
-        dist (np.array): Hausdorff distance between the two point clouds
-    
-    """
-
-    # if np.all(prediction == target):
-    #     return np.asarray(0.0, dtype=np.float32)
-
-    if htype == 'dir':
-        dist = np.asarray(directed_hausdorff(prediction, target)[0], dtype=np.float32)
-    elif htype == 'gen':
-        dist = np.asarray(max(directed_hausdorff(prediction, target)[0],
-                            directed_hausdorff(target, prediction)[0]), dtype=np.float32)
-    elif htype == 'point':
-        if isinstance(prediction, np.ndarray):
-            prediction = torch.from_numpy(prediction).to(device)
-        if isinstance(target, np.ndarray):
-            target = torch.from_numpy(target).to(device)
-
-        dist = torch.zeros(prediction.shape[0], dtype=torch.float32)
-        for idx_pred in range(dist.shape[0]):
-            dist_min = torch.min(torch.linalg.norm(prediction[idx_pred]-target, axis=1))
-            dist[idx_pred] = torch.max(dist_min)
-    else:
-        raise NotImplementedError(f'htype {htype} is not implemented!')
-
-    return dist
-
 
 def angular_distance_of_normal_vectors_of_the_quaternions(prediction: torch.Tensor,
                                                           gr_truth: torch.Tensor) -> float:

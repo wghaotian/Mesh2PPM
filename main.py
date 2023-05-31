@@ -1,191 +1,250 @@
-"""Main script for training the model."""
-
-__author__ = "Florian Pausch, Felix Perfler"
-__email__ = "florian.pausch@oeaw.ac.at, felix.perfler@oeaw.ac.at"
-__version__ = "0.1.0"
-
 import sys
-import numpy as np
+import random
+import argparse
 import torch
-from tqdm import tqdm
+import numpy as np
+from torch.utils.tensorboard import SummaryWriter
+
+from pandas import read_csv
 
 from src.dataset import Mesh2PPMDataset
-from src.utils import save_model, load_config, initialize_model, \
-    initialize_optimizer, check_available_device, TensorboardLogger, \
-    calc_hausdorff, initialize_loss, normalize_batch, initialize_scheduler
-from src.math_helpers import get_quaternion_from_rotation_matrix
+from src.losses import CombinedLoss
+from src.model import SwinTransformerV2
+
+# set seed
+torch.manual_seed(0)
+torch.backends.cudnn.deterministic = True
+torch.backends.cudnn.benchmark = False
+random.seed(0)
+np.random.seed(0)
+
 
 def main(args):
-    r"""Main function for training the model."""
 
-    config = load_config(args[1])
-    train_data = Mesh2PPMDataset(config, dataset_type='train')
-    val_data = Mesh2PPMDataset(config, dataset_type='val')
-    train_dataset = torch.utils.data.DataLoader(train_data,
-                        batch_size=config['training']['num_batch'],
-                        shuffle=True)
-    val_dataset = torch.utils.data.DataLoader(val_data,
-                    batch_size=config['training']['num_batch'],
-                    shuffle=False)
+    # MARK: - Parameters
+    EPOCHS = args.epochs
+    BATCH_SIZE = args.batch_size
+    PARAMETERS_TO_ESTIMATE = args.parameters_to_estimate
+    TRAIN_DATASET_PATH = args.train_dataset_path
+    VAL_DATASET_PATH = args.val_dataset_path
+    LOGGER_PATH = args.logger_path
+    DEPTH = args.depth
+    VAL_FREQ = args.val_freq
 
-    if 'force_cpu' in config['training'].keys():
-        device = torch.device('cpu') if config['training']['force_cpu'] else check_available_device()
-        if config['training']['force_cpu']:
-            print(f'Using device {device}, as specified in config file.')
-    else:
-        device = check_available_device()
+    DEVICE = 'cuda' if torch.cuda.is_available() else 'cpu'
 
-    model, start_epoch = initialize_model(device, config, load_weights=True)
-    model.to(device)
-    # if torch.__version__ >= '2.0'and device == torch.device('cuda'):
-    #     model = torch.compile(model, mode='reduce-overhead')
-    optimizer = initialize_optimizer(model, config, start_epoch)
+    if PARAMETERS_TO_ESTIMATE == 'all':
+        ppm_params_to_estimate = [item[0] for item in read_csv('resources/PPM_params_all.csv', header=None).values]
+    elif PARAMETERS_TO_ESTIMATE == 'location':
+        ppm_params_to_estimate = [item[0] for item in read_csv('resources/PPM_params_location.csv', header=None).values]
+    elif PARAMETERS_TO_ESTIMATE == 'rotation':
+        ppm_params_to_estimate = [item[0] for item in read_csv('resources/PPM_params_rotation.csv', header=None).values]
+    elif PARAMETERS_TO_ESTIMATE == 'scale':
+        ppm_params_to_estimate = [item[0] for item in read_csv('resources/PPM_params_scale.csv', header=None).values]
+    elif PARAMETERS_TO_ESTIMATE == 'shape_keys':
+        ppm_params_to_estimate = [item[0] for item in read_csv('resources/PPM_params_shape_keys.csv', header=None).values]
+    elif PARAMETERS_TO_ESTIMATE == 'location_rotation':
+        ppm_params_to_estimate = [item[0] for item in read_csv('resources/PPM_params_location.csv', header=None).values]
+        ppm_params_to_estimate += [item[0] for item in read_csv('resources/PPM_params_rotation.csv', header=None).values]
 
-    if 'scheduler' in config.keys():
-        scheduler = initialize_scheduler(optimizer, config, start_epoch)
+    ppm_params_labels_full = [item[0] for item in read_csv('resources/PPM_params_default_v1.csv', header=None).values]
+    ppm_params_location = [item[0] for item in read_csv('resources/PPM_params_location.csv', header=None).values]
+    ppm_params_rotation = [item[0] for item in read_csv('resources/PPM_params_rotation.csv', header=None).values]
+    ppm_params_scale = [item[0] for item in read_csv('resources/PPM_params_scale.csv', header=None).values]
+    ppm_params_shape_keys = [item[0] for item in read_csv('resources/PPM_params_shape_keys.csv', header=None).values]
 
-    logger = TensorboardLogger(config['training']['log_dir'])
+    # MARK: - Dataset
+    train_dataset = Mesh2PPMDataset(
+        dataset_dir=TRAIN_DATASET_PATH,
+        ppm_params_labels_full=ppm_params_labels_full,
+        ppm_params_to_estimate=ppm_params_to_estimate,
+        use_depth=DEPTH,
+        return_point_cloud=False,
+        return_file_identifier=False)
+    val_dataset = Mesh2PPMDataset(
+        dataset_dir=VAL_DATASET_PATH,
+        ppm_params_labels_full=ppm_params_labels_full,
+        ppm_params_to_estimate=ppm_params_to_estimate,
+        use_depth=DEPTH,
+        return_point_cloud=False,
+        return_file_identifier=False)
+    
+    # MARK: - Data loader
 
-    loss = initialize_loss(config, device)
+    # set the seed for the data loader
+    g = torch.Generator()
+    g.manual_seed(0)
+    def seed_worker(worker_id):
+        worker_seed = torch.initial_seed() % 2**32
+        np.random.seed(worker_seed)
+        random.seed(worker_seed)
 
-    epoch = start_epoch
-    train_loss_over_epochs = []
-    val_loss_over_epochs = []
-    lowest_val_loss = {'value': np.Inf, 'epoch': 0}
+    train_loader = torch.utils.data.DataLoader(
+        train_dataset,
+        batch_size=BATCH_SIZE,
+        worker_init_fn=seed_worker,
+        generator=g,
+        shuffle=True,
+        num_workers=4)
+    
+    val_loader = torch.utils.data.DataLoader(
+        val_dataset,
+        batch_size=BATCH_SIZE,
+        worker_init_fn=seed_worker,
+        generator=g,
+        shuffle=False,
+        num_workers=4)
+    
+    # MARK: - Model
+    model = SwinTransformerV2(
+        img_size=256,
+        in_chans=50 if DEPTH else 25,
+        num_classes=len(ppm_params_to_estimate) + len(ppm_params_rotation)//2,
+        window_size=8,
+        depths = [2, 3, 2],
+        num_heads = [32, 64, 128],
+    ).to(DEVICE)
+    
+    # MARK: - Loss function
+    loss_fn = CombinedLoss(
+        parameters_to_estimate=ppm_params_to_estimate,
+        location_parameters=ppm_params_location,
+        rotation_parameters=ppm_params_rotation,
+        shape_keys_parameters=ppm_params_shape_keys,
+        scale_parameters=ppm_params_scale)
+    
+    # MARK: - Optimizer
+    optimizer = torch.optim.Adam(model.parameters())
 
-    while epoch in range(start_epoch, config['training']['num_epochs']):
-        logger.set_step()
+    # MARK: - Tensorboard
+    writer = SummaryWriter(LOGGER_PATH)
 
-        # train the model
-        model.train(True)
-        if 'cov_weighting' in config["loss"]["type"]:
-            loss.to_train()
+    # MARK: - Training
+    for epoch in range(EPOCHS):
 
-        train_epoch_loss = 0
-        train_predictions = []
-        train_targets = []
+        model.train()
+        location_loss_overall = 0
+        shape_keys_loss_overall = 0
+        scale_loss_overall = 0
+        rotation_loss_overall = 0
+        loss_overall = 0
 
-        if 'cov_weighting' in config["loss"]["type"]:
-            train_epoch_alphas = []
+        location_val_loss_overall = 0
+        shape_keys_val_loss_overall = 0
+        scale_val_loss_overall = 0
+        rotation_val_loss_overall = 0
+        val_loss_overall = 0
 
-        for i, batch in enumerate(tqdm(train_dataset)):
-            if config['model']['params']['use_depth']:
-                data = torch.cat([batch['img'], batch['depth']], dim=1).to(device)
+        for batch_idx, batch in enumerate(train_loader):
+            if DEPTH:
+                data = torch.cat([batch['img'], batch['depth']], dim=1).to(DEVICE)
             else:
-                data = batch['img'].to(device)
+                data = batch['img'].to(DEVICE)
 
-            gr_truth = batch['ppm_params'].to(device)
-            
+            target = batch['ppm_params'].to(DEVICE)
             prediction = model(data)
 
-            # perform z-score normalization
-            gr_truth_normalized = normalize_batch(gr_truth, config['ppm_params_to_estimate'])
-            prediction_normalized = normalize_batch(prediction, config['ppm_params_to_estimate'])
+            loss, location_loss, shape_keys_loss, scale_loss, rotation_loss = loss_fn(prediction, target)
 
-            train_predictions.append(prediction.cpu().detach().numpy())
-            train_targets.append(gr_truth.cpu().detach().numpy())
-
-            if i == 0:
-                if 'GeodesicLoss6D' in config["loss"]["type"]:
-                    logger.add_ear_img(config, get_quaternion_from_rotation_matrix(prediction).view(prediction.shape[0],-1), batch, dataset_type='Train')
-                else:
-                    logger.add_ear_img(config, prediction, batch, dataset_type='Train')
-
-            if 'cov_weighting' in config["loss"]["type"]:
-                train_loss, alphas, train_loss_without_alphas = loss(prediction_normalized,
-                                                                    gr_truth_normalized,
-                                                                    return_alphas=True)
-
-                train_epoch_loss += train_loss_without_alphas
-                train_epoch_alphas.append(alphas.cpu().detach().numpy())
-            else:
-                train_loss = loss(prediction_normalized, gr_truth_normalized)
-                train_epoch_loss += train_loss.item()
+            location_loss_overall += location_loss.item() if location_loss is not torch.nan else 0
+            shape_keys_loss_overall += shape_keys_loss.item() if shape_keys_loss is not torch.nan else 0
+            scale_loss_overall += scale_loss.item() if scale_loss is not torch.nan else 0
+            rotation_loss_overall += rotation_loss.item() if rotation_loss is not torch.nan else 0
+            loss_overall += loss.item()
 
             optimizer.zero_grad()
-            train_loss.backward()
+            loss.backward()
             optimizer.step()
 
-        train_epoch_loss /= len(train_dataset)
-        train_loss_over_epochs.append(train_epoch_loss)
-
-        with torch.no_grad():
-
-            if epoch % config['training']['val_freq'] == 0:
-                model.eval()
-                if 'cov_weighting' in config["loss"]["type"]:
-                    loss.to_eval()
-
-                val_epoch_loss = 0
-                val_predictions = []
-                val_targets = []
-
-                for i, batch in enumerate(tqdm(val_dataset)):
-                    if config['model']['params']['use_depth']:
-                        data = torch.cat([batch['img'], batch['depth']], dim=1).to(device)
+        if epoch % VAL_FREQ == 0:
+            model.eval()
+            with torch.no_grad():
+                for batch_idx, batch in enumerate(val_loader):
+                    if DEPTH:
+                        data = torch.cat([batch['img'], batch['depth']], dim=1).to(DEVICE)
                     else:
-                        data = batch['img'].to(device)
-                    gr_truth = batch['ppm_params'].to(device)
+                        data = batch['img'].to(DEVICE)
+
+                    target = batch['ppm_params'].to(DEVICE)
                     prediction = model(data)
 
-                    val_predictions.append(prediction.cpu().numpy())
-                    val_targets.append(gr_truth.cpu().numpy())
+                    val_loss, location_val_loss, shape_keys_val_loss, scale_val_loss, rotation_val_loss = loss_fn(prediction, target)
 
-                    if i == 0:
-                        
-                        if 'GeodesicLoss6D' in config["loss"]["type"]:
-                            logger.add_ear_img(config, get_quaternion_from_rotation_matrix(prediction).view(prediction.shape[0],-1), batch, dataset_type='Validation')
-                        else:
-                            logger.add_ear_img(config, prediction, batch, dataset_type='Validation')
+                    location_val_loss_overall += location_val_loss.item() if location_val_loss is not torch.nan else 0
+                    shape_keys_val_loss_overall += shape_keys_val_loss.item() if shape_keys_val_loss is not torch.nan else 0
+                    scale_val_loss_overall += scale_val_loss.item() if scale_val_loss is not torch.nan else 0
+                    rotation_val_loss_overall += rotation_val_loss.item() if rotation_val_loss is not torch.nan else 0
+                    val_loss_overall += val_loss.item()
 
-                    val_loss = loss(prediction, gr_truth)
-                    val_epoch_loss += val_loss.item()
+        print(f'Epoch: {epoch}')
+        print(f'Loss: {loss_overall / len(train_loader)}' + \
+            (f'\nVal Loss: {val_loss_overall / len(val_loader)}' if epoch % VAL_FREQ == 0 else ''))
 
-                val_epoch_loss /= len(val_dataset)
-                val_loss_over_epochs.append(val_epoch_loss)
+        if epoch % VAL_FREQ == 0:
+            writer.add_scalars('Loss', {
+                'train': loss_overall / len(train_loader),
+                'val': val_loss_overall / len(val_loader),
+            }, epoch)
+            if 'location' in PARAMETERS_TO_ESTIMATE.lower():
+                writer.add_scalars('Location Loss', {
+                    'train': location_loss_overall / len(train_loader),
+                    'val': location_val_loss_overall / len(val_loader),
+                }, epoch)
+            if 'shape_keys' in PARAMETERS_TO_ESTIMATE.lower():
+                writer.add_scalars('Shape Keys Loss', {
+                    'train': shape_keys_loss_overall / len(train_loader),
+                    'val': shape_keys_val_loss_overall / len(val_loader),
+                }, epoch)
+            if 'scale' in PARAMETERS_TO_ESTIMATE.lower():
+                writer.add_scalars('Scale Loss', {
+                    'train': scale_loss_overall / len(train_loader),
+                    'val': scale_val_loss_overall / len(val_loader),
+                }, epoch)
+            if 'rotation' in PARAMETERS_TO_ESTIMATE.lower():
+                writer.add_scalars('Rotation Loss', {
+                    'train': rotation_loss_overall / len(train_loader),
+                    'val': rotation_val_loss_overall / len(val_loader),
+                }, epoch)
+        else:
+            writer.add_scalars('Loss', {
+                'train': loss_overall / len(train_loader),
+            }, epoch)
+            if 'location' in PARAMETERS_TO_ESTIMATE.lower():
+                writer.add_scalars('Location Loss', {
+                    'train': location_loss_overall / len(train_loader),
+                }, epoch)
+            if 'shape_keys' in PARAMETERS_TO_ESTIMATE.lower():
+                writer.add_scalars('Shape Keys Loss', {
+                    'train': shape_keys_loss_overall / len(train_loader),
+                }, epoch)
+            if 'scale' in PARAMETERS_TO_ESTIMATE.lower():
+                writer.add_scalars('Scale Loss', {
+                    'train': scale_loss_overall / len(train_loader),
+                }, epoch)
+            if 'rotation' in PARAMETERS_TO_ESTIMATE.lower():
+                writer.add_scalars('Rotation Loss', {
+                    'train': rotation_loss_overall / len(train_loader),
+                }, epoch)
 
-
-        print(f'EPOCH {epoch}:')
-        print(f'\tTrain loss: {train_epoch_loss}' + (f'\n\tVal loss: {val_epoch_loss}'\
-            if epoch % config['training']['val_freq'] == 0 else ''))
-
-        if val_epoch_loss < lowest_val_loss['value']:
-            lowest_val_loss['value'] = val_epoch_loss
-            lowest_val_loss['epoch'] = epoch
-
-        if 'cov_weighting' in config["loss"]["type"]:
-            train_epoch_alphas = np.mean(
-                                    np.reshape(
-                                        np.concatenate(train_epoch_alphas, axis=-1),
-                                        (4, len(train_dataset)
-                                    )
-                                ),
-                            axis=1)
-
-        metrics_to_log = {
-            'train_loss' : train_epoch_loss,
-            # 'train_predictions': train_predictions,
-            # 'train_targets': train_targets,
-            'val_loss' : val_epoch_loss,
-            # 'val_predictions': val_predictions,
-            # 'val_targets': val_targets,
-            'train_epoch_alphas' : train_epoch_alphas\
-                if 'cov_weighting' in config["loss"]["type"] else None,
-        }
-        logger.log(config, epoch, metrics_to_log)
-        if 'scheduler' in config.keys():
-            scheduler.step()
-
-        save_model(config['training']['model_dir'],
-            epoch,
-            model,
-            {'train_loss': train_loss_over_epochs, 'val_loss': val_loss_over_epochs},
-            optimizer,
-            config['ppm_params_to_estimate'],
-            config['loss']['type'])
-        epoch += 1
-
-    print(f'Lowest val loss was {lowest_val_loss["value"]} at epoch {lowest_val_loss["epoch"]}')
+        torch.save({
+            'epoch': epoch,
+            'model_state_dict': model.state_dict(),
+            'optimizer_state_dict': optimizer.state_dict(),
+            'loss': loss_overall / len(train_loader),
+            }, f'{LOGGER_PATH}/model_{epoch}.pth')
 
 if __name__ == '__main__':
-    main(sys.argv)
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--train_data', type=str, default='dataset100c/train', help='Path to training dataset')
+    parser.add_argument('--val_data', type=str, default='dataset100c/val', help='Path to validation dataset')
+    parser.add_argument('--depth', type=bool, default=True, help='Whether to use depth images')
+    parser.add_argument('--batch_size', type=int, default=32, help='Batch size')
+    parser.add_argument('--epochs', type=int, default=100, help='Number of epochs')
+    parser.add_argument('--parameter_to_estimate', type=str, default='all', help='Parameter to estimate')
+    parser.add_argument('--logdir', type=str, default='logs', help='Path to log directory')
+    parser.add_argument('--val_freq', type=int, default=3, help='Validation frequency')
+
+    args = parser.parse_args()
+
+    main(args)
+

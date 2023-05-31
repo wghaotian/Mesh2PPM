@@ -1,389 +1,17 @@
-r"""Model definitions."""
+# --------------------------------------------------------
+# Swin Transformer V2
+# Copyright (c) 2022 Microsoft
+# Licensed under The MIT License [see LICENSE for details]
+# Written by Ze Liu
+# --------------------------------------------------------
+
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
 import torch.utils.checkpoint as checkpoint
-from timm.models.layers import trunc_normal_, DropPath, to_2tuple
+from timm.models.layers import DropPath, to_2tuple, trunc_normal_
 import numpy as np
-from pandas import read_csv
-from src.math_helpers import get_rotation_matrix_from_quaternion, get_quaternion_from_rotation_matrix, gram_schmidt_mapping
 
-class ResidualBlock(nn.Module):
-    r"""Residual Block
-
-    if the number of input channels is not equal to the number of output channels,
-    then the input is zero padded in the skip connection
-
-    Args:
-        in_channels (int): number of input channels
-        out_channels (int): number of output channels
-
-    """
-
-    def __init__(self, in_channels: int, out_channels: int, kernel_size=3):
-        super().__init__()
-
-        self.out_channels = out_channels
-        self.in_channels = in_channels
-
-        padding = (kernel_size - 1)//2
-
-        self.conv1 = nn.Conv2d(in_channels=self.in_channels,
-                            out_channels=self.out_channels,
-                            kernel_size=kernel_size,
-                            stride=1,
-                            padding=padding)
-
-        self.conv2 = nn.Conv2d(in_channels=self.out_channels,
-                            out_channels=self.out_channels,
-                            kernel_size=kernel_size,
-                            stride=1,
-                            padding=padding)
-
-        self.conv3 = nn.Conv2d(in_channels=self.out_channels,
-                            out_channels=self.out_channels,
-                            kernel_size=kernel_size,
-                            stride=1,
-                            padding=padding)
-
-        self.bn1 = nn.BatchNorm2d(self.out_channels)
-        self.bn2 = nn.BatchNorm2d(self.out_channels)
-        self.bn3 = nn.BatchNorm2d(self.out_channels)
-
-        self.maxpool = nn.MaxPool2d(kernel_size=2,
-                                stride=2,
-                                padding=0)
-
-    def forward(self, x: torch.Tensor) -> torch.Tensor:
-        r"""Forward pass of the residual block
-
-        Args:
-            x (torch.Tensor): input tensor of shape (batch_size, in_channels, D, D)
-
-        Returns:
-            torch.Tensor: output tensor of shape (batch_size, out_channels, D/2, D/2)
-
-        """
-
-        x_hat = F.elu(self.bn1(self.conv1(x)))
-        x_hat = F.elu(self.bn2(self.conv2(x_hat)))
-        x_hat = self.bn3(self.conv3(x_hat))
-
-        if self.in_channels != self.out_channels:
-            x = F.pad(x, (0, 0, 0, 0, 0, self.out_channels - self.in_channels))
-
-        x = torch.add(x, x_hat)
-
-        x = F.elu(x)
-        x = self.maxpool(x)
-
-        return x
-
-class ResNet(nn.Module):
-    """Sonicom convolutional neural network 3.
-    Adaption of the CNN-Reg model used in
-    Y. Zhou, H. Jiang and V. K. Ithapu,
-    "On the Predictability of HRTFs From Ear Shapes Using Deep Networks,"
-    ICASSP 2021 - 2021 IEEE International Conference on Acoustics,
-    Speech and Signal Processing (ICASSP), 2021,
-    pp. 441-445, doi: 10.1109/ICASSP39728.2021.9414042., cf. Figure 1a
-    (w/ images instead of voxelised ear meshes)
-    """
-
-    def __init__(self, config, head_init_scale=1.):
-        super().__init__()
-        ppm_params_labels = config['ppm_params_to_estimate']
-        self.num_ppm_params = len(ppm_params_labels)
-
-        if config['loss']['type'] == 'GeodesicLoss6D':
-            self.transform_quaternions = True
-            self.rotation_idx = [i for i, s in enumerate(ppm_params_labels) if 'Rotation' in s]
-            self.not_rotation_idx = [i for i, s in enumerate(ppm_params_labels) if 'Rotation' not in s]
-        else:
-            self.transform_quaternions = False
-
-        num_blocks = config["model"]["params"]['num_blocks'] if 'num_blocks' in config["model"]["params"].keys() else 4
-        # assert if num_blocks is more than 4
-        if num_blocks > 4:
-            raise ValueError('num_blocks cannot be more than 4')
-
-
-        self.blocks = nn.ModuleList()
-
-        for i in range(num_blocks):
-            # D = img_size
-            if i == 0:
-                # num_chan x D/2 x D/2
-                self.blocks.append(
-                        ResidualBlock(
-                            in_channels=config["model"]["params"]['num_in_chan'],
-                            out_channels=config["model"]["params"]['num_chan'],
-                            kernel_size=config["model"]["params"]['kernel_size']
-                        )
-                    )
-                fc_in_features = 1
-
-            elif i == 1:
-                # num_chan*2 x D/4 x D/4
-                self.blocks.append(
-                        ResidualBlock(
-                            in_channels=config["model"]["params"]['num_chan'],
-                            out_channels=config["model"]["params"]['num_chan']*2,
-                            kernel_size=config["model"]["params"]['kernel_size']
-                        )
-                    )
-                fc_in_features = 2
-
-            elif i == 2:
-                # num_chan*4 x D/8 x D/8
-                self.blocks.append(
-                        ResidualBlock(
-                            in_channels=config["model"]["params"]['num_chan']*2,
-                            out_channels=config["model"]["params"]['num_chan']*4,
-                            kernel_size=config["model"]["params"]['kernel_size']
-                        )
-                    )
-                fc_in_features = 4
-
-            elif i == 3:
-                # num_chan*16 x D/16 x D/16
-                self.blocks.append(
-                        ResidualBlock(
-                            in_channels=config["model"]["params"]['num_chan']*4,
-                            out_channels=config["model"]["params"]['num_chan']*16,
-                            kernel_size=config["model"]["params"]['kernel_size']
-                        )
-                    )
-                fc_in_features = 16
-
-        # num_chan*16 x 1 x 1
-        self.avg = nn.AdaptiveAvgPool2d(1)
-
-        if 'post_block' in config["model"]["params"].keys():
-
-            if config["model"]["params"]['post_block']:
-
-                self.post_block = nn.Sequential(
-                    nn.Linear(in_features=config["model"]["params"]['num_chan']*fc_in_features, out_features=config["model"]["params"]['num_chan']*fc_in_features),
-                    nn.ELU(),
-                    nn.Linear(in_features=config["model"]["params"]['num_chan']*fc_in_features, out_features=config["model"]["params"]['num_chan']*fc_in_features*2),
-                    nn.ELU(),
-                    nn.Linear(in_features=config["model"]["params"]['num_chan']*fc_in_features*2, out_features=config["model"]["params"]['num_chan']*fc_in_features),
-                    nn.ELU(),
-                )
-                self.use_post_block = True
-            else:
-                self.use_post_block = False
-        else:
-            self.use_post_block = False
-
-
-        if self.transform_quaternions:
-            self.fc = nn.Linear(in_features=config["model"]["params"]['num_chan']*fc_in_features, out_features=len(self.not_rotation_idx)+len(self.rotation_idx)//4*6)
-        else:
-            self.fc = nn.Linear(in_features=config["model"]["params"]['num_chan']*fc_in_features, out_features=self.num_ppm_params)
-
-        if config["model"]["params"]['init_weights']:
-            self.apply(self._init_weights)
-            self.fc.weight.data.mul_(head_init_scale)
-            self.fc.bias.data.mul_(head_init_scale)
-
-
-
-    def _init_weights(self, m):
-        if isinstance(m, (nn.Conv2d, nn.Linear)):
-            trunc_normal_(m.weight, std=.02)
-            nn.init.constant_(m.bias, 0)
-
-
-    def forward(self, x):
-        r"""Forward pass of the network"""
-        for block in self.blocks:
-            x = block(x)
-
-        x = self.avg(x)
-
-        x = torch.flatten(x, start_dim=1, end_dim=-1)
-
-        if self.use_post_block:
-            x = self.post_block(x)
-
-        x = self.fc(x)
-
-        if self.transform_quaternions:
-            x = compute_rotation_matrix_from_ortho6d(x.view(x.shape[0],-1,6))
-
-        return x
-
-def normalize_vector(vec: torch.tensor) -> torch.tensor:
-    batch = vec.shape[0]
-    vec_mag = torch.sqrt(vec.pow(2).sum(2))# batch
-    gpu = vec_mag.get_device()
-    if gpu < 0:
-        eps = torch.autograd.Variable(torch.FloatTensor([1e-8])).to(torch.device('cpu'))
-    else:
-        eps = torch.autograd.Variable(torch.FloatTensor([1e-8])).to(torch.device('cuda:%d' % gpu))
-    vec_mag = torch.max(vec_mag, eps)
-    vec_mag = vec_mag[..., None].expand(batch, vec.shape[1], 3)
-    vec = vec/vec_mag
-    return vec
-
-def compute_rotation_matrix_from_ortho6d(poses: torch.tensor) -> torch.tensor:
-    x_raw = poses[:, :, 0:3]
-    y_raw = poses[:, :, 3:6]
-
-    x = normalize_vector(x_raw)
-    z = torch.linalg.cross(x, y_raw, dim=2)
-    z = normalize_vector(z)
-    y = torch.linalg.cross(z, x, dim=2)
-
-    x = x.view(-1,poses.shape[1],3,1)
-    y = y.view(-1,poses.shape[1],3,1)
-    z = z.view(-1,poses.shape[1],3,1)
-    matrix = torch.cat((x,y,z), 3)
-    return matrix
-
-class LayerNorm(nn.Module):
-    r""" LayerNorm that supports two data formats: channels_last (default) or channels_first.
-    The ordering of the dimensions in the inputs. channels_last corresponds to inputs with
-    shape (batch_size, height, width, channels) while channels_first corresponds to inputs
-    with shape (batch_size, channels, height, width).
-    """
-    def __init__(self, normalized_shape, eps=1e-6, data_format="channels_last"):
-        super().__init__()
-        self.weight = nn.Parameter(torch.ones(normalized_shape))
-        self.bias = nn.Parameter(torch.zeros(normalized_shape))
-        self.eps = eps
-        self.data_format = data_format
-        if self.data_format not in ["channels_last", "channels_first"]:
-            raise NotImplementedError
-        self.normalized_shape = (normalized_shape, )
-
-    def forward(self, x):
-        r"""Forward pass of the layer norm"""
-        if self.data_format == "channels_last":
-            return F.layer_norm(x, self.normalized_shape, self.weight, self.bias, self.eps)
-        elif self.data_format == "channels_first":
-            u = x.mean(1, keepdim=True)
-            s = (x - u).pow(2).mean(1, keepdim=True)
-            x = (x - u) / torch.sqrt(s + self.eps)
-            x = self.weight[:, None, None] * x + self.bias[:, None, None]
-            return x
-
-
-class Block(nn.Module):
-    r""" ConvNeXt Block. There are two equivalent implementations:
-    (1) DwConv -> LayerNorm (channels_first) -> 1x1 Conv -> GELU -> 1x1 Conv;
-        all in (N, C, H, W)
-    (2) DwConv -> Permute to (N, H, W, C);
-        LayerNorm (channels_last) -> Linear -> GELU -> Linear; Permute back
-    We use (2) as we find it slightly faster in PyTorch
-
-    Args:
-        dim (int): Number of input channels.
-        drop_path (float): Stochastic depth rate. Default: 0.0
-        layer_scale_init_value (float): Init value for Layer Scale. Default: 1e-6.
-    """
-    def __init__(self, dim, drop_path=0., layer_scale_init_value=1e-6):
-        super().__init__()
-        self.dwconv = nn.Conv2d(dim, dim, kernel_size=7, padding=3, groups=dim) # depthwise conv
-        self.norm = LayerNorm(dim, eps=1e-6)
-        self.pwconv1 = nn.Linear(dim, 4 * dim) # pointwise/1x1 convs, implemented with linear layers
-        self.act = nn.GELU()
-        self.pwconv2 = nn.Linear(4 * dim, dim)
-        self.gamma = nn.Parameter(layer_scale_init_value * torch.ones((dim)),
-                                    requires_grad=True) if layer_scale_init_value > 0 else None
-        self.drop_path = DropPath(drop_path) if drop_path > 0. else nn.Identity()
-
-    def forward(self, x):
-        r"""Forward pass of the block"""
-        x_in = x
-        x = self.dwconv(x)
-        x = x.permute(0, 2, 3, 1) # (N, C, H, W) -> (N, H, W, C)
-        x = self.norm(x)
-        x = self.pwconv1(x)
-        x = self.act(x)
-        x = self.pwconv2(x)
-        if self.gamma is not None:
-            x = self.gamma * x
-        x = x.permute(0, 3, 1, 2) # (N, H, W, C) -> (N, C, H, W)
-
-        x = x_in + self.drop_path(x)
-        return x
-
-
-
-class ConvNeXt(nn.Module):
-    r""" ConvNeXt
-        A PyTorch impl of : `A ConvNet for the 2020s`  -
-          https://arxiv.org/pdf/2201.03545.pdf  -- adapted to estimate PPM parameters
-
-    """
-    def __init__(self,
-            depths,
-            dims,
-            in_chans=25,
-            num_ppm_params=144,
-            drop_path_rate=0.,
-            layer_scale_init_value=1e-6,
-            head_init_scale=1.,
-        ):
-        if len(depths) != len(dims):
-            raise ValueError("depths and dims must have the same length.")
-
-        super().__init__()
-
-        self.num_blocks=len(depths)
-
-        self.downsample_layers = nn.ModuleList() # stem and 3 intermediate downsampling conv layers
-        stem = nn.Sequential(
-            nn.Conv2d(in_chans, dims[0], kernel_size=4, stride=4),
-            LayerNorm(dims[0], eps=1e-6, data_format="channels_first")
-        )
-        self.downsample_layers.append(stem)
-        for i in range(self.num_blocks-1):
-            downsample_layer = nn.Sequential(
-                    LayerNorm(dims[i], eps=1e-6, data_format="channels_first"),
-                    nn.Conv2d(dims[i], dims[i+1], kernel_size=2, stride=2),
-            )
-            self.downsample_layers.append(downsample_layer)
-
-        # 4 feature resolution stages, each consisting of multiple residual blocks
-        self.stages = nn.ModuleList()
-        dp_rates=[x.item() for x in torch.linspace(0, drop_path_rate, sum(depths))]
-        cur = 0
-        for i in range(self.num_blocks):
-            stage = nn.Sequential(
-                *[Block(dim=dims[i], drop_path=dp_rates[cur + j],
-                layer_scale_init_value=layer_scale_init_value) for j in range(depths[i])]
-            )
-            self.stages.append(stage)
-            cur += depths[i]
-
-        self.norm = nn.LayerNorm(dims[-1], eps=1e-6) # final norm layer
-        self.head = nn.Linear(dims[-1], num_ppm_params)
-
-        self.apply(self._init_weights)
-        self.head.weight.data.mul_(head_init_scale)
-        self.head.bias.data.mul_(head_init_scale)
-
-    def _init_weights(self, m):
-        if isinstance(m, (nn.Conv2d, nn.Linear)):
-            trunc_normal_(m.weight, std=.02)
-            nn.init.constant_(m.bias, 0)
-
-    def forward_features(self, x):
-        r"""Forward pass of the model, returning the features"""
-        for i in range(self.num_blocks):
-            x = self.downsample_layers[i](x)
-            x = self.stages[i](x)
-        return self.norm(x.mean([-2, -1])) # global average pooling, (N, C, H, W) -> (N, C)
-
-    def forward(self, x):
-        r"""Forward pass of the model"""
-        x = self.forward_features(x)
-        x = self.head(x)
-        return x
 
 class Mlp(nn.Module):
     def __init__(self, in_features, hidden_features=None, out_features=None, act_layer=nn.GELU, drop=0.):
@@ -409,6 +37,7 @@ def window_partition(x, window_size):
     Args:
         x: (B, H, W, C)
         window_size (int): window size
+
     Returns:
         windows: (num_windows*B, window_size, window_size, C)
     """
@@ -425,6 +54,7 @@ def window_reverse(windows, window_size, H, W):
         window_size (int): Window size
         H (int): Height of image
         W (int): Width of image
+
     Returns:
         x: (B, H, W, C)
     """
@@ -437,8 +67,8 @@ def window_reverse(windows, window_size, H, W):
 class WindowAttention(nn.Module):
     r""" Window based multi-head self attention (W-MSA) module with relative position bias.
     It supports both of shifted and non-shifted window.
+
     Args:
-        device (torch.device): The device where the module is.
         dim (int): Number of input channels.
         window_size (tuple[int]): The height and width of the window.
         num_heads (int): Number of attention heads.
@@ -448,13 +78,10 @@ class WindowAttention(nn.Module):
         pretrained_window_size (tuple[int]): The height and width of the window in pre-training.
     """
 
-    def __init__(self, device, dim, window_size, num_heads, qkv_bias=True, attn_drop=0., proj_drop=0.,
+    def __init__(self, dim, window_size, num_heads, qkv_bias=True, attn_drop=0., proj_drop=0.,
                  pretrained_window_size=[0, 0]):
 
         super().__init__()
-
-        self.device = device
-
         self.dim = dim
         self.window_size = window_size  # Wh, Ww
         self.pretrained_window_size = pretrained_window_size
@@ -526,7 +153,7 @@ class WindowAttention(nn.Module):
 
         # cosine attention
         attn = (F.normalize(q, dim=-1) @ F.normalize(k, dim=-1).transpose(-2, -1))
-        logit_scale = torch.clamp(self.logit_scale, max=torch.log(torch.tensor(1. / 0.01)).to(self.device)).exp()
+        logit_scale = torch.clamp(self.logit_scale, max=torch.log(torch.tensor(1. / 0.01))).exp()
         attn = attn * logit_scale
 
         relative_position_bias_table = self.cpb_mlp(self.relative_coords_table).view(-1, self.num_heads)
@@ -571,8 +198,8 @@ class WindowAttention(nn.Module):
 
 class SwinTransformerBlock(nn.Module):
     r""" Swin Transformer Block.
+
     Args:
-        device (torch.device): Device of model.
         dim (int): Number of input channels.
         input_resolution (tuple[int]): Input resulotion.
         num_heads (int): Number of attention heads.
@@ -588,11 +215,10 @@ class SwinTransformerBlock(nn.Module):
         pretrained_window_size (int): Window size in pre-training.
     """
 
-    def __init__(self, device, dim, input_resolution, num_heads, window_size=7, shift_size=0,
+    def __init__(self, dim, input_resolution, num_heads, window_size=7, shift_size=0,
                  mlp_ratio=4., qkv_bias=True, drop=0., attn_drop=0., drop_path=0.,
                  act_layer=nn.GELU, norm_layer=nn.LayerNorm, pretrained_window_size=0):
         super().__init__()
-        self.device = device
         self.dim = dim
         self.input_resolution = input_resolution
         self.num_heads = num_heads
@@ -607,7 +233,7 @@ class SwinTransformerBlock(nn.Module):
 
         self.norm1 = norm_layer(dim)
         self.attn = WindowAttention(
-            self.device, dim, window_size=to_2tuple(self.window_size), num_heads=num_heads,
+            dim, window_size=to_2tuple(self.window_size), num_heads=num_heads,
             qkv_bias=qkv_bias, attn_drop=attn_drop, proj_drop=drop,
             pretrained_window_size=to_2tuple(pretrained_window_size))
 
@@ -700,6 +326,7 @@ class SwinTransformerBlock(nn.Module):
 
 class PatchMerging(nn.Module):
     r""" Patch Merging Layer.
+
     Args:
         input_resolution (tuple[int]): Resolution of input feature.
         dim (int): Number of input channels.
@@ -748,6 +375,7 @@ class PatchMerging(nn.Module):
 
 class BasicLayer(nn.Module):
     """ A basic Swin Transformer layer for one stage.
+
     Args:
         dim (int): Number of input channels.
         input_resolution (tuple[int]): Input resolution.
@@ -765,7 +393,7 @@ class BasicLayer(nn.Module):
         pretrained_window_size (int): Local window size in pre-training.
     """
 
-    def __init__(self, device, dim, input_resolution, depth, num_heads, window_size,
+    def __init__(self, dim, input_resolution, depth, num_heads, window_size,
                  mlp_ratio=4., qkv_bias=True, drop=0., attn_drop=0.,
                  drop_path=0., norm_layer=nn.LayerNorm, downsample=None, use_checkpoint=False,
                  pretrained_window_size=0):
@@ -778,7 +406,7 @@ class BasicLayer(nn.Module):
 
         # build blocks
         self.blocks = nn.ModuleList([
-            SwinTransformerBlock(device=device, dim=dim, input_resolution=input_resolution,
+            SwinTransformerBlock(dim=dim, input_resolution=input_resolution,
                                  num_heads=num_heads, window_size=window_size,
                                  shift_size=0 if (i % 2 == 0) else window_size // 2,
                                  mlp_ratio=mlp_ratio,
@@ -826,6 +454,7 @@ class BasicLayer(nn.Module):
 
 class PatchEmbed(nn.Module):
     r""" Image to Patch Embedding
+
     Args:
         img_size (int): Image size.  Default: 224.
         patch_size (int): Patch token size. Default: 4.
@@ -875,6 +504,7 @@ class SwinTransformerV2(nn.Module):
     r""" Swin Transformer
         A PyTorch impl of : `Swin Transformer: Hierarchical Vision Transformer using Shifted Windows`  -
           https://arxiv.org/pdf/2103.14030
+
     Args:
         img_size (int | tuple(int)): Input image size. Default 224
         patch_size (int | tuple(int)): Patch size. Default: 4
@@ -896,7 +526,7 @@ class SwinTransformerV2(nn.Module):
         pretrained_window_sizes (tuple(int)): Pretrained window sizes of each layer.
     """
 
-    def __init__(self, config, device, img_size=224, patch_size=4, in_chans=3, num_classes=1000,
+    def __init__(self, img_size=224, patch_size=4, in_chans=3, num_classes=1000,
                  embed_dim=96, depths=[2, 2, 6, 2], num_heads=[3, 6, 12, 24],
                  window_size=7, mlp_ratio=4., qkv_bias=True,
                  drop_rate=0., attn_drop_rate=0., drop_path_rate=0.1,
@@ -904,21 +534,6 @@ class SwinTransformerV2(nn.Module):
                  use_checkpoint=False, pretrained_window_sizes=[0, 0, 0, 0], **kwargs):
         super().__init__()
 
-
-        ppm_params_labels = config['ppm_params_to_estimate']
-        self.num_ppm_params = len(ppm_params_labels)
-
-        if config['loss']['type'] == 'GeodesicLoss6D':
-            self.transform_quaternions = True
-            self.rotation_idx = [i for i, s in enumerate(ppm_params_labels) if 'Rotation' in s]
-            self.not_rotation_idx = [i for i, s in enumerate(ppm_params_labels) if 'Rotation' not in s]
-        else:
-            self.transform_quaternions = False
-
-        if self.transform_quaternions:
-            num_classes=len(self.not_rotation_idx)+len(self.rotation_idx)//4*6
-
-        self.device = device
         self.num_classes = num_classes
         self.num_layers = len(depths)
         self.embed_dim = embed_dim
@@ -948,8 +563,7 @@ class SwinTransformerV2(nn.Module):
         # build layers
         self.layers = nn.ModuleList()
         for i_layer in range(self.num_layers):
-            layer = BasicLayer(device=self.device,
-                               dim=int(embed_dim * 2 ** i_layer),
+            layer = BasicLayer(dim=int(embed_dim * 2 ** i_layer),
                                input_resolution=(patches_resolution[0] // (2 ** i_layer),
                                                  patches_resolution[1] // (2 ** i_layer)),
                                depth=depths[i_layer],
@@ -1007,10 +621,6 @@ class SwinTransformerV2(nn.Module):
     def forward(self, x):
         x = self.forward_features(x)
         x = self.head(x)
-
-        if self.transform_quaternions:
-            x = compute_rotation_matrix_from_ortho6d(x.view(x.shape[0],-1,6))
-
         return x
 
     def flops(self):
