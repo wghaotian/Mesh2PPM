@@ -186,22 +186,22 @@ def main(args):
                 'train': loss_overall / len(train_loader),
                 'val': val_loss_overall / len(val_loader),
             }, epoch)
-            if 'location' in PARAMETERS_TO_ESTIMATE.lower():
+            if 'location' in PARAMETERS_TO_ESTIMATE.lower() or PARAMETERS_TO_ESTIMATE == 'all':
                 writer.add_scalars('Location Loss', {
                     'train': location_loss_overall / len(train_loader),
                     'val': location_val_loss_overall / len(val_loader),
                 }, epoch)
-            if 'shape_keys' in PARAMETERS_TO_ESTIMATE.lower():
+            if 'shape_keys' in PARAMETERS_TO_ESTIMATE.lower() or PARAMETERS_TO_ESTIMATE == 'all':
                 writer.add_scalars('Shape Keys Loss', {
                     'train': shape_keys_loss_overall / len(train_loader),
                     'val': shape_keys_val_loss_overall / len(val_loader),
                 }, epoch)
-            if 'scale' in PARAMETERS_TO_ESTIMATE.lower():
+            if 'scale' in PARAMETERS_TO_ESTIMATE.lower() or PARAMETERS_TO_ESTIMATE == 'all':
                 writer.add_scalars('Scale Loss', {
                     'train': scale_loss_overall / len(train_loader),
                     'val': scale_val_loss_overall / len(val_loader),
                 }, epoch)
-            if 'rotation' in PARAMETERS_TO_ESTIMATE.lower():
+            if 'rotation' in PARAMETERS_TO_ESTIMATE.lower() or PARAMETERS_TO_ESTIMATE == 'all':
                 writer.add_scalars('Rotation Loss', {
                     'train': rotation_loss_overall / len(train_loader),
                     'val': rotation_val_loss_overall / len(val_loader),
@@ -210,19 +210,19 @@ def main(args):
             writer.add_scalars('Loss', {
                 'train': loss_overall / len(train_loader),
             }, epoch)
-            if 'location' in PARAMETERS_TO_ESTIMATE.lower():
+            if 'location' in PARAMETERS_TO_ESTIMATE.lower() or PARAMETERS_TO_ESTIMATE == 'all':
                 writer.add_scalars('Location Loss', {
                     'train': location_loss_overall / len(train_loader),
                 }, epoch)
-            if 'shape_keys' in PARAMETERS_TO_ESTIMATE.lower():
+            if 'shape_keys' in PARAMETERS_TO_ESTIMATE.lower() or PARAMETERS_TO_ESTIMATE == 'all':
                 writer.add_scalars('Shape Keys Loss', {
                     'train': shape_keys_loss_overall / len(train_loader),
                 }, epoch)
-            if 'scale' in PARAMETERS_TO_ESTIMATE.lower():
+            if 'scale' in PARAMETERS_TO_ESTIMATE.lower() or PARAMETERS_TO_ESTIMATE == 'all':
                 writer.add_scalars('Scale Loss', {
                     'train': scale_loss_overall / len(train_loader),
                 }, epoch)
-            if 'rotation' in PARAMETERS_TO_ESTIMATE.lower():
+            if 'rotation' in PARAMETERS_TO_ESTIMATE.lower() or PARAMETERS_TO_ESTIMATE == 'all':
                 writer.add_scalars('Rotation Loss', {
                     'train': rotation_loss_overall / len(train_loader),
                 }, epoch)
@@ -239,7 +239,7 @@ if __name__ == '__main__':
     parser.add_argument('--train_data', type=str, default='dataset100c/train', help='Path to training dataset')
     parser.add_argument('--val_data', type=str, default='dataset100c/val', help='Path to validation dataset')
     parser.add_argument('--depth', type=bool, default=True, help='Whether to use depth images')
-    parser.add_argument('--batch_size', type=int, default=32, help='Batch size')
+    parser.add_argument('--batch_size', type=int, default=16, help='Batch size')
     parser.add_argument('--epochs', type=int, default=100, help='Number of epochs')
     parser.add_argument('--parameters_to_estimate', type=str, default='all', help='Parameters to estimate')
     parser.add_argument('--logdir', type=str, default='logs', help='Path to log directory')
