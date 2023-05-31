@@ -18,16 +18,15 @@ torch.backends.cudnn.benchmark = False
 random.seed(0)
 np.random.seed(0)
 
-
 def main(args):
 
     # MARK: - Parameters
     EPOCHS = args.epochs
     BATCH_SIZE = args.batch_size
     PARAMETERS_TO_ESTIMATE = args.parameters_to_estimate
-    TRAIN_DATASET_PATH = args.train_dataset_path
-    VAL_DATASET_PATH = args.val_dataset_path
-    LOGGER_PATH = args.logger_path
+    TRAIN_DATASET_PATH = args.train_data
+    VAL_DATASET_PATH = args.val_data
+    LOGGER_PATH = args.logdir
     DEPTH = args.depth
     VAL_FREQ = args.val_freq
 
@@ -85,7 +84,8 @@ def main(args):
         worker_init_fn=seed_worker,
         generator=g,
         shuffle=True,
-        num_workers=4)
+        # num_workers=4
+        )
     
     val_loader = torch.utils.data.DataLoader(
         val_dataset,
@@ -93,7 +93,8 @@ def main(args):
         worker_init_fn=seed_worker,
         generator=g,
         shuffle=False,
-        num_workers=4)
+        # num_workers=4
+        )
     
     # MARK: - Model
     model = SwinTransformerV2(
@@ -240,7 +241,7 @@ if __name__ == '__main__':
     parser.add_argument('--depth', type=bool, default=True, help='Whether to use depth images')
     parser.add_argument('--batch_size', type=int, default=32, help='Batch size')
     parser.add_argument('--epochs', type=int, default=100, help='Number of epochs')
-    parser.add_argument('--parameter_to_estimate', type=str, default='all', help='Parameter to estimate')
+    parser.add_argument('--parameters_to_estimate', type=str, default='all', help='Parameters to estimate')
     parser.add_argument('--logdir', type=str, default='logs', help='Path to log directory')
     parser.add_argument('--val_freq', type=int, default=3, help='Validation frequency')
 
