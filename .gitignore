@@ -160,3 +160,6 @@ models_all_params
 *.mat
 
 resources/tmp
+
+data/
+*ply
