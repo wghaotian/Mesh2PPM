@@ -1,4 +1,3 @@
-import numpy as np
 import torch
 
 def angular_distance_of_normal_vectors_of_the_quaternions(prediction: torch.Tensor,
@@ -123,3 +122,31 @@ def gram_schmidt_mapping(x: torch.Tensor) -> torch.Tensor:
     b3 = torch.linalg.cross(b1, b2)
 
     return torch.stack([b1, b2, b3], dim=2).mT.squeeze(-1)
+
+def normalize_vector(vec: torch.tensor) -> torch.tensor:
+    batch = vec.shape[0]
+    vec_mag = torch.sqrt(vec.pow(2).sum(2))# batch
+    gpu = vec_mag.get_device()
+    if gpu < 0:
+        eps = torch.autograd.Variable(torch.FloatTensor([1e-8])).to(torch.device('cpu'))
+    else:
+        eps = torch.autograd.Variable(torch.FloatTensor([1e-8])).to(torch.device('cuda:%d' % gpu))
+    vec_mag = torch.max(vec_mag, eps)
+    vec_mag = vec_mag[..., None].expand(batch, vec.shape[1], 3)
+    vec = vec/vec_mag
+    return vec
+
+def compute_rotation_matrix_from_ortho6d(poses: torch.tensor) -> torch.tensor:
+    x_raw = poses[:, :, 0:3]
+    y_raw = poses[:, :, 3:6]
+
+    x = normalize_vector(x_raw)
+    z = torch.linalg.cross(x, y_raw, dim=2)
+    z = normalize_vector(z)
+    y = torch.linalg.cross(z, x, dim=2)
+
+    x = x.view(-1,poses.shape[1],3,1)
+    y = y.view(-1,poses.shape[1],3,1)
+    z = z.view(-1,poses.shape[1],3,1)
+    matrix = torch.cat((x,y,z), 3)
+    return matrix
