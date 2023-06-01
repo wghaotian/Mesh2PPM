@@ -11,37 +11,14 @@
             "program": "main.py",
             "console": "integratedTerminal",
             "justMyCode": true,
-            "args": [
-                "models/test",
-            ]
-        },
-        {
-            "name": "Python: Create Data",
-            "type": "python",
-            "request": "launch",
-            "program": "create_dataset.py",
-            "console": "integratedTerminal",
-            "justMyCode": true,
-            "args": [
-                "10d",
-                "data/S2_V2_P7",
-                "false",
-                "PPM_params_all",
-            ]
         },
         {
             "name": "Python: Test Model",
             "type": "python",
             "request": "launch",
-            "program": "run.py",
+            "program": "val.py",
             "console": "integratedTerminal",
             "justMyCode": true,
-            "args": [
-                "-t", "G:/data/S2_V4_P4/train/img",
-                "-o", "inference_results_train.csv",
-                "-m", "ResNet_S2_V4_D2_P4_wd0",
-                "-p", "PPM_params_location",
-            ]
         },
     ]
 }
