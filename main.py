@@ -121,7 +121,19 @@ def main(args):
     writer = SummaryWriter(LOGGER_PATH)
 
     # MARK: - Training
+    print('Starting training...')
+    print(f'\tfor {EPOCHS} epochs')
+    print(f'\twith batch size {BATCH_SIZE}')
+    print(f'\testimating {PARAMETERS_TO_ESTIMATE} parameters')
+    print(f'\tusing depth: {DEPTH}')
+    print(f'\tusing device: {DEVICE}')
+    print(f'\tthe dataset is located at: {TRAIN_DATASET_PATH}')
+    print(f'\tresults will be logged at: {LOGGER_PATH}')
+    print(f'\tthe model has {sum([np.prod(p.size()) for p in filter(lambda p: p.requires_grad, model.parameters())])} parameters')
+    print(f'\tthe model has {model.flops()} FLOPs')
+
     for epoch in range(EPOCHS):
+        print(f'Epoch: {epoch}')
 
         model.train()
         location_loss_overall = 0
@@ -177,9 +189,8 @@ def main(args):
                     rotation_val_loss_overall += rotation_val_loss.item() if rotation_val_loss is not torch.nan else 0
                     val_loss_overall += val_loss.item()
 
-        print(f'Epoch: {epoch}')
-        print(f'Loss: {loss_overall / len(train_loader)}' + \
-            (f'\nVal Loss: {val_loss_overall / len(val_loader)}' if epoch % VAL_FREQ == 0 else ''))
+        print(f'\tLoss: {loss_overall / len(train_loader)}' + \
+            (f'\n\tVal Loss: {val_loss_overall / len(val_loader)}' if epoch % VAL_FREQ == 0 else ''))
 
         if epoch % VAL_FREQ == 0:
             writer.add_scalars('Loss', {
