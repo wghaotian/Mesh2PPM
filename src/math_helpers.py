@@ -126,11 +126,8 @@ def gram_schmidt_mapping(x: torch.Tensor) -> torch.Tensor:
 def normalize_vector(vec: torch.tensor) -> torch.tensor:
     batch = vec.shape[0]
     vec_mag = torch.sqrt(vec.pow(2).sum(2))# batch
-    gpu = vec_mag.get_device()
-    if gpu < 0:
-        eps = torch.autograd.Variable(torch.FloatTensor([1e-8])).to(torch.device('cpu'))
-    else:
-        eps = torch.autograd.Variable(torch.FloatTensor([1e-8])).to(torch.device('cuda:%d' % gpu))
+    # gpu = vec_mag.get_device()
+    eps = torch.autograd.Variable(torch.FloatTensor([1e-8])).to(vec.device)
     vec_mag = torch.max(vec_mag, eps)
     vec_mag = vec_mag[..., None].expand(batch, vec.shape[1], 3)
     vec = vec/vec_mag

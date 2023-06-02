@@ -30,7 +30,9 @@ def main(args):
     DEPTH = args.depth
     VAL_FREQ = args.val_freq
 
-    DEVICE = 'cuda' if torch.cuda.is_available() else 'cpu'
+    DEVICE = device = 'cuda' if torch.cuda.is_available() else 'mps' if torch.backends.mps.is_available() else 'cpu'
+
+
 
     if PARAMETERS_TO_ESTIMATE == 'all':
         ppm_params_to_estimate = [item[0] for item in read_csv('resources/PPM_params_all.csv', header=None).values]
