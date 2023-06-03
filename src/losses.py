@@ -10,38 +10,12 @@ class GeodesicLoss6D(torch.nn.Module):
         prediction = compute_rotation_matrix_from_ortho6d(prediction.view(prediction.shape[0],-1,6))
         with torch.no_grad():
             target = get_rotation_matrix_from_quaternion(target.view(target.shape[0],-1,4))
-        # m = torch.bmm(prediction, target.transpose(1,2)) #batch*3*3
-        m = torch.matmul(prediction, target.transpose(2,3)) #batch*N*3*3
-
+        m = torch.matmul(prediction, target.transpose(2,3))
 
         cos = (  m[...,0,0] + m[...,1,1] + m[...,2,2] - 1 )/2
         theta = torch.acos(torch.clamp(cos, -1+self.eps, 1-self.eps))
 
         return torch.mean(theta)
-    
-class LocationLoss(torch.nn.Module):
-    def __init__(self):
-        super().__init__()
-        self.loss = torch.nn.MSELoss()
-
-    def forward(self, prediction, target):
-        
-        prediction_normalized = (prediction - torch.mean(prediction) / torch.std(prediction))
-        target_normalized = (target - torch.mean(target) / torch.std(target))
-
-        return self.loss(prediction_normalized, target_normalized)
-    
-class ShapeKeysLoss(torch.nn.Module):
-    def __init__(self):
-        super().__init__()
-        self.loss = torch.nn.MSELoss()
-
-    def forward(self, prediction, target):
-        
-        prediction_normalized = (prediction - torch.mean(prediction) / torch.std(prediction))
-        target_normalized = (target - torch.mean(target) / torch.std(target))
-
-        return self.loss(prediction_normalized, target_normalized)
     
 class ScaleLoss(torch.nn.Module):
     def __init__(self):
@@ -50,11 +24,34 @@ class ScaleLoss(torch.nn.Module):
 
     def forward(self, prediction, target):
         
-        prediction_normalized = (prediction - torch.mean(prediction) / torch.std(prediction))
-        target_normalized = (target - torch.mean(target) / torch.std(target))
+        # prediction = (prediction - torch.mean(prediction)) / torch.std(prediction)
+        # target = (target - torch.mean(target)) / torch.std(target)
 
-        return self.loss(prediction_normalized, target_normalized)
+        return self.loss(prediction, target)
+    
+class ShapeKeysLoss(torch.nn.Module):
+    def __init__(self):
+        super().__init__()
+        self.loss = torch.nn.MSELoss()
 
+    def forward(self, prediction, target):
+        
+        # prediction = (prediction - torch.mean(prediction)) / torch.std(prediction)
+        # target = (target - torch.mean(target)) / torch.std(target)
+
+        return self.loss(prediction, target)
+
+class LocationLoss(torch.nn.Module):
+    def __init__(self):
+        super().__init__()
+        self.loss = torch.nn.MSELoss()
+
+    def forward(self, prediction, target):
+        
+        # prediction = (prediction - torch.mean(prediction)) / torch.std(prediction)
+        # target = (target - torch.mean(target)) / torch.std(target)
+
+        return self.loss(prediction, target)
 
 
 class CombinedLoss(torch.nn.Module):
@@ -113,7 +110,7 @@ class CombinedLoss(torch.nn.Module):
             scale_target = target[:,self.scale_parameters_index]
             scale_loss = self.scale_loss(scale_prediction, scale_target)
 
-            loss += scale_loss
+            loss += 0.1*scale_loss
         else:
             scale_loss = torch.nan
 
@@ -125,6 +122,5 @@ class CombinedLoss(torch.nn.Module):
             loss += rotation_loss
         else:
             rotation_loss = torch.nan
-
 
         return loss, location_loss, shape_keys_loss, scale_loss, rotation_loss

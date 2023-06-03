@@ -100,10 +100,12 @@ def main(args):
         )
     
     # MARK: - Model
+    len_model_prediction = len(ppm_params_to_estimate) + len(ppm_params_rotation)//2 if 'rotation' in PARAMETERS_TO_ESTIMATE or PARAMETERS_TO_ESTIMATE == 'all' else len(ppm_params_to_estimate)
+
     model = SwinTransformerV2(
         img_size=256,
         in_chans=50 if DEPTH else 25,
-        num_classes=len(ppm_params_to_estimate) + len(ppm_params_rotation)//2,
+        num_classes=len_model_prediction,
         window_size=8,
         depths = [2, 3, 2],
         num_heads = [32, 64, 128],
@@ -178,10 +180,10 @@ def main(args):
                     min_distance, max_distance, mean_distance, median_distance = get_minimal_distances_for_batch(
                                                 prediction=prediction.detach().cpu(),
                                                 ground_truth=batch['ppm_params_full'].detach().cpu(),
-                                                ppm_params_rotation=ppm_params_rotation,
-                                                ppm_params_shape_keys=ppm_params_shape_keys,
-                                                ppm_params_scale= ppm_params_scale,
-                                                ppm_params_location=ppm_params_location,
+                                                ppm_params_rotation=ppm_params_rotation if 'rotation' in PARAMETERS_TO_ESTIMATE.lower() or PARAMETERS_TO_ESTIMATE == 'all' else None,
+                                                ppm_params_shape_keys=ppm_params_shape_keys if 'shape_keys' in PARAMETERS_TO_ESTIMATE.lower() or PARAMETERS_TO_ESTIMATE == 'all' else None,
+                                                ppm_params_scale= ppm_params_scale if 'scale' in PARAMETERS_TO_ESTIMATE.lower() or PARAMETERS_TO_ESTIMATE == 'all' else None,
+                                                ppm_params_location=ppm_params_location if 'location' in PARAMETERS_TO_ESTIMATE.lower() or PARAMETERS_TO_ESTIMATE == 'all' else None,
                                                 ppm_params_labels_full=ppm_params_labels_full)
                     
                     writer.add_scalars('Distances/Train', {
@@ -194,10 +196,10 @@ def main(args):
                     ppm_img, ppm_target_img = get_first_ppm_render_from_batch(
                                                 prediction=prediction.detach().cpu(),
                                                 ground_truth=batch['ppm_params_full'].detach().cpu(),
-                                                ppm_params_rotation=ppm_params_rotation,
-                                                ppm_params_shape_keys=ppm_params_shape_keys,
-                                                ppm_params_scale= ppm_params_scale,
-                                                ppm_params_location=ppm_params_location,
+                                                ppm_params_rotation=ppm_params_rotation if 'rotation' in PARAMETERS_TO_ESTIMATE.lower() or PARAMETERS_TO_ESTIMATE == 'all' else None,
+                                                ppm_params_shape_keys=ppm_params_shape_keys if 'shape_keys' in PARAMETERS_TO_ESTIMATE.lower() or PARAMETERS_TO_ESTIMATE == 'all' else None,
+                                                ppm_params_scale= ppm_params_scale if 'scale' in PARAMETERS_TO_ESTIMATE.lower() or PARAMETERS_TO_ESTIMATE == 'all' else None,
+                                                ppm_params_location=ppm_params_location if 'location' in PARAMETERS_TO_ESTIMATE.lower() or PARAMETERS_TO_ESTIMATE == 'all' else None,
                                                 ppm_params_labels_full=ppm_params_labels_full)
                     
                     writer.add_image('Train/PPM', ppm_img, epoch, dataformats='HW')
@@ -230,13 +232,13 @@ def main(args):
 
                     if batch_idx == 0:
                         min_distance, max_distance, mean_distance, median_distance = get_minimal_distances_for_batch(
-                                                    prediction=prediction.detach().cpu(),
-                                                    ground_truth=batch['ppm_params_full'].detach().cpu(),
-                                                    ppm_params_rotation=ppm_params_rotation,
-                                                    ppm_params_shape_keys=ppm_params_shape_keys,
-                                                    ppm_params_scale= ppm_params_scale,
-                                                    ppm_params_location=ppm_params_location,
-                                                    ppm_params_labels_full=ppm_params_labels_full)
+                                                prediction=prediction.detach().cpu(),
+                                                ground_truth=batch['ppm_params_full'].detach().cpu(),
+                                                ppm_params_rotation=ppm_params_rotation if 'rotation' in PARAMETERS_TO_ESTIMATE.lower() or PARAMETERS_TO_ESTIMATE == 'all' else None,
+                                                ppm_params_shape_keys=ppm_params_shape_keys if 'shape_keys' in PARAMETERS_TO_ESTIMATE.lower() or PARAMETERS_TO_ESTIMATE == 'all' else None,
+                                                ppm_params_scale= ppm_params_scale if 'scale' in PARAMETERS_TO_ESTIMATE.lower() or PARAMETERS_TO_ESTIMATE == 'all' else None,
+                                                ppm_params_location=ppm_params_location if 'location' in PARAMETERS_TO_ESTIMATE.lower() or PARAMETERS_TO_ESTIMATE == 'all' else None,
+                                                ppm_params_labels_full=ppm_params_labels_full)
                         
                         writer.add_scalars('Distances/Val', {
                             'min': min_distance,
@@ -246,13 +248,13 @@ def main(args):
                             }, epoch)
                         
                         ppm_img, ppm_target_img = get_first_ppm_render_from_batch(
-                                                    prediction=prediction.detach().cpu(),
-                                                    ground_truth=batch['ppm_params_full'].detach().cpu(),
-                                                    ppm_params_rotation=ppm_params_rotation,
-                                                    ppm_params_shape_keys=ppm_params_shape_keys,
-                                                    ppm_params_scale= ppm_params_scale,
-                                                    ppm_params_location=ppm_params_location,
-                                                    ppm_params_labels_full=ppm_params_labels_full)
+                                                prediction=prediction.detach().cpu(),
+                                                ground_truth=batch['ppm_params_full'].detach().cpu(),
+                                                ppm_params_rotation=ppm_params_rotation if 'rotation' in PARAMETERS_TO_ESTIMATE.lower() or PARAMETERS_TO_ESTIMATE == 'all' else None,
+                                                ppm_params_shape_keys=ppm_params_shape_keys if 'shape_keys' in PARAMETERS_TO_ESTIMATE.lower() or PARAMETERS_TO_ESTIMATE == 'all' else None,
+                                                ppm_params_scale= ppm_params_scale if 'scale' in PARAMETERS_TO_ESTIMATE.lower() or PARAMETERS_TO_ESTIMATE == 'all' else None,
+                                                ppm_params_location=ppm_params_location if 'location' in PARAMETERS_TO_ESTIMATE.lower() or PARAMETERS_TO_ESTIMATE == 'all' else None,
+                                                ppm_params_labels_full=ppm_params_labels_full)
                         
                         writer.add_image('Val/PPM', ppm_img, epoch, dataformats='HW')
                         writer.add_image('Val/PPM_target', ppm_target_img, epoch, dataformats='HW')
@@ -316,13 +318,13 @@ def main(args):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
-    parser.add_argument('--train_data', type=str, default='dataset100c/train', help='Path to training dataset')
-    parser.add_argument('--val_data', type=str, default='dataset100c/val', help='Path to validation dataset')
+    parser.add_argument('--train_data', type=str, required=True, help='Path to training dataset')
+    parser.add_argument('--val_data', type=str, required=True, help='Path to validation dataset')
     parser.add_argument('--depth', type=bool, default=True, help='Whether to use depth images')
     parser.add_argument('--batch_size', type=int, default=16, help='Batch size')
     parser.add_argument('--epochs', type=int, default=100, help='Number of epochs')
     parser.add_argument('--parameters_to_estimate', type=str, default='all', help='Parameters to estimate')
-    parser.add_argument('--logdir', type=str, default='logs', help='Path to log directory')
+    parser.add_argument('--logdir', type=str, required=True, help='Path to log directory')
     parser.add_argument('--val_freq', type=int, default=3, help='Validation frequency')
 
     args = parser.parse_args()
