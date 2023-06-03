@@ -10,6 +10,7 @@ from pandas import read_csv
 from src.dataset import Mesh2PPMDataset
 from src.losses import CombinedLoss
 from src.model import SwinTransformerV2
+from src.ppm_helper import get_minimal_distances_for_batch, get_first_ppm_render_from_batch
 
 # set seed
 torch.manual_seed(0)
@@ -172,6 +173,41 @@ def main(args):
             loss.backward()
             optimizer.step()
 
+            with torch.no_grad():
+                if batch_idx == 0:
+                    min_distance, max_distance, mean_distance, median_distance = get_minimal_distances_for_batch(
+                                                prediction=prediction.detach().cpu(),
+                                                ground_truth=batch['ppm_params_full'].detach().cpu(),
+                                                ppm_params_rotation=ppm_params_rotation,
+                                                ppm_params_shape_keys=ppm_params_shape_keys,
+                                                ppm_params_scale= ppm_params_scale,
+                                                ppm_params_location=ppm_params_location,
+                                                ppm_params_labels_full=ppm_params_labels_full)
+                    
+                    writer.add_scalars('Distances/Train', {
+                        'min': min_distance,
+                        'max': max_distance,
+                        'mean': mean_distance,
+                        'median': median_distance
+                        }, epoch)
+                    
+                    ppm_img, ppm_target_img = get_first_ppm_render_from_batch(
+                                                prediction=prediction.detach().cpu(),
+                                                ground_truth=batch['ppm_params_full'].detach().cpu(),
+                                                ppm_params_rotation=ppm_params_rotation,
+                                                ppm_params_shape_keys=ppm_params_shape_keys,
+                                                ppm_params_scale= ppm_params_scale,
+                                                ppm_params_location=ppm_params_location,
+                                                ppm_params_labels_full=ppm_params_labels_full)
+                    
+                    writer.add_image('Train/PPM', ppm_img, epoch, dataformats='HW')
+                    writer.add_image('Train/PPM_target', ppm_target_img, epoch, dataformats='HW')
+                    
+
+                    
+
+
+
         if epoch % VAL_FREQ == 0:
             model.eval()
             with torch.no_grad():
@@ -191,6 +227,36 @@ def main(args):
                     scale_val_loss_overall += scale_val_loss.item() if scale_val_loss is not torch.nan else 0
                     rotation_val_loss_overall += rotation_val_loss.item() if rotation_val_loss is not torch.nan else 0
                     val_loss_overall += val_loss.item()
+
+                    if batch_idx == 0:
+                        min_distance, max_distance, mean_distance, median_distance = get_minimal_distances_for_batch(
+                                                    prediction=prediction.detach().cpu(),
+                                                    ground_truth=batch['ppm_params_full'].detach().cpu(),
+                                                    ppm_params_rotation=ppm_params_rotation,
+                                                    ppm_params_shape_keys=ppm_params_shape_keys,
+                                                    ppm_params_scale= ppm_params_scale,
+                                                    ppm_params_location=ppm_params_location,
+                                                    ppm_params_labels_full=ppm_params_labels_full)
+                        
+                        writer.add_scalars('Distances/Val', {
+                            'min': min_distance,
+                            'max': max_distance,
+                            'mean': mean_distance,
+                            'median': median_distance
+                            }, epoch)
+                        
+                        ppm_img, ppm_target_img = get_first_ppm_render_from_batch(
+                                                    prediction=prediction.detach().cpu(),
+                                                    ground_truth=batch['ppm_params_full'].detach().cpu(),
+                                                    ppm_params_rotation=ppm_params_rotation,
+                                                    ppm_params_shape_keys=ppm_params_shape_keys,
+                                                    ppm_params_scale= ppm_params_scale,
+                                                    ppm_params_location=ppm_params_location,
+                                                    ppm_params_labels_full=ppm_params_labels_full)
+                        
+                        writer.add_image('Val/PPM', ppm_img, epoch, dataformats='HW')
+                        writer.add_image('Val/PPM_target', ppm_target_img, epoch, dataformats='HW')
+
 
         print(f'\tLoss: {loss_overall / len(train_loader)}' + \
             (f'\n\tVal Loss: {val_loss_overall / len(val_loader)}' if epoch % VAL_FREQ == 0 else ''))

@@ -18,6 +18,43 @@ class GeodesicLoss6D(torch.nn.Module):
         theta = torch.acos(torch.clamp(cos, -1+self.eps, 1-self.eps))
 
         return torch.mean(theta)
+    
+class LocationLoss(torch.nn.Module):
+    def __init__(self):
+        super().__init__()
+        self.loss = torch.nn.MSELoss()
+
+    def forward(self, prediction, target):
+        
+        prediction_normalized = (prediction - torch.mean(prediction) / torch.std(prediction))
+        target_normalized = (target - torch.mean(target) / torch.std(target))
+
+        return self.loss(prediction_normalized, target_normalized)
+    
+class ShapeKeysLoss(torch.nn.Module):
+    def __init__(self):
+        super().__init__()
+        self.loss = torch.nn.MSELoss()
+
+    def forward(self, prediction, target):
+        
+        prediction_normalized = (prediction - torch.mean(prediction) / torch.std(prediction))
+        target_normalized = (target - torch.mean(target) / torch.std(target))
+
+        return self.loss(prediction_normalized, target_normalized)
+    
+class ScaleLoss(torch.nn.Module):
+    def __init__(self):
+        super().__init__()
+        self.loss = torch.nn.MSELoss()
+
+    def forward(self, prediction, target):
+        
+        prediction_normalized = (prediction - torch.mean(prediction) / torch.std(prediction))
+        target_normalized = (target - torch.mean(target) / torch.std(target))
+
+        return self.loss(prediction_normalized, target_normalized)
+
 
 
 class CombinedLoss(torch.nn.Module):
@@ -45,9 +82,9 @@ class CombinedLoss(torch.nn.Module):
 
 
         self.rotation_loss = GeodesicLoss6D()
-        self.location_loss = torch.nn.HuberLoss()
-        self.shape_keys_loss = torch.nn.MSELoss()
-        self.scale_loss = torch.nn.MSELoss()
+        self.location_loss = LocationLoss()
+        self.shape_keys_loss = ShapeKeysLoss()
+        self.scale_loss = ScaleLoss()
 
     def forward(self, prediction, target):
 
