@@ -2,7 +2,11 @@
 # Swin Transformer V2
 # Copyright (c) 2022 Microsoft
 # Licensed under The MIT License [see LICENSE for details]
-# Written by Ze Liu
+# Written by Ze Liu 
+#
+# Adapted by Felix Perfler 05/06/2023:
+# line 160: put all tensors to device so training on all backends is possible
+#
 # --------------------------------------------------------
 
 import torch
