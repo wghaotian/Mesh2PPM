@@ -9,7 +9,7 @@ from pandas import read_csv
 
 from src.dataset import Mesh2PPMDataset
 from src.losses import CombinedLoss
-from src.model import SwinTransformerV2
+from src.swin_transformer_v2 import SwinTransformerV2
 from src.ppm_helper import get_minimal_distances_for_batch, get_first_ppm_render_from_batch
 
 # set seed
@@ -110,7 +110,7 @@ def main(args):
         depths = [2, 3, 2],
         num_heads = [32, 64, 128],
     ).to(DEVICE)
-    
+
     # MARK: - Loss function
     loss_fn = CombinedLoss(
         parameters_to_estimate=ppm_params_to_estimate,

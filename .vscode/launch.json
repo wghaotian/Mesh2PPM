@@ -18,6 +18,9 @@
                 "dataset100c/val",
                 "--logdir",
                 "logs",
+                "--parameters_to_estimate",
+                // "location_rotation"
+                "all"
             ]
         },
         {

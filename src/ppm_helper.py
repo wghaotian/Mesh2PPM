@@ -25,16 +25,18 @@ def map_output_to_ppm_dict(
     # init prediction export with copy of ground truth
     predicition_export = np.array(ground_truth)
     
+    if len_location_parameters > 0:
+        predicition_export[ppm_params_location_index] = prediction[...,:len_location_parameters]
+    if len_shape_keys_parameters > 0:
+        predicition_export[ppm_params_shape_keys_index] = prediction[...,len_location_parameters:len_location_parameters+len_shape_keys_parameters]
+    if len_scale_parameters > 0:
+        predicition_export[ppm_params_scale_index] = prediction[...,len_location_parameters+len_shape_keys_parameters:len_location_parameters+len_shape_keys_parameters+len_scale_parameters]
     if len_rotation_parameters > 0:
         predicition_export[ppm_params_rotation_index] = get_quaternion_from_rotation_matrix(
-            compute_rotation_matrix_from_ortho6d(prediction[...,:len_rotation_parameters].view(-1,6)[np.newaxis,...])
+            compute_rotation_matrix_from_ortho6d(prediction[...,
+                    len_location_parameters+len_shape_keys_parameters+len_scale_parameters:]\
+                .view(-1,6)[np.newaxis,...])
         )[0].view(-1)
-    if len_shape_keys_parameters > 0:
-        predicition_export[ppm_params_shape_keys_index] = prediction[...,len_rotation_parameters:len_rotation_parameters+len_shape_keys_parameters]
-    if len_scale_parameters > 0:
-        predicition_export[ppm_params_scale_index] = prediction[...,len_rotation_parameters+len_shape_keys_parameters:len_rotation_parameters+len_shape_keys_parameters+len_scale_parameters]
-    if len_location_parameters > 0:
-        predicition_export[ppm_params_location_index] = prediction[...,len_rotation_parameters+len_shape_keys_parameters+len_scale_parameters:]
 
     return dict(zip(ppm_params_labels_full, predicition_export))
 
