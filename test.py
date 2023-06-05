@@ -10,8 +10,8 @@ import argparse
 from ppm import PPM
 from ppm.math_helpers import minimal_distances
 
-from src.model import SwinTransformerV2
-from src.math_helpers import get_quaternion_from_rotation_matrix, compute_rotation_matrix_from_ortho6d
+from src.swin_transformer_v2 import SwinTransformerV2
+from src.ppm_helper import map_output_to_ppm_dict
 
 def main(args):
 
@@ -63,13 +63,16 @@ def main(args):
         with torch.no_grad():
             prediction = model(torch.cat([img, img_depth], dim=0)[np.newaxis, ...])
 
-        predicition_export = ground_truth.copy()
-        predicition_export[ppm_params_rotation_index] = get_quaternion_from_rotation_matrix(compute_rotation_matrix_from_ortho6d(prediction[...,:108].view(prediction.shape[0],-1,6))).view(prediction.shape[0],-1)
-        predicition_export[ppm_params_shape_keys_index] = prediction[...,108:126]
-        predicition_export[ppm_params_scale_index] = prediction[...,126:135]
-        predicition_export[ppm_params_location_index] = prediction[...,135:]
-
-        predicition_export = dict(zip(ppm_params_labels_full, predicition_export))
+        predicition_export = map_output_to_ppm_dict(
+            prediction=prediction,
+            ground_truth=ground_truth,
+            ppm_params_rotation_index=ppm_params_rotation_index,
+            ppm_params_shape_keys_index=ppm_params_shape_keys_index,
+            ppm_params_scale_index=ppm_params_scale_index,
+            ppm_params_location_index=ppm_params_location_index,
+            ppm_params_labels_full=ppm_params_labels_full,
+        )
+            
         ppm_prediction = PPM(from_dict=predicition_export)
 
         predicition_export['id'] = file_id
