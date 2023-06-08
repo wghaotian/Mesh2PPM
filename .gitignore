@@ -165,4 +165,8 @@ models
 *.csv
 
 
+<<<<<<< HEAD
 pyrightconfig.json
+=======
+logs/
+>>>>>>> develop

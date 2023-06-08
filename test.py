@@ -1,0 +1,156 @@
+import torch
+import glob
+import os
+import numpy as np
+from tqdm import tqdm
+from pandas import read_csv
+import pandas as pd
+import argparse
+
+from ppm import PPM
+from ppm.math_helpers import minimal_distances
+
+from src.swin_transformer_v2 import SwinTransformerV2
+from src.ppm_helper import map_output_to_ppm_dict
+from src.dataset import Mesh2PPMDataset
+
+def main(args):
+
+    TEST_DATASET = args.dataset
+    MODEL_PATH = args.model
+    VALIDATION_EXPORT_PATH = args.validation_export_path
+    DEPTH = args.depth
+    PARAMETERS_TO_ESTIMATE = args.parameters_to_estimate
+
+    model = SwinTransformerV2(
+            img_size=256,
+            in_chans=50,
+            num_classes=189,
+            window_size=8,
+            depths = [2, 3, 2],
+            num_heads = [32, 64, 128],
+        )
+
+    checkpoint = torch.load(MODEL_PATH, map_location=torch.device('cpu'))
+    model.load_state_dict(checkpoint['model_state_dict'])
+    epoch = checkpoint['epoch']
+    loss = checkpoint['loss']
+
+    model.eval()
+
+    print(f'Starting eval on epoch {epoch} with loss {loss} for model found at {MODEL_PATH}')
+
+    if PARAMETERS_TO_ESTIMATE == 'all':
+        ppm_params_to_estimate = [item[0] for item in read_csv('resources/PPM_params_all.csv', header=None).values]
+    elif PARAMETERS_TO_ESTIMATE == 'location':
+        ppm_params_to_estimate = [item[0] for item in read_csv('resources/PPM_params_location.csv', header=None).values]
+    elif PARAMETERS_TO_ESTIMATE == 'rotation':
+        ppm_params_to_estimate = [item[0] for item in read_csv('resources/PPM_params_rotation.csv', header=None).values]
+    elif PARAMETERS_TO_ESTIMATE == 'scale':
+        ppm_params_to_estimate = [item[0] for item in read_csv('resources/PPM_params_scale.csv', header=None).values]
+    elif PARAMETERS_TO_ESTIMATE == 'shape_keys':
+        ppm_params_to_estimate = [item[0] for item in read_csv('resources/PPM_params_shape_keys.csv', header=None).values]
+    elif PARAMETERS_TO_ESTIMATE == 'location_rotation':
+        ppm_params_to_estimate = [item[0] for item in read_csv('resources/PPM_params_location.csv', header=None).values]
+        ppm_params_to_estimate += [item[0] for item in read_csv('resources/PPM_params_rotation.csv', header=None).values]
+
+    ppm_params_labels_full = [item[0] for item in read_csv('resources/PPM_params_default_v1.csv', header=None).values]
+    ppm_params_location = [item[0] for item in read_csv('resources/PPM_params_location.csv', header=None).values]
+    ppm_params_rotation = [item[0] for item in read_csv('resources/PPM_params_rotation.csv', header=None).values]
+    ppm_params_scale = [item[0] for item in read_csv('resources/PPM_params_scale.csv', header=None).values]
+    ppm_params_shape_keys = [item[0] for item in read_csv('resources/PPM_params_shape_keys.csv', header=None).values]
+
+    ppm_params_rotation_index = [ppm_params_labels_full.index(x) for x in ppm_params_rotation] if ppm_params_rotation is not None else None
+    ppm_params_shape_keys_index = [ppm_params_labels_full.index(x) for x in ppm_params_shape_keys] if ppm_params_shape_keys is not None else None
+    ppm_params_scale_index = [ppm_params_labels_full.index(x) for x in ppm_params_scale] if ppm_params_scale is not None else None
+    ppm_params_location_index = [ppm_params_labels_full.index(x) for x in ppm_params_location] if ppm_params_location is not None else None
+
+    ground_truth_list_of_dicts = []
+    prediction_list_of_dicts = []
+    hausdorff_direction_one_list_of_dicts = []
+    hausdorff_direction_two_list_of_dicts = []
+
+    test_dataset = Mesh2PPMDataset(
+        dataset_dir=TEST_DATASET,
+        ppm_params_to_estimate=ppm_params_to_estimate,
+        depth=DEPTH,
+        return_point_cloud=True,
+        return_id=True)
+    
+    test_loader = torch.utils.data.DataLoader(
+        test_dataset,
+        batch_size=1,
+        shuffle=False)
+
+    for batch in tqdm(test_loader):
+        ground_truth = batch['parameters_target_full'][0]
+        ground_truth_point_cloud = batch['point_cloud'][0].numpy()
+        file_id = batch['id'][0]
+
+        with torch.no_grad():
+            prediction = model(batch['input'])[0]
+
+        predicition_export = map_output_to_ppm_dict(
+            prediction=prediction,
+            ground_truth=ground_truth,
+            ppm_params_rotation_index=ppm_params_rotation_index,
+            ppm_params_shape_keys_index=ppm_params_shape_keys_index,
+            ppm_params_scale_index=ppm_params_scale_index,
+            ppm_params_location_index=ppm_params_location_index,
+            ppm_params_labels_full=ppm_params_labels_full,
+        )
+            
+        ppm_prediction = PPM(from_dict=predicition_export)
+
+        predicition_export['id'] = file_id
+        predicition_export['path'] = TEST_DATASET
+        prediction_list_of_dicts.append(predicition_export)
+
+        ground_truth_export = dict(zip(ppm_params_labels_full, [float(i) for i in list(ground_truth)]))
+        ground_truth_export['id'] = batch['id'][0]
+        ground_truth_export['path'] = TEST_DATASET
+        ground_truth_list_of_dicts.append(ground_truth_export)
+
+        distandce_one = minimal_distances(ppm_prediction, ground_truth_point_cloud)
+        distandce_one_export = {
+            'id': file_id,
+            'path': TEST_DATASET,
+            'hausdorff_max': np.max(distandce_one),
+            'hausdorff_mean': np.mean(distandce_one),
+            'hausdorff_min': np.min(distandce_one),
+            'hausdorff_median': np.median(distandce_one)
+        }
+        hausdorff_direction_one_list_of_dicts.append(distandce_one_export)
+
+        distandce_two = minimal_distances(ground_truth_point_cloud, ppm_prediction)
+        distandce_two_export = {
+            'id': file_id,
+            'path': TEST_DATASET,
+            'hausdorff_max': np.max(distandce_two),
+            'hausdorff_mean': np.mean(distandce_two),
+            'hausdorff_min': np.min(distandce_two),
+            'hausdorff_median': np.median(distandce_two)
+        }
+        hausdorff_direction_two_list_of_dicts.append(distandce_two_export)
+
+    ground_truth_df = pd.DataFrame(ground_truth_list_of_dicts)
+    prediction_df = pd.DataFrame(prediction_list_of_dicts)
+
+    ground_truth_df.to_csv(os.path.join(VALIDATION_EXPORT_PATH, 'ground_truth.csv'))
+    prediction_df.to_csv(os.path.join(VALIDATION_EXPORT_PATH, 'inference_results.csv'))
+
+    hausdorff_direction_one_df = pd.DataFrame(hausdorff_direction_one_list_of_dicts)
+    hausdorff_direction_two_df = pd.DataFrame(hausdorff_direction_two_list_of_dicts)
+
+    hausdorff_direction_one_df.to_csv(os.path.join(VALIDATION_EXPORT_PATH, 'hausdorff_distances_direction_1.csv'))
+    hausdorff_direction_two_df.to_csv(os.path.join(VALIDATION_EXPORT_PATH, 'hausdorff_distances_direction_2.csv'))
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--dataset', type=str, required=True)
+    parser.add_argument('--model', type=str, required=True)
+    parser.add_argument('--validation_export_path', type=str, required=True)
+    parser.add_argument('--depth', type=bool, default=True, help='Whether to use depth images')
+    parser.add_argument('--parameters_to_estimate', type=str, default='all', help='Parameters to estimate')
+
+    main(parser.parse_args())
