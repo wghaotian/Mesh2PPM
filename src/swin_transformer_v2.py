@@ -1,7 +1,7 @@
 # --------------------------------------------------------
 # Swin Transformer V2
 # Copyright (c) 2022 Microsoft
-# Licensed under The MIT License [see LICENSE for details]
+# Licensed under The MIT License [see https://github.com/microsoft/Swin-Transformer/blob/main/LICENSE for details]
 # Written by Ze Liu 
 #
 # Adapted by Felix Perfler 05/06/2023:

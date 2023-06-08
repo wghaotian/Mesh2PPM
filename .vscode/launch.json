@@ -5,10 +5,10 @@
     "version": "0.2.0",
     "configurations": [
         {
-            "name": "Python: Train Weights",
+            "name": "Python: Train Model",
             "type": "python",
             "request": "launch",
-            "program": "main.py",
+            "program": "train.py",
             "console": "integratedTerminal",
             "justMyCode": true,
             "args": [
@@ -19,7 +19,6 @@
                 "--logdir",
                 "logs",
                 "--parameters_to_estimate",
-                // "location_rotation"
                 "all"
             ]
         },
@@ -37,6 +36,21 @@
                 "/Users/felixperfler/Documents/ISF/Mesh2PPM/logs/model_3.pth",
                 "--validation_export_path",
                 "/Users/felixperfler/Documents/ISF/Mesh2PPM/logs/"]
+        },
+        {
+            "name": "Python: Create Dataset",
+            "type": "python",
+            "request": "launch",
+            "program": "create_data.py",
+            "console": "integratedTerminal",
+            "justMyCode": true,
+            "args": [
+                "--output_path",
+                "/Users/felixperfler/Documents/ISF/Mesh2PPM/dataset/",
+                "--num_train",
+                "90",
+                "--num_test",
+                "10",]
         },
     ]
 }
