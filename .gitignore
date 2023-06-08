@@ -155,11 +155,14 @@ cython_debug/
 .DS_Store
 
 models
-!models/model_10_11_2022/config.toml
-models_all_params
 *.mat
 
-resources/tmp
+*.exr
+*.png
+*.ply
+*.npy
+*.stl
+*.csv
 
-data/
-*ply
+
+pyrightconfig.json
