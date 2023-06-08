@@ -31,7 +31,7 @@
             "justMyCode": true,
             "args": [
                 "--dataset",
-                "/Users/felixperfler/Documents/ISF/Mesh2PPM/dataset100c/test",
+                "/Users/felixperfler/Documents/ISF/Mesh2PPM/dataset/test",
                 "--model",
                 "/Users/felixperfler/Documents/ISF/Mesh2PPM/logs/model_3.pth",
                 "--validation_export_path",

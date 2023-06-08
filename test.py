@@ -12,12 +12,15 @@ from ppm.math_helpers import minimal_distances
 
 from src.swin_transformer_v2 import SwinTransformerV2
 from src.ppm_helper import map_output_to_ppm_dict
+from src.dataset import Mesh2PPMDataset
 
 def main(args):
 
     TEST_DATASET = args.dataset
     MODEL_PATH = args.model
     VALIDATION_EXPORT_PATH = args.validation_export_path
+    DEPTH = args.depth
+    PARAMETERS_TO_ESTIMATE = args.parameters_to_estimate
 
     model = SwinTransformerV2(
             img_size=256,
@@ -37,31 +40,55 @@ def main(args):
 
     print(f'Starting eval on epoch {epoch} with loss {loss} for model found at {MODEL_PATH}')
 
+    if PARAMETERS_TO_ESTIMATE == 'all':
+        ppm_params_to_estimate = [item[0] for item in read_csv('resources/PPM_params_all.csv', header=None).values]
+    elif PARAMETERS_TO_ESTIMATE == 'location':
+        ppm_params_to_estimate = [item[0] for item in read_csv('resources/PPM_params_location.csv', header=None).values]
+    elif PARAMETERS_TO_ESTIMATE == 'rotation':
+        ppm_params_to_estimate = [item[0] for item in read_csv('resources/PPM_params_rotation.csv', header=None).values]
+    elif PARAMETERS_TO_ESTIMATE == 'scale':
+        ppm_params_to_estimate = [item[0] for item in read_csv('resources/PPM_params_scale.csv', header=None).values]
+    elif PARAMETERS_TO_ESTIMATE == 'shape_keys':
+        ppm_params_to_estimate = [item[0] for item in read_csv('resources/PPM_params_shape_keys.csv', header=None).values]
+    elif PARAMETERS_TO_ESTIMATE == 'location_rotation':
+        ppm_params_to_estimate = [item[0] for item in read_csv('resources/PPM_params_location.csv', header=None).values]
+        ppm_params_to_estimate += [item[0] for item in read_csv('resources/PPM_params_rotation.csv', header=None).values]
+
     ppm_params_labels_full = [item[0] for item in read_csv('resources/PPM_params_default_v1.csv', header=None).values]
     ppm_params_location = [item[0] for item in read_csv('resources/PPM_params_location.csv', header=None).values]
-    ppm_params_location_index = [ppm_params_labels_full.index(item) for item in ppm_params_location]
     ppm_params_rotation = [item[0] for item in read_csv('resources/PPM_params_rotation.csv', header=None).values]
-    ppm_params_rotation_index = [ppm_params_labels_full.index(item) for item in ppm_params_rotation]
     ppm_params_scale = [item[0] for item in read_csv('resources/PPM_params_scale.csv', header=None).values]
-    ppm_params_scale_index = [ppm_params_labels_full.index(item) for item in ppm_params_scale]
     ppm_params_shape_keys = [item[0] for item in read_csv('resources/PPM_params_shape_keys.csv', header=None).values]
-    ppm_params_shape_keys_index = [ppm_params_labels_full.index(item) for item in ppm_params_shape_keys]
 
+    ppm_params_rotation_index = [ppm_params_labels_full.index(x) for x in ppm_params_rotation] if ppm_params_rotation is not None else None
+    ppm_params_shape_keys_index = [ppm_params_labels_full.index(x) for x in ppm_params_shape_keys] if ppm_params_shape_keys is not None else None
+    ppm_params_scale_index = [ppm_params_labels_full.index(x) for x in ppm_params_scale] if ppm_params_scale is not None else None
+    ppm_params_location_index = [ppm_params_labels_full.index(x) for x in ppm_params_location] if ppm_params_location is not None else None
 
     ground_truth_list_of_dicts = []
     prediction_list_of_dicts = []
     hausdorff_direction_one_list_of_dicts = []
     hausdorff_direction_two_list_of_dicts = []
 
-    for file_id in tqdm([file[-40:-4] for file in glob.glob(f'{TEST_DATASET}/ppm_params/*npy')]):
-        ground_truth = np.load(f'{TEST_DATASET}/ppm_params/ppm_params_{file_id}.npy')
-        ground_truth_point_cloud = np.load(f'{TEST_DATASET}/pt_clouds/point_cloud_{file_id}.npy')
+    test_dataset = Mesh2PPMDataset(
+        dataset_dir=TEST_DATASET,
+        ppm_params_to_estimate=ppm_params_to_estimate,
+        depth=DEPTH,
+        return_point_cloud=True,
+        return_id=True)
+    
+    test_loader = torch.utils.data.DataLoader(
+        test_dataset,
+        batch_size=1,
+        shuffle=False)
 
-        img = torch.tensor(np.load(f'{TEST_DATASET}/img/img_{file_id}.npy').astype(np.float32) / 255.0)
-        img_depth = torch.tensor(np.load(f'{TEST_DATASET}/depth/depth_{file_id}.npy').astype(np.float32) / 255.0)
+    for batch in tqdm(test_loader):
+        ground_truth = batch['parameters_target_full'][0]
+        ground_truth_point_cloud = batch['point_cloud'][0].numpy()
+        file_id = batch['id'][0]
 
         with torch.no_grad():
-            prediction = model(torch.cat([img, img_depth], dim=0)[np.newaxis, ...])
+            prediction = model(batch['input'])[0]
 
         predicition_export = map_output_to_ppm_dict(
             prediction=prediction,
@@ -79,8 +106,8 @@ def main(args):
         predicition_export['path'] = TEST_DATASET
         prediction_list_of_dicts.append(predicition_export)
 
-        ground_truth_export = dict(zip(ppm_params_labels_full, ground_truth))
-        ground_truth_export['id'] = file_id
+        ground_truth_export = dict(zip(ppm_params_labels_full, [float(i) for i in list(ground_truth)]))
+        ground_truth_export['id'] = batch['id'][0]
         ground_truth_export['path'] = TEST_DATASET
         ground_truth_list_of_dicts.append(ground_truth_export)
 
@@ -123,5 +150,7 @@ if __name__ == '__main__':
     parser.add_argument('--dataset', type=str, required=True)
     parser.add_argument('--model', type=str, required=True)
     parser.add_argument('--validation_export_path', type=str, required=True)
+    parser.add_argument('--depth', type=bool, default=True, help='Whether to use depth images')
+    parser.add_argument('--parameters_to_estimate', type=str, default='all', help='Parameters to estimate')
 
     main(parser.parse_args())

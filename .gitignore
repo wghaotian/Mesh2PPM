@@ -165,4 +165,4 @@ models
 *.csv
 
 
-pyrightconfig.json
+logs/

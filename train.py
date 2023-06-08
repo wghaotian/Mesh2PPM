@@ -33,8 +33,6 @@ def main(args):
 
     DEVICE = 'cuda' if torch.cuda.is_available() else 'mps' if torch.backends.mps.is_available() else 'cpu'
 
-
-
     if PARAMETERS_TO_ESTIMATE == 'all':
         ppm_params_to_estimate = [item[0] for item in read_csv('resources/PPM_params_all.csv', header=None).values]
     elif PARAMETERS_TO_ESTIMATE == 'location':
@@ -58,18 +56,14 @@ def main(args):
     # MARK: - Dataset
     train_dataset = Mesh2PPMDataset(
         dataset_dir=TRAIN_DATASET_PATH,
-        ppm_params_labels_full=ppm_params_labels_full,
         ppm_params_to_estimate=ppm_params_to_estimate,
-        use_depth=DEPTH,
-        return_point_cloud=False,
-        return_file_identifier=False)
+        depth=DEPTH,
+        return_point_cloud=False)
     val_dataset = Mesh2PPMDataset(
         dataset_dir=VAL_DATASET_PATH,
-        ppm_params_labels_full=ppm_params_labels_full,
         ppm_params_to_estimate=ppm_params_to_estimate,
-        use_depth=DEPTH,
-        return_point_cloud=False,
-        return_file_identifier=False)
+        depth=DEPTH,
+        return_point_cloud=False)
     
     # MARK: - Data loader
 
@@ -155,12 +149,9 @@ def main(args):
         val_loss_overall = 0
 
         for batch_idx, batch in enumerate(train_loader):
-            if DEPTH:
-                data = torch.cat([batch['img'], batch['depth']], dim=1).to(DEVICE)
-            else:
-                data = batch['img'].to(DEVICE)
+            data = batch['input'].to(DEVICE)
 
-            target = batch['ppm_params'].to(DEVICE)
+            target = batch['parameters_target'].to(DEVICE)
             prediction = model(data)
 
             loss, location_loss, shape_keys_loss, scale_loss, rotation_loss = loss_fn(prediction, target)
@@ -179,7 +170,7 @@ def main(args):
                 if batch_idx == 0:
                     min_distance, max_distance, mean_distance, median_distance = get_minimal_distances_for_batch(
                                                 prediction=prediction.detach().cpu(),
-                                                ground_truth=batch['ppm_params_full'].detach().cpu(),
+                                                ground_truth=batch['parameters_target_full'].detach().cpu(),
                                                 ppm_params_rotation=ppm_params_rotation if 'rotation' in PARAMETERS_TO_ESTIMATE.lower() or PARAMETERS_TO_ESTIMATE == 'all' else None,
                                                 ppm_params_shape_keys=ppm_params_shape_keys if 'shape_keys' in PARAMETERS_TO_ESTIMATE.lower() or PARAMETERS_TO_ESTIMATE == 'all' else None,
                                                 ppm_params_scale= ppm_params_scale if 'scale' in PARAMETERS_TO_ESTIMATE.lower() or PARAMETERS_TO_ESTIMATE == 'all' else None,
@@ -195,7 +186,7 @@ def main(args):
                     
                     ppm_img, ppm_target_img = get_first_ppm_render_from_batch(
                                                 prediction=prediction.detach().cpu(),
-                                                ground_truth=batch['ppm_params_full'].detach().cpu(),
+                                                ground_truth=batch['parameters_target_full'].detach().cpu(),
                                                 ppm_params_rotation=ppm_params_rotation if 'rotation' in PARAMETERS_TO_ESTIMATE.lower() or PARAMETERS_TO_ESTIMATE == 'all' else None,
                                                 ppm_params_shape_keys=ppm_params_shape_keys if 'shape_keys' in PARAMETERS_TO_ESTIMATE.lower() or PARAMETERS_TO_ESTIMATE == 'all' else None,
                                                 ppm_params_scale= ppm_params_scale if 'scale' in PARAMETERS_TO_ESTIMATE.lower() or PARAMETERS_TO_ESTIMATE == 'all' else None,
@@ -214,12 +205,9 @@ def main(args):
             model.eval()
             with torch.no_grad():
                 for batch_idx, batch in enumerate(val_loader):
-                    if DEPTH:
-                        data = torch.cat([batch['img'], batch['depth']], dim=1).to(DEVICE)
-                    else:
-                        data = batch['img'].to(DEVICE)
+                    data = batch['input'].to(DEVICE)
 
-                    target = batch['ppm_params'].to(DEVICE)
+                    target = batch['parameters_target'].to(DEVICE)
                     prediction = model(data)
 
                     val_loss, location_val_loss, shape_keys_val_loss, scale_val_loss, rotation_val_loss = loss_fn(prediction, target)
@@ -233,7 +221,7 @@ def main(args):
                     if batch_idx == 0:
                         min_distance, max_distance, mean_distance, median_distance = get_minimal_distances_for_batch(
                                                 prediction=prediction.detach().cpu(),
-                                                ground_truth=batch['ppm_params_full'].detach().cpu(),
+                                                ground_truth=batch['parameters_target_full'].detach().cpu(),
                                                 ppm_params_rotation=ppm_params_rotation if 'rotation' in PARAMETERS_TO_ESTIMATE.lower() or PARAMETERS_TO_ESTIMATE == 'all' else None,
                                                 ppm_params_shape_keys=ppm_params_shape_keys if 'shape_keys' in PARAMETERS_TO_ESTIMATE.lower() or PARAMETERS_TO_ESTIMATE == 'all' else None,
                                                 ppm_params_scale= ppm_params_scale if 'scale' in PARAMETERS_TO_ESTIMATE.lower() or PARAMETERS_TO_ESTIMATE == 'all' else None,
@@ -249,7 +237,7 @@ def main(args):
                         
                         ppm_img, ppm_target_img = get_first_ppm_render_from_batch(
                                                 prediction=prediction.detach().cpu(),
-                                                ground_truth=batch['ppm_params_full'].detach().cpu(),
+                                                ground_truth=batch['parameters_target_full'].detach().cpu(),
                                                 ppm_params_rotation=ppm_params_rotation if 'rotation' in PARAMETERS_TO_ESTIMATE.lower() or PARAMETERS_TO_ESTIMATE == 'all' else None,
                                                 ppm_params_shape_keys=ppm_params_shape_keys if 'shape_keys' in PARAMETERS_TO_ESTIMATE.lower() or PARAMETERS_TO_ESTIMATE == 'all' else None,
                                                 ppm_params_scale= ppm_params_scale if 'scale' in PARAMETERS_TO_ESTIMATE.lower() or PARAMETERS_TO_ESTIMATE == 'all' else None,
