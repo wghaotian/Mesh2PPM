@@ -162,11 +162,6 @@ models
 *.ply
 *.npy
 *.stl
-*.csv
 
-
-<<<<<<< HEAD
-pyrightconfig.json
-=======
 logs/
->>>>>>> develop
+dataset/
