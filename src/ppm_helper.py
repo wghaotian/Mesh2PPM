@@ -50,9 +50,6 @@ def get_minimal_distances_for_batch(
       ppm_params_labels_full:list[str]
     ) -> np.ndarray:
 
-    # prediction = np.ndarray(prediction.cpu().numpy())
-    # ground_truth = np.ndarray(ground_truth.cpu().numpy())
-
     ppm_params_rotation_index = [ppm_params_labels_full.index(x) for x in ppm_params_rotation] if ppm_params_rotation is not None else None
     ppm_params_shape_keys_index = [ppm_params_labels_full.index(x) for x in ppm_params_shape_keys] if ppm_params_shape_keys is not None else None
     ppm_params_scale_index = [ppm_params_labels_full.index(x) for x in ppm_params_scale] if ppm_params_scale is not None else None
