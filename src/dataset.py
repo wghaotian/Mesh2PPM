@@ -1,38 +1,33 @@
 import os
 import numpy as np
 import torch
+import cv2
+from pyntcloud import PyntCloud
 
 class Mesh2PPMDataset(torch.utils.data.Dataset):
-
     def __init__(self, 
-            dataset_dir,
-            ppm_params_labels_full,
-            ppm_params_to_estimate,
-            use_depth,
-            return_point_cloud,
-            return_file_identifier: bool=False):
+        dataset_dir,
+        ppm_params_to_estimate,
+        depth,
+        return_point_cloud=False):
         
         self.dataset_dir = dataset_dir
         self.all_file_identifiers = []
-        for file in os.listdir(self.dataset_dir+'/ppm_params'):
-            self.all_file_identifiers.append(file[11:-4])
+        for file in os.listdir(self.dataset_dir+'/parameters'):
+            self.all_file_identifiers.append(file[:-4])
 
-        self.ppm_params_full = ppm_params_labels_full
         self.ppm_params_to_estimate = ppm_params_to_estimate
-        self.ppm_params_to_estimate_idx = [self.ppm_params_full.index(param)
-                                            for param in self.ppm_params_to_estimate]
 
-        self.depth = use_depth
+        self.depth = depth
         self.point_cloud = return_point_cloud
-        self.return_file_identifier = return_file_identifier
 
     def __len__(self):
         return len(self.all_file_identifiers)
-
+    
     def __getitem__(self, idx: int) -> torch.Tensor:
         file_identifier = self.all_file_identifiers[idx]
 
-        out = {}
+        item = {}
 
         img = np.load(os.path.join(self.dataset_dir+'/img', 'img_'+file_identifier+'.npy'))
         if img.dtype == np.uint8:
@@ -56,7 +51,4 @@ class Mesh2PPMDataset(torch.utils.data.Dataset):
                 depth = depth.astype(np.float32) / 255.0
             out['depth'] = depth.astype(np.float32)
 
-        if self.return_file_identifier:
-            out['fileID'] = file_identifier
-
-        return out
+        return item

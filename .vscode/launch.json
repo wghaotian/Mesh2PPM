@@ -13,9 +13,9 @@
             "justMyCode": true,
             "args": [
                 "--train_data",
-                "dataset100c/train",
+                "dataset/train",
                 "--val_data",
-                "dataset100c/val",
+                "dataset/test",
                 "--logdir",
                 "logs",
                 "--parameters_to_estimate",
