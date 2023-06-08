@@ -1,0 +1,71 @@
+import os
+import numpy as np
+import torch
+import cv2
+os.environ["OPENCV_IO_ENABLE_OPENEXR"]="1"
+from pyntcloud import PyntCloud
+from pandas import read_csv
+
+class Mesh2PPMDataset(torch.utils.data.Dataset):
+    def __init__(self, 
+        dataset_dir,
+        ppm_params_to_estimate,
+        depth,
+        return_point_cloud=False,
+        return_id=False):
+        
+        self.dataset_dir = dataset_dir
+        self.all_file_identifiers = []
+        for file in os.listdir(self.dataset_dir+'/parameters'):
+            self.all_file_identifiers.append(file[:-4])
+
+        self.ppm_params_to_estimate = ppm_params_to_estimate
+
+        self.depth = depth
+        self.point_cloud = return_point_cloud
+        self.return_id = return_id
+
+    def __len__(self):
+        return len(self.all_file_identifiers)
+    
+    def __getitem__(self, idx: int) -> torch.Tensor:
+        file_identifier = self.all_file_identifiers[idx]
+
+        item = {}
+
+        img = []
+        for i in range(25):
+            img.append(
+                (cv2.normalize(
+                    cv2.imread(self.dataset_dir+f'/images/{file_identifier}/{i}.png', 0),
+                    None, 0, 255, cv2.NORM_MINMAX, cv2.CV_8U)
+                ).astype(np.float32) / 255.0
+                )
+        if self.depth:
+            for i in range(25):
+                img.append(
+                    cv2.cvtColor(
+                        (cv2.normalize(
+                            cv2.imread(self.dataset_dir+f'/depth/{file_identifier}/{i}.exr', cv2.IMREAD_ANYCOLOR | cv2.IMREAD_ANYDEPTH),
+                            None, 0, 255, cv2.NORM_MINMAX, cv2.CV_8U))
+                    , cv2.COLOR_BGR2GRAY).astype(np.float32) / 255.0
+                    )
+
+        item['input'] = np.stack(img)
+
+        if self.point_cloud:
+            item['point_cloud'] = PyntCloud.from_file(self.dataset_dir+f'/geometry/{file_identifier}.ply').xyz
+
+        
+        parameters = read_csv(self.dataset_dir+f'/parameters/{file_identifier}.csv', header=None, index_col=0)
+
+        item['parameters_target_full'] = np.array(parameters.to_numpy().flatten()).astype(np.float32)
+        parameters_target = []
+        for parameter in self.ppm_params_to_estimate:
+            parameters_target.append(parameters.to_dict()[1][parameter])
+        item['parameters_target'] = np.array(parameters_target).astype(np.float32)
+
+        if self.return_id:
+            item['id'] = file_identifier
+
+        return item

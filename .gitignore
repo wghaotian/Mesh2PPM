@@ -162,6 +162,7 @@ models
 *.ply
 *.npy
 *.stl
+*.csv
 
 
-pyrightconfig.json
+logs/

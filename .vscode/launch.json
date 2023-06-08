@@ -5,43 +5,52 @@
     "version": "0.2.0",
     "configurations": [
         {
-            "name": "Python: Train Weights",
+            "name": "Python: Train Model",
             "type": "python",
             "request": "launch",
-            "program": "main.py",
+            "program": "train.py",
             "console": "integratedTerminal",
             "justMyCode": true,
             "args": [
-                "models/test",
-            ]
-        },
-        {
-            "name": "Python: Create Data",
-            "type": "python",
-            "request": "launch",
-            "program": "create_dataset.py",
-            "console": "integratedTerminal",
-            "justMyCode": true,
-            "args": [
-                "10d",
-                "data/S2_V2_P7",
-                "false",
-                "PPM_params_all",
+                "--train_data",
+                "dataset/train",
+                "--val_data",
+                "dataset/test",
+                "--logdir",
+                "logs",
+                "--parameters_to_estimate",
+                "all"
             ]
         },
         {
             "name": "Python: Test Model",
             "type": "python",
             "request": "launch",
-            "program": "run.py",
+            "program": "test.py",
             "console": "integratedTerminal",
             "justMyCode": true,
             "args": [
-                "-t", "G:/data/S2_V4_P4/train/img",
-                "-o", "inference_results_train.csv",
-                "-m", "ResNet_S2_V4_D2_P4_wd0",
-                "-p", "PPM_params_location",
-            ]
+                "--dataset",
+                "/Users/felixperfler/Documents/ISF/Mesh2PPM/dataset/test",
+                "--model",
+                "/Users/felixperfler/Documents/ISF/Mesh2PPM/logs/model_3.pth",
+                "--validation_export_path",
+                "/Users/felixperfler/Documents/ISF/Mesh2PPM/logs/"]
+        },
+        {
+            "name": "Python: Create Dataset",
+            "type": "python",
+            "request": "launch",
+            "program": "create_data.py",
+            "console": "integratedTerminal",
+            "justMyCode": true,
+            "args": [
+                "--output_path",
+                "/Users/felixperfler/Documents/ISF/Mesh2PPM/dataset/",
+                "--num_train",
+                "90",
+                "--num_test",
+                "10",]
         },
     ]
 }
