@@ -11,7 +11,7 @@ from ppm import PPM
 from ppm.math_helpers import minimal_distances
 
 from src.swin_transformer_v2 import SwinTransformerV2
-from src.ppm_helper import map_output_to_ppm_dict
+from src.ppm_helpers import map_output_to_ppm_dict
 from src.dataset import Mesh2PPMDataset
 
 def main(args):

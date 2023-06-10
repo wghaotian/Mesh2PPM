@@ -10,7 +10,7 @@ from pandas import read_csv
 from src.dataset import Mesh2PPMDataset
 from src.losses import CombinedLoss
 from src.swin_transformer_v2 import SwinTransformerV2
-from src.ppm_helper import get_minimal_distances_for_batch, get_first_ppm_render_from_batch
+from src.ppm_helpers import get_minimal_distances_for_batch, get_first_ppm_render_from_batch
 
 # set seed
 torch.manual_seed(0)
