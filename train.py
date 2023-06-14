@@ -8,6 +8,7 @@ from pandas import read_csv
 from src.dataset import Mesh2PPMDataset, Mesh2PPMDataset_deprecated
 from src.losses import CombinedLoss
 from src.swin_transformer_v2 import SwinTransformerV2
+from src.res_net import ResNet
 from src.ppm_helpers import get_minimal_distances_for_batch, get_first_ppm_render_from_batch
 
 # set seed
@@ -30,6 +31,7 @@ def main(args):
     VAL_FREQ = args.val_freq
     TRAIN_DATATSET_TYPE = args.train_dataset_type
     VAL_DATATSET_TYPE = args.val_dataset_type
+    MODEL_ARCHITECTURE = args.model_architecture
 
     DEVICE = 'cuda' if torch.cuda.is_available() else 'mps' if torch.backends.mps.is_available() else 'cpu'
 
@@ -109,14 +111,23 @@ def main(args):
     # MARK: - Model
     len_model_prediction = len(ppm_params_to_estimate) + len(ppm_params_rotation)//2 if 'rotation' in PARAMETERS_TO_ESTIMATE or PARAMETERS_TO_ESTIMATE == 'all' else len(ppm_params_to_estimate)
 
-    model = SwinTransformerV2(
-        img_size=256,
-        in_chans=50 if DEPTH else 25,
-        num_classes=len_model_prediction,
-        window_size=8,
-        depths = [2, 3, 2],
-        num_heads = [32, 64, 128],
-    ).to(DEVICE)
+    if MODEL_ARCHITECTURE == 'SwinTransformer':
+        model = SwinTransformerV2(
+            img_size=256,
+            in_chans=50 if DEPTH else 25,
+            num_classes=len_model_prediction,
+            window_size=8,
+            depths = [2, 3, 2],
+            num_heads = [32, 64, 128],
+        ).to(DEVICE)
+    elif MODEL_ARCHITECTURE == 'ResNet':
+        model = ResNet(
+            num_classes=len_model_prediction,
+            in_channels=50 if DEPTH else 25,
+            out_channels=32,
+        ).to(DEVICE)
+    else:
+        raise ValueError(f'Unknown model architecture: {MODEL_ARCHITECTURE}')
 
     # MARK: - Loss function
     loss_fn = CombinedLoss(
@@ -142,8 +153,7 @@ def main(args):
     print(f'\tthe training dataset is located at: {TRAIN_DATASET_PATH}')
     print(f'\tthe validation dataset is located at: {VAL_DATASET_PATH}')
     print(f'\tresults will be logged at: {LOGGER_PATH}')
-    print(f'\tthe model has {sum([np.prod(p.size()) for p in filter(lambda p: p.requires_grad, model.parameters())])} parameters')
-    print(f'\tthe model has {model.flops()} FLOPs')
+    print(f'\tthe model has {sum([np.prod(p.size()) for p in filter(lambda p: p.requires_grad, model.parameters())])/1000000:1.4f} M parameters')
 
     for epoch in range(EPOCHS):
         print(f'Epoch: {epoch}')
@@ -327,8 +337,9 @@ if __name__ == '__main__':
     parser.add_argument('--parameters_to_estimate', type=str, default='all', help='Parameters to estimate')
     parser.add_argument('--logdir', type=str, required=True, help='Path to log directory')
     parser.add_argument('--val_freq', type=int, default=3, help='Validation frequency')
-    parser.add_argument('--train_dataset_type', type=str, default='deprecates', default='', help='Deprecated if old dataset is used')
-    parser.add_argument('--val_dataset_type', type=str, default='deprecates', default='', help='Deprecated if old dataset is used')
+    parser.add_argument('--train_dataset_type', type=str, default='', help='Deprecated if old dataset is used')
+    parser.add_argument('--val_dataset_type', type=str, default='', help='Deprecated if old dataset is used')
+    parser.add_argument('--model_architecture', type=str, default='SwinTransformer', help='Model architecture (SwinTransformer or ResNet)')
 
     args = parser.parse_args()
 
