@@ -81,7 +81,7 @@ class Mesh2PPMDataset_deprecated(torch.utils.data.Dataset):
         
         self.dataset_dir = dataset_dir
         self.all_file_identifiers = []
-        for file in os.listdir(self.dataset_dir+'/parameters'):
+        for file in os.listdir(self.dataset_dir+'/ppm_params'):
             self.all_file_identifiers.append(file[:-4])
 
         self.ppm_params_to_estimate_idx = ppm_params_to_estimate_idx
