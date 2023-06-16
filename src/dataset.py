@@ -111,7 +111,7 @@ class Mesh2PPMDataset_deprecated(torch.utils.data.Dataset):
             else:
                 depth = depth.astype(np.float32)
 
-            item['input'] = torch.cat([img, depth], dim=1)
+            item['input'] = np.stack(img + depth)
         else:
             item['input'] = img
 
