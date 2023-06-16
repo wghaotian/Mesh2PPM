@@ -118,9 +118,6 @@ class Mesh2PPMDataset_deprecated(torch.utils.data.Dataset):
         if self.point_cloud:
             item['point_cloud'] = np.load(os.path.join(self.dataset_dir+'/pt_clouds',
                                 'point_cloud_'+file_identifier+'.npy')).astype(np.float32)
-        
-        parameters = read_csv(self.dataset_dir+f'/parameters/{file_identifier}.csv', header=None, index_col=0)
-
 
         ppm_params = np.load(os.path.join(self.dataset_dir+'/ppm_params',
                                 'ppm_params_'+file_identifier+'.npy')).astype(np.float32)
