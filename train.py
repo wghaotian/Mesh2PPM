@@ -48,6 +48,8 @@ def main(args):
     elif PARAMETERS_TO_ESTIMATE == 'location_rotation':
         ppm_params_to_estimate = [item[0] for item in read_csv('resources/PPM_params_location.csv', header=None).values]
         ppm_params_to_estimate += [item[0] for item in read_csv('resources/PPM_params_rotation.csv', header=None).values]
+    else:
+        raise ValueError(f'Unknown parameter set: {PARAMETERS_TO_ESTIMATE}')
 
     ppm_params_labels_full = [item[0] for item in read_csv('resources/PPM_params_default_v1.csv', header=None).values]
     ppm_params_location = [item[0] for item in read_csv('resources/PPM_params_location.csv', header=None).values]
@@ -69,7 +71,7 @@ def main(args):
             depth=DEPTH,
             return_point_cloud=False)
     if VAL_DATATSET_TYPE == 'deprecated':
-        train_dataset = Mesh2PPMDataset_deprecated(
+        val_dataset = Mesh2PPMDataset_deprecated(
             dataset_dir=VAL_DATASET_PATH,
             ppm_params_to_estimate_idx=[ppm_params_labels_full.index(x) for x in ppm_params_to_estimate],
             depth=DEPTH,
