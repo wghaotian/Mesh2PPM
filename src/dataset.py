@@ -28,7 +28,7 @@ class Mesh2PPMDataset(torch.utils.data.Dataset):
     def __len__(self):
         return len(self.all_file_identifiers)
     
-    def __getitem__(self, idx: int) -> torch.Tensor:
+    def __getitem__(self, idx: int) -> dict:
         file_identifier = self.all_file_identifiers[idx]
 
         item = {}
@@ -82,7 +82,7 @@ class Mesh2PPMDataset_deprecated(torch.utils.data.Dataset):
         self.dataset_dir = dataset_dir
         self.all_file_identifiers = []
         for file in os.listdir(self.dataset_dir+'/ppm_params'):
-            self.all_file_identifiers.append(file[:-4])
+            self.all_file_identifiers.append(file[len('ppm_params_'):-4])
 
         self.ppm_params_to_estimate_idx = ppm_params_to_estimate_idx
 
@@ -93,7 +93,7 @@ class Mesh2PPMDataset_deprecated(torch.utils.data.Dataset):
     def __len__(self):
         return len(self.all_file_identifiers)
     
-    def __getitem__(self, idx: int) -> torch.Tensor:
+    def __getitem__(self, idx: int) -> dict:
         file_identifier = self.all_file_identifiers[idx]
 
         item = {}
