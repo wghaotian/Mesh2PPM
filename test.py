@@ -13,7 +13,7 @@ from ppm.math_helpers import minimal_distances
 from src.swin_transformer_v2 import SwinTransformerV2
 from src.res_net import ResNet
 from src.ppm_helpers import map_output_to_ppm_dict
-from src.dataset import Mesh2PPMDataset
+from src.dataset import Mesh2PPMDataset, Mesh2PPMDataset_deprecated
 
 def main(args):
 
@@ -23,6 +23,7 @@ def main(args):
     DEPTH = args.depth
     PARAMETERS_TO_ESTIMATE = args.parameters_to_estimate
     MODEL_ARCHITECTURE = args.model_architecture
+    DATATSET_TYPE = args.dataset_type
 
     if PARAMETERS_TO_ESTIMATE == 'all':
         ppm_params_to_estimate = [item[0] for item in read_csv('resources/PPM_params_all.csv', header=None).values]
@@ -103,12 +104,19 @@ def main(args):
     hausdorff_direction_one_list_of_dicts = []
     hausdorff_direction_two_list_of_dicts = []
 
-    test_dataset = Mesh2PPMDataset(
-        dataset_dir=TEST_DATASET,
-        ppm_params_to_estimate=ppm_params_to_estimate,
-        depth=DEPTH,
-        return_point_cloud=True,
-        return_id=True)
+    if DATATSET_TYPE == 'deprecated':
+        test_dataset = Mesh2PPMDataset_deprecated(
+            dataset_dir=TEST_DATASET,
+            ppm_params_to_estimate_idx=[ppm_params_labels_full.index(x) for x in ppm_params_to_estimate],
+            depth=DEPTH,
+            return_point_cloud=False)
+    else:
+        test_dataset = Mesh2PPMDataset(
+            dataset_dir=TEST_DATASET,
+            ppm_params_to_estimate=ppm_params_to_estimate,
+            depth=DEPTH,
+            return_point_cloud=True,
+            return_id=True)
     
     test_loader = torch.utils.data.DataLoader(
         test_dataset,
@@ -186,5 +194,6 @@ if __name__ == '__main__':
     parser.add_argument('--depth', type=bool, default=True, help='Whether to use depth images')
     parser.add_argument('--parameters_to_estimate', type=str, default='all', help='Parameters to estimate')
     parser.add_argument('--model_architecture', type=str, default='SwinTransformer', help='Model architecture (SwinTransformer or ResNet)')
+    parser.add_argument('--dataset_type', type=str, default='', help='Deprecated if old dataset is used')
 
     main(parser.parse_args())
