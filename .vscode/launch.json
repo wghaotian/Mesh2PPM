@@ -48,9 +48,13 @@
                 "--output_path",
                 "/Users/felixperfler/Documents/ISF/Mesh2PPM/dataset/",
                 "--num_train",
-                "90",
+                "100",
                 "--num_test",
-                "10",]
+                "10",
+                "--num_val",
+                "1",
+                "--camera_jitter",
+                "true"]
         },
     ]
 }
