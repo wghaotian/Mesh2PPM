@@ -15,7 +15,7 @@
                 "--train_data",
                 "dataset/train",
                 "--val_data",
-                "dataset/test",
+                "dataset/val",
                 "--logdir",
                 "logs",
                 "--parameters_to_estimate",
