@@ -35,7 +35,7 @@ def get_camera_postion(camera_jitter=False):
 
     if camera_jitter:
         loc_cam += np.random.normal(loc=0, scale=10, size=loc_cam.shape)
-        loc_cam_ref += np.random.normal(loc=0, scale=10, size=loc_cam_ref.shape)
+        loc_cam_ref += np.random.normal(loc=0, scale=6, size=loc_cam_ref.shape)
 
     return loc_cam + loc_cam_ref[:,np.newaxis], loc_cam_ref
 
