@@ -16,7 +16,7 @@ np.random.seed(0)
 
 from numpy.random import default_rng
 
-def get_camera_postion():
+def get_camera_postion(camera_jitter=False):
     phi_start = np.deg2rad(315)
     phi_end = np.deg2rad(225)
 
@@ -31,7 +31,11 @@ def get_camera_postion():
         theta_m[:,0] * np.cos(theta_m[:,2]) * np.sin(theta_m[:,1]), \
         theta_m[:,0] * np.sin(theta_m[:,2])
     loc_cam = np.array([x, -y, z])
-    loc_cam_ref = np.array([0, 72, 0])
+    loc_cam_ref = np.array([0., 72., 0.])
+
+    if camera_jitter:
+        loc_cam += np.random.normal(loc=0, scale=10, size=loc_cam.shape)
+        loc_cam_ref += np.random.normal(loc=0, scale=10, size=loc_cam_ref.shape)
 
     return loc_cam + loc_cam_ref[:,np.newaxis], loc_cam_ref
 
@@ -42,23 +46,22 @@ def create_parameter_csv(path, ppm_id, all_parameters, parameters_to_vary):
         if parameter in ['Shape_key_Crus_helicis-Prominence', \
             'Shape_key_Fossa_triangularis-Depth', 'Shape_key_Tragus-Upper_dent', \
             'Shape_key_Ear_canal-Diameter']:
-            all_parameters[parameter] = rng.uniform(-0.1, 0.1)
+            all_parameters[parameter] = rng.uniform(-1, 1)
 
         elif parameter in ['Shape_key_Cavum_conchae-Depth']:
-            all_parameters[parameter] = rng.uniform(-1, 1)
+            all_parameters[parameter] = rng.uniform(-0.5, 1)
 
         elif 'Shape_key' in parameter:
             all_parameters[parameter] = rng.uniform(0, .1)
 
         elif 'Location' in parameter:
-            all_parameters[parameter] = rng.uniform(-1, 1)
-
+            all_parameters[parameter] = rng.uniform(-2, 2)
 
         elif 'Scale' in parameter:
             all_parameters[parameter] = rng.uniform(0.1, 1.9)
 
         elif 'Rotation' and 'W' in parameter:
-            theta = 20
+            theta = 40
 
             theta_x = np.deg2rad(rng.uniform(-theta, theta))
             theta_y = np.deg2rad(rng.uniform(-theta, theta))
@@ -88,7 +91,8 @@ def create_parameter_csv(path, ppm_id, all_parameters, parameters_to_vary):
             csvfile.write(f'{parameter},{vaule}\n')
 
 
-def export_ppm(path, ppm_id, camera_postions, camera_position_reference):
+def export_ppm(path, ppm_id, camera_jitter=False):
+    camera_postions, camera_position_reference = get_camera_postion(camera_jitter)
     p=PPM(from_csv_file=path+f'/parameters/{ppm_id}.csv')
 
     p.export_ply(path+f'/geometry/{ppm_id}.ply')
@@ -107,6 +111,7 @@ def main(args):
     NUM_TRAIN = args.num_train
     NUM_TEST = args.num_test
     NUM_VAL = args.num_val
+    CAMERA_JITTER = args.camera_jitter
 
     TRAIN_DATA_PATH = OUTPUT_PATH + 'train' if OUTPUT_PATH[-1] == '/' else OUTPUT_PATH + '/train'
     if not os.path.exists(TRAIN_DATA_PATH):
@@ -135,7 +140,6 @@ def main(args):
             os.makedirs(VAL_DATA_PATH + '/images')
             os.makedirs(VAL_DATA_PATH + '/depth')
 
-    camera_postions, camera_position_reference = get_camera_postion()
     ppm_full = read_csv('resources/PPM_params_default_v1.csv', header=None, index_col=0).to_dict()[1]
     ppm_parameters_to_vary = [item[0] for item in read_csv('resources/PPM_params_all.csv', header=None).values]
 
@@ -156,15 +160,15 @@ def main(args):
 
     print('Exporting data...')
     for ppm_id in tqdm(os.listdir(TRAIN_DATA_PATH + '/parameters')):
-        export_ppm(TRAIN_DATA_PATH, ppm_id[:-4], camera_postions, camera_position_reference)
+        export_ppm(TRAIN_DATA_PATH, ppm_id[:-4], CAMERA_JITTER)
 
     if NUM_TEST:
         for ppm_id in tqdm(os.listdir(TEST_DATA_PATH + '/parameters')):
-            export_ppm(TEST_DATA_PATH, ppm_id[:-4], camera_postions, camera_position_reference)
+            export_ppm(TEST_DATA_PATH, ppm_id[:-4], CAMERA_JITTER)
 
     if NUM_VAL:
         for ppm_id in tqdm(os.listdir(VAL_DATA_PATH + '/parameters')):
-            export_ppm(VAL_DATA_PATH, ppm_id[:-4], camera_postions, camera_position_reference)
+            export_ppm(VAL_DATA_PATH, ppm_id[:-4], CAMERA_JITTER)
 
 
 if __name__ == '__main__':
@@ -173,6 +177,7 @@ if __name__ == '__main__':
     parser.add_argument('--num_train', type=int, default=9000, required=True, help='Number of training samples')
     parser.add_argument('--num_test', type=int, default=1000, help='Number of test samples')
     parser.add_argument('--num_val', type=int, required=False, help='Number of validation samples')
+    parser.add_argument('--camera_jitter', type=bool, default=False, help='Add camera jitter')
     args = parser.parse_args()
 
     main(args)
