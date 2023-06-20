@@ -31,11 +31,11 @@
             "justMyCode": true,
             "args": [
                 "--dataset",
-                "/Users/felixperfler/Documents/ISF/Mesh2PPM/dataset/test",
+                "dataset/test",
                 "--model",
-                "/Users/felixperfler/Documents/ISF/Mesh2PPM/logs/model_3.pth",
+                "logs/model_3.pth",
                 "--validation_export_path",
-                "/Users/felixperfler/Documents/ISF/Mesh2PPM/logs/"]
+                "logs/"]
         },
         {
             "name": "Python: Create Dataset",
@@ -46,7 +46,7 @@
             "justMyCode": true,
             "args": [
                 "--output_path",
-                "/Users/felixperfler/Documents/ISF/Mesh2PPM/dataset/",
+                "dataset/",
                 "--num_train",
                 "100",
                 "--num_test",
