@@ -135,10 +135,10 @@ def main(args):
         predicition_export = map_output_to_ppm_dict(
             prediction=prediction,
             ground_truth=ground_truth,
-            ppm_params_rotation_index=ppm_params_rotation_index,
-            ppm_params_shape_keys_index=ppm_params_shape_keys_index,
-            ppm_params_scale_index=ppm_params_scale_index,
-            ppm_params_location_index=ppm_params_location_index,
+            ppm_params_rotation_index=ppm_params_rotation_index if 'rotation' in PARAMETERS_TO_ESTIMATE or 'all' in PARAMETERS_TO_ESTIMATE else None,
+            ppm_params_shape_keys_index=ppm_params_shape_keys_index if 'shape_keys' in PARAMETERS_TO_ESTIMATE or 'all' in PARAMETERS_TO_ESTIMATE else None,
+            ppm_params_scale_index=ppm_params_scale_index if 'scale' in PARAMETERS_TO_ESTIMATE or 'all' in PARAMETERS_TO_ESTIMATE else None,
+            ppm_params_location_index=ppm_params_location_index if 'location' in PARAMETERS_TO_ESTIMATE or 'all' in PARAMETERS_TO_ESTIMATE else None,
             ppm_params_labels_full=ppm_params_labels_full,
         )
             
