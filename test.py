@@ -109,7 +109,8 @@ def main(args):
             dataset_dir=TEST_DATASET,
             ppm_params_to_estimate_idx=[ppm_params_labels_full.index(x) for x in ppm_params_to_estimate],
             depth=DEPTH,
-            return_point_cloud=False)
+            return_point_cloud=True,
+            return_id=True)
     else:
         test_dataset = Mesh2PPMDataset(
             dataset_dir=TEST_DATASET,
