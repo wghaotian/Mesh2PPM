@@ -32,6 +32,7 @@ def main(args):
     TRAIN_DATATSET_TYPE = args.train_dataset_type
     VAL_DATATSET_TYPE = args.val_dataset_type
     MODEL_ARCHITECTURE = args.model_architecture
+    OPTIMIZER = args.optimizer
 
     DEVICE = 'cuda' if torch.cuda.is_available() else 'mps' if torch.backends.mps.is_available() else 'cpu'
 
@@ -140,7 +141,12 @@ def main(args):
         scale_parameters=ppm_params_scale)
     
     # MARK: - Optimizer
-    optimizer = torch.optim.Adam(model.parameters())
+    if OPTIMIZER.lower() == 'adam':
+        optimizer = torch.optim.Adam(model.parameters())
+    elif OPTIMIZER.lower() == 'adamw':
+        optimizer = torch.optim.AdamW(model.parameters())
+    else:
+        raise ValueError(f'Unknown optimizer: {OPTIMIZER}')
 
     # MARK: - Tensorboard
     writer = SummaryWriter(LOGGER_PATH)
@@ -342,6 +348,7 @@ if __name__ == '__main__':
     parser.add_argument('--train_dataset_type', type=str, default='', help='Deprecated if old dataset is used')
     parser.add_argument('--val_dataset_type', type=str, default='', help='Deprecated if old dataset is used')
     parser.add_argument('--model_architecture', type=str, default='SwinTransformer', help='Model architecture (SwinTransformer or ResNet)')
+    parser.add_argument('--optimizer', type=str, default='Adam', help='Optimizer (Adam or AdamW)')
 
     args = parser.parse_args()
 
