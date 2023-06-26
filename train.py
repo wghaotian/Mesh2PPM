@@ -145,6 +145,8 @@ def main(args):
         optimizer = torch.optim.Adam(model.parameters())
     elif OPTIMIZER.lower() == 'adamw':
         optimizer = torch.optim.AdamW(model.parameters())
+    elif OPTIMIZER.lower() == 'sgd':
+        optimizer = torch.optim.SGD(model.parameters(), lr=0.1, momentum=0.9)
     else:
         raise ValueError(f'Unknown optimizer: {OPTIMIZER}')
 
