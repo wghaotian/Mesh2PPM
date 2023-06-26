@@ -17,25 +17,20 @@ np.random.seed(0)
 from numpy.random import default_rng
 
 def get_camera_postion(camera_jitter=False):
-    phi_start = np.deg2rad(315)
-    phi_end = np.deg2rad(225)
 
-    radius = np.ones(25) * 145
-    phi = np.linspace(phi_start,phi_end,5) # azimuth
-    theta = np.linspace(np.deg2rad(50),np.deg2rad(-50),5) # elevation
+    radius = 145 * np.ones(25) if not camera_jitter else 145 + np.random.uniform(-20, 20, 25)
+    phi    = np.linspace(np.deg2rad(315),np.deg2rad(225),5)  + (np.random.uniform(-np.deg2rad(15), np.deg2rad(15), 5) if camera_jitter else 0)
+    theta  = np.linspace(np.deg2rad(50),np.deg2rad(-50),5)   + (np.random.uniform(-np.deg2rad(15), np.deg2rad(15), 5) if camera_jitter else 0)
+    
     phi_theta = np.array(np.meshgrid(phi, theta)).T.reshape(-1,2)
-
     theta_m = np.concatenate((radius[:,np.newaxis],phi_theta), axis=1)
+
     # convert spherical to cartesian coordinates
     x, y, z = theta_m[:,0] * np.cos(theta_m[:,2]) * np.cos(theta_m[:,1]), \
         theta_m[:,0] * np.cos(theta_m[:,2]) * np.sin(theta_m[:,1]), \
         theta_m[:,0] * np.sin(theta_m[:,2])
     loc_cam = np.array([x, -y, z])
     loc_cam_ref = np.array([0., 72., 0.])
-
-    if camera_jitter:
-        loc_cam += np.random.normal(loc=0, scale=10, size=loc_cam.shape)
-        loc_cam_ref += np.random.normal(loc=0, scale=6, size=loc_cam_ref.shape)
 
     return loc_cam + loc_cam_ref[:,np.newaxis], loc_cam_ref
 
@@ -52,16 +47,16 @@ def create_parameter_csv(path, ppm_id, all_parameters, parameters_to_vary):
             all_parameters[parameter] = rng.uniform(-0.5, 1)
 
         elif 'Shape_key' in parameter:
-            all_parameters[parameter] = rng.uniform(0, .1)
+            all_parameters[parameter] = rng.uniform(0, 1)
 
         elif 'Location' in parameter:
-            all_parameters[parameter] = rng.uniform(-2, 2)
+            all_parameters[parameter] = rng.uniform(-1., 1.)
 
         elif 'Scale' in parameter:
-            all_parameters[parameter] = rng.uniform(0.1, 1.9)
+            all_parameters[parameter] = rng.uniform(0.5, 1.5)
 
         elif 'Rotation' and 'W' in parameter:
-            theta = 40
+            theta = 50
 
             theta_x = np.deg2rad(rng.uniform(-theta, theta))
             theta_y = np.deg2rad(rng.uniform(-theta, theta))
