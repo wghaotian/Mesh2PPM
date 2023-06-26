@@ -236,9 +236,6 @@ def main(args):
                     writer.add_image('Train/PPM', ppm_img, epoch, dataformats='HW')
                     writer.add_image('Train/PPM_target', ppm_target_img, epoch, dataformats='HW')
 
-        if scheduler is not None:       
-            scheduler.step()
-
         if epoch % VAL_FREQ == 0:
             model.eval()
             with torch.no_grad():
@@ -335,10 +332,14 @@ def main(args):
                     'train': rotation_loss_overall / len(train_loader),
                 }, epoch)
 
+        if scheduler is not None:       
+            scheduler.step()
+
         torch.save({
             'epoch': epoch,
             'model_state_dict': model.state_dict(),
             'optimizer_state_dict': optimizer.state_dict(),
+            'scheduler_state_dict': scheduler.state_dict() if scheduler is not None else None,
             'loss': loss_overall / len(train_loader),
             }, f'{LOGGER_PATH}/model_{epoch}.pth')
 
