@@ -171,10 +171,10 @@ def main(args):
 
 
     print('Starting evaluation loop')
-    for ground_truth_point_cloud, prediction, file_id in tqdm(zip(ground_truth_point_clouds, prediction_list_of_dicts, file_ids)):
+    for ground_truth_point_cloud, prediction_point_cloud, file_id in tqdm(zip(ground_truth_point_clouds, ppm_prediction_clouds, file_ids)):
 
 
-        distandce_one = minimal_distances(ppm_prediction, ground_truth_point_cloud)
+        distandce_one = minimal_distances(prediction_point_cloud, ground_truth_point_cloud)
         hausdorff_direction_one_list_of_dicts.append({
             'id': file_id,
             'path': TEST_DATASET,
@@ -184,7 +184,7 @@ def main(args):
             'hausdorff_median': np.median(distandce_one)
         })
 
-        distandce_two = minimal_distances(ground_truth_point_cloud, ppm_prediction)
+        distandce_two = minimal_distances(ground_truth_point_cloud, prediction_point_cloud)
         hausdorff_direction_two_list_of_dicts.append({
             'id': file_id,
             'path': TEST_DATASET,
@@ -194,7 +194,7 @@ def main(args):
             'hausdorff_median': np.median(distandce_two)
         })
 
-        jaccard = jaccard_similarity(ground_truth_point_cloud, ppm_prediction, resolution_x, resolution_y, resolution_z)
+        jaccard = jaccard_similarity(ground_truth_point_cloud, prediction_point_cloud, resolution_x, resolution_y, resolution_z)
         jaccard_similarity_list_of_dicts.append({
             'id': file_id,
             'path': TEST_DATASET,
