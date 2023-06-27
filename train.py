@@ -31,6 +31,8 @@ def main(args):
     TRAIN_DATATSET_TYPE = args.train_dataset_type
     VAL_DATATSET_TYPE = args.val_dataset_type
     SCHEDULER = args.scheduler
+    LEARNING_RATE = args.learning_rate
+    WEIGHT_DECAY = args.weight_decay
 
     DEVICE = 'cuda' if torch.cuda.is_available() else 'mps' if torch.backends.mps.is_available() else 'cpu'
 
@@ -130,7 +132,10 @@ def main(args):
         scale_parameters=ppm_params_scale)
     
     # MARK: - Optimizer
-    optimizer = torch.optim.AdamW(model.parameters(), amsgrad=True)
+    optimizer = torch.optim.AdamW(model.parameters(),
+                                  lr=LEARNING_RATE,
+                                  weight_decay=WEIGHT_DECAY,
+                                  amsgrad=True)
 
     # MARK: - Scheduler
     if SCHEDULER is None:
@@ -329,14 +334,16 @@ if __name__ == '__main__':
     parser.add_argument('--train_data', type=str, required=True, help='Path to training dataset')
     parser.add_argument('--val_data', type=str, required=True, help='Path to validation dataset')
     parser.add_argument('--depth', type=bool, default=True, help='Whether to use depth images')
-    parser.add_argument('--batch_size', type=int, default=16, help='Batch size')
-    parser.add_argument('--epochs', type=int, default=100, help='Number of epochs')
+    parser.add_argument('--batch_size', type=int, default=24, help='Batch size')
+    parser.add_argument('--epochs', type=int, default=500, help='Number of epochs')
     parser.add_argument('--parameters_to_estimate', type=str, default='all', help='Parameters to estimate')
     parser.add_argument('--logdir', type=str, required=True, help='Path to log directory')
     parser.add_argument('--val_freq', type=int, default=3, help='Validation frequency')
     parser.add_argument('--train_dataset_type', type=str, default='', help='Deprecated if old dataset is used')
     parser.add_argument('--val_dataset_type', type=str, default='', help='Deprecated if old dataset is used')
     parser.add_argument('--scheduler', type=str, help='Scheduler (CosineAnnealingLR, None)')
+    parser.add_argument('--learning_rate', type=float, default=1e-3, help='Learning rate')
+    parser.add_argument('--weight_decay', type=float, default=1e-2, help='Weight decay')
 
     args = parser.parse_args()
 
