@@ -35,8 +35,6 @@ class Mesh2PPMDataset(torch.utils.data.Dataset):
 
         img = []
 
-        file_identifier = '4095f0e8-a102-4bb6-87d1-78205449b2a5'
-
         for i in range(25):
             img.append(
                     cv2.imread(self.dataset_dir+f'/images/{file_identifier}/{i}.png', 0)
