@@ -32,7 +32,6 @@ def main(args):
     TRAIN_DATATSET_TYPE = args.train_dataset_type
     VAL_DATATSET_TYPE = args.val_dataset_type
     MODEL_ARCHITECTURE = args.model_architecture
-    OPTIMIZER = args.optimizer
     SCHEDULER = args.scheduler
 
     DEVICE = 'cuda' if torch.cuda.is_available() else 'mps' if torch.backends.mps.is_available() else 'cpu'
@@ -142,20 +141,13 @@ def main(args):
         scale_parameters=ppm_params_scale)
     
     # MARK: - Optimizer
-    if OPTIMIZER.lower() == 'adam':
-        optimizer = torch.optim.Adam(model.parameters())
-    elif OPTIMIZER.lower() == 'adamw':
-        optimizer = torch.optim.AdamW(model.parameters())
-    elif OPTIMIZER.lower() == 'sgd':
-        optimizer = torch.optim.SGD(model.parameters(), lr=0.1, momentum=0.9)
-    else:
-        raise ValueError(f'Unknown optimizer: {OPTIMIZER}')
+    optimizer = torch.optim.AdamW(model.parameters(), amsgrad=True)
 
     # MARK: - Scheduler
     if SCHEDULER is None:
         scheduler = None
     elif SCHEDULER.lower() == 'cosineannealinglr':
-        scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=EPOCHS, eta_min=0.0001)
+        scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=EPOCHS)
 
     # MARK: - Tensorboard
     writer = SummaryWriter(LOGGER_PATH)
@@ -356,7 +348,6 @@ if __name__ == '__main__':
     parser.add_argument('--train_dataset_type', type=str, default='', help='Deprecated if old dataset is used')
     parser.add_argument('--val_dataset_type', type=str, default='', help='Deprecated if old dataset is used')
     parser.add_argument('--model_architecture', type=str, default='SwinTransformer', help='Model architecture (SwinTransformer or ResNet)')
-    parser.add_argument('--optimizer', type=str, default='Adam', help='Optimizer (Adam, AdamW, SGD)')
     parser.add_argument('--scheduler', type=str, help='Scheduler (CosineAnnealingLR, None)')
 
     args = parser.parse_args()

@@ -107,6 +107,7 @@ def main(args):
     NUM_TEST = args.num_test
     NUM_VAL = args.num_val
     CAMERA_JITTER = args.camera_jitter
+    PARAMETERS_TO_VARY = args.parameters_to_vary
 
     TRAIN_DATA_PATH = OUTPUT_PATH + 'train' if OUTPUT_PATH[-1] == '/' else OUTPUT_PATH + '/train'
     if not os.path.exists(TRAIN_DATA_PATH):
@@ -136,7 +137,18 @@ def main(args):
             os.makedirs(VAL_DATA_PATH + '/depth')
 
     ppm_full = read_csv('resources/PPM_params_default_v1.csv', header=None, index_col=0).to_dict()[1]
-    ppm_parameters_to_vary = [item[0] for item in read_csv('resources/PPM_params_all.csv', header=None).values]
+    if PARAMETERS_TO_VARY.lower() == 'all':
+        ppm_parameters_to_vary = [item[0] for item in read_csv('resources/PPM_params_all.csv', header=None).values]
+    elif PARAMETERS_TO_VARY.lower() == 'location':
+        ppm_parameters_to_vary = [item[0] for item in read_csv('resources/PPM_params_location.csv', header=None).values]
+    elif PARAMETERS_TO_VARY.lower() == 'rotation':
+        ppm_parameters_to_vary = [item[0] for item in read_csv('resources/PPM_params_rotation.csv', header=None).values]
+    elif PARAMETERS_TO_VARY.lower() == 'scale':
+        ppm_parameters_to_vary = [item[0] for item in read_csv('resources/PPM_params_scale.csv', header=None).values]
+    elif PARAMETERS_TO_VARY.lower() == 'shape_keys':
+        ppm_parameters_to_vary = [item[0] for item in read_csv('resources/PPM_params_shape_keys.csv', header=None).values]
+    else:
+        raise Exception('Invalid parameter type. Must be one of: all, location, rotation, scale, shape_keys')
 
     print('Generating data...')
     for _ in range(NUM_TRAIN):
@@ -173,6 +185,7 @@ if __name__ == '__main__':
     parser.add_argument('--num_test', type=int, default=1000, help='Number of test samples')
     parser.add_argument('--num_val', type=int, required=False, help='Number of validation samples')
     parser.add_argument('--camera_jitter', type=bool, default=False, help='Add camera jitter')
+    parser.add_argument('--parameters_to_vary', type=str, default='all', help='Parameters to vary')
     args = parser.parse_args()
 
     main(args)

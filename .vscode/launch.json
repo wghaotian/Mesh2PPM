@@ -55,8 +55,8 @@
                 "10",
                 "--num_val",
                 "1",
-                "--camera_jitter",
-                "true"]
+                "--parameters_to_vary",
+                "location",]
         },
     ]
 }
