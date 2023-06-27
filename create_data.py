@@ -50,13 +50,13 @@ def create_parameter_csv(path, ppm_id, all_parameters, parameters_to_vary):
             all_parameters[parameter] = rng.uniform(0, 1)
 
         elif 'Location' in parameter:
-            all_parameters[parameter] = rng.uniform(-1., 1.)
+            all_parameters[parameter] = rng.uniform(-1.5, 1.5)
 
         elif 'Scale' in parameter:
-            all_parameters[parameter] = rng.uniform(0.5, 1.5)
+            all_parameters[parameter] = rng.uniform(0.1, 1.7)
 
         elif 'Rotation' and 'W' in parameter:
-            theta = 50
+            theta = 60
 
             theta_x = np.deg2rad(rng.uniform(-theta, theta))
             theta_y = np.deg2rad(rng.uniform(-theta, theta))
