@@ -8,7 +8,6 @@ from pandas import read_csv
 from src.dataset import Mesh2PPMDataset, Mesh2PPMDataset_deprecated
 from src.losses import CombinedLoss
 from src.swin_transformer_v2 import SwinTransformerV2
-from src.res_net import ResNet
 from src.ppm_helpers import get_minimal_distances_for_batch, get_first_ppm_render_from_batch
 
 # set seed
@@ -31,7 +30,6 @@ def main(args):
     VAL_FREQ = args.val_freq
     TRAIN_DATATSET_TYPE = args.train_dataset_type
     VAL_DATATSET_TYPE = args.val_dataset_type
-    MODEL_ARCHITECTURE = args.model_architecture
     SCHEDULER = args.scheduler
 
     DEVICE = 'cuda' if torch.cuda.is_available() else 'mps' if torch.backends.mps.is_available() else 'cpu'
@@ -114,23 +112,14 @@ def main(args):
     # MARK: - Model
     len_model_prediction = len(ppm_params_to_estimate) + len(ppm_params_rotation)//2 if 'rotation' in PARAMETERS_TO_ESTIMATE or PARAMETERS_TO_ESTIMATE == 'all' else len(ppm_params_to_estimate)
 
-    if MODEL_ARCHITECTURE == 'SwinTransformer':
-        model = SwinTransformerV2(
-            img_size=256,
-            in_chans=50 if DEPTH else 25,
-            num_classes=len_model_prediction,
-            window_size=8,
-            depths = [2, 3, 2],
-            num_heads = [32, 64, 128],
-        ).to(DEVICE)
-    elif MODEL_ARCHITECTURE == 'ResNet':
-        model = ResNet(
-            num_classes=len_model_prediction,
-            in_channels=50 if DEPTH else 25,
-            out_channels=32,
-        ).to(DEVICE)
-    else:
-        raise ValueError(f'Unknown model architecture: {MODEL_ARCHITECTURE}')
+    model = SwinTransformerV2(
+        img_size=256,
+        in_chans=50 if DEPTH else 25,
+        num_classes=len_model_prediction,
+        window_size=8,
+        depths = [2, 3, 2],
+        num_heads = [32, 64, 128],
+    ).to(DEVICE)
 
     # MARK: - Loss function
     loss_fn = CombinedLoss(
@@ -347,7 +336,6 @@ if __name__ == '__main__':
     parser.add_argument('--val_freq', type=int, default=3, help='Validation frequency')
     parser.add_argument('--train_dataset_type', type=str, default='', help='Deprecated if old dataset is used')
     parser.add_argument('--val_dataset_type', type=str, default='', help='Deprecated if old dataset is used')
-    parser.add_argument('--model_architecture', type=str, default='SwinTransformer', help='Model architecture (SwinTransformer or ResNet)')
     parser.add_argument('--scheduler', type=str, help='Scheduler (CosineAnnealingLR, None)')
 
     args = parser.parse_args()

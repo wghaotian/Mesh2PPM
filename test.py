@@ -11,7 +11,6 @@ from ppm import PPM
 from ppm.math_helpers import minimal_distances, jaccard_similarity
 
 from src.swin_transformer_v2 import SwinTransformerV2
-from src.res_net import ResNet
 from src.ppm_helpers import map_output_to_ppm_dict
 from src.dataset import Mesh2PPMDataset, Mesh2PPMDataset_deprecated
 
@@ -22,7 +21,6 @@ def main(args):
     VALIDATION_EXPORT_PATH = args.validation_export_path
     DEPTH = args.depth
     PARAMETERS_TO_ESTIMATE = args.parameters_to_estimate
-    MODEL_ARCHITECTURE = args.model_architecture
     DATATSET_TYPE = args.dataset_type
 
     if PARAMETERS_TO_ESTIMATE == 'all':
@@ -47,23 +45,14 @@ def main(args):
 
     len_model_prediction = len(ppm_params_to_estimate) + len(ppm_params_rotation)//2 if 'rotation' in PARAMETERS_TO_ESTIMATE or PARAMETERS_TO_ESTIMATE == 'all' else len(ppm_params_to_estimate)
 
-    if MODEL_ARCHITECTURE == 'SwinTransformer':
-        model = SwinTransformerV2(
-            img_size=256,
-            in_chans=50 if DEPTH else 25,
-            num_classes=len_model_prediction,
-            window_size=8,
-            depths = [2, 3, 2],
-            num_heads = [32, 64, 128],
-        )
-    elif MODEL_ARCHITECTURE == 'ResNet':
-        model = ResNet(
-            num_classes=len_model_prediction,
-            in_channels=50 if DEPTH else 25,
-            out_channels=32,
-        )
-    else:
-        raise ValueError(f'Unknown model architecture: {MODEL_ARCHITECTURE}')
+    model = SwinTransformerV2(
+        img_size=256,
+        in_chans=50 if DEPTH else 25,
+        num_classes=len_model_prediction,
+        window_size=8,
+        depths = [2, 3, 2],
+        num_heads = [32, 64, 128],
+    )
 
     checkpoint = torch.load(MODEL_PATH, map_location=torch.device('cpu'))
     model.load_state_dict(checkpoint['model_state_dict'])
@@ -245,7 +234,6 @@ if __name__ == '__main__':
     parser.add_argument('--validation_export_path', type=str, required=True)
     parser.add_argument('--depth', type=bool, default=True, help='Whether to use depth images')
     parser.add_argument('--parameters_to_estimate', type=str, default='all', help='Parameters to estimate')
-    parser.add_argument('--model_architecture', type=str, default='SwinTransformer', help='Model architecture (SwinTransformer or ResNet)')
     parser.add_argument('--dataset_type', type=str, default='', help='Deprecated if old dataset is used')
 
     main(parser.parse_args())

@@ -20,8 +20,6 @@
                 "logs",
                 "--parameters_to_estimate",
                 "all",
-                "--optimizer",
-                "AdamW",
             ]
         },
         {

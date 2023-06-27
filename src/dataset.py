@@ -34,29 +34,24 @@ class Mesh2PPMDataset(torch.utils.data.Dataset):
         item = {}
 
         img = []
+
+        file_identifier = '4095f0e8-a102-4bb6-87d1-78205449b2a5'
+
         for i in range(25):
             img.append(
-                (cv2.normalize(
-                    cv2.imread(self.dataset_dir+f'/images/{file_identifier}/{i}.png', 0),
-                    None, 0, 255, cv2.NORM_MINMAX, cv2.CV_8U)
-                ).astype(np.float32) / 255.0
+                    cv2.imread(self.dataset_dir+f'/images/{file_identifier}/{i}.png', 0)
                 )
         if self.depth:
             for i in range(25):
                 img.append(
-                    cv2.cvtColor(
-                        (cv2.normalize(
-                            cv2.imread(self.dataset_dir+f'/depth/{file_identifier}/{i}.exr', cv2.IMREAD_ANYCOLOR | cv2.IMREAD_ANYDEPTH),
-                            None, 0, 255, cv2.NORM_MINMAX, cv2.CV_8U))
-                    , cv2.COLOR_BGR2GRAY).astype(np.float32) / 255.0
+                    cv2.imread(self.dataset_dir+f'/depth/{file_identifier}/{i}.exr', 0)
                     )
 
-        item['input'] = np.stack(img)
+        item['input'] = np.stack(img).astype(np.float32) / 255.0
 
         if self.point_cloud:
             item['point_cloud'] = PyntCloud.from_file(self.dataset_dir+f'/geometry/{file_identifier}.ply').xyz
 
-        
         parameters = read_csv(self.dataset_dir+f'/parameters/{file_identifier}.csv', header=None, index_col=0)
 
         item['parameters_target_full'] = np.array(parameters.to_numpy().flatten()).astype(np.float32)
