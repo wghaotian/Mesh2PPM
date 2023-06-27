@@ -155,8 +155,9 @@ def main(args):
     print(f'\tusing device: {DEVICE}')
     print(f'\tthe training dataset is located at: {TRAIN_DATASET_PATH}')
     print(f'\tthe validation dataset is located at: {VAL_DATASET_PATH}')
-    print(f'\tresults will be logged at: {LOGGER_PATH}')
+    print(f'\tresults will be logged in: {LOGGER_PATH}')
     print(f'\tthe model has {sum([np.prod(p.size()) for p in filter(lambda p: p.requires_grad, model.parameters())])/1000000:1.4f} M parameters')
+    print(f'\tthe model has {model.flops()/1000000000:1.4f} GFLOPs')
 
     for epoch in range(EPOCHS):
         print(f'Epoch: {epoch}')
