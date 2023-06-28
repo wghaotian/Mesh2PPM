@@ -1,8 +1,6 @@
 import torch
-import glob
 import os
 import numpy as np
-from tqdm import tqdm
 from pandas import read_csv
 import pandas as pd
 import argparse
@@ -150,7 +148,7 @@ def main(args):
     resolution_z = 0
 
     print('Starting inference loop')
-    for batch in tqdm(test_loader):
+    for batch in test_loader:
         ground_truth = batch['parameters_target_full'][0]
         ground_truth_point_cloud = batch['point_cloud'][0].numpy()
         file_id = batch['id'][0]
