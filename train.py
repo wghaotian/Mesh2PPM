@@ -49,7 +49,6 @@ def main(args):
     else:
         raise ValueError(f'Unknown parameter set: {PARAMETERS_TO_ESTIMATE}')
 
-    ppm_params_labels_full = [item[0] for item in read_csv('resources/PPM_params_default_v1.csv', header=None).values]
     ppm_params_location = [item[0] for item in read_csv('resources/PPM_params_location.csv', header=None).values]
     ppm_params_rotation = [item[0] for item in read_csv('resources/PPM_params_rotation.csv', header=None).values]
     ppm_params_scale = [item[0] for item in read_csv('resources/PPM_params_scale.csv', header=None).values]
@@ -59,28 +58,21 @@ def main(args):
     train_dataset = Mesh2PPMDataset(
         dataset_dir=TRAIN_DATASET_PATH,
         ppm_params_to_estimate=ppm_params_to_estimate,
-        depth=DEPTH,
-        return_point_cloud=False)
+        depth=DEPTH)
 
     val_dataset = Mesh2PPMDataset(
         dataset_dir=VAL_DATASET_PATH,
         ppm_params_to_estimate=ppm_params_to_estimate,
-        depth=DEPTH,
-        return_point_cloud=False)
+        depth=DEPTH)
 
     # MARK: - Data loader
     # set the seed for the data loader
     g = torch.Generator()
     g.manual_seed(0)
-    def seed_worker(worker_id):
-        worker_seed = torch.initial_seed() % 2**32
-        np.random.seed(worker_seed)
-        random.seed(worker_seed)
 
     train_loader = torch.utils.data.DataLoader(
         train_dataset,
         batch_size=BATCH_SIZE,
-        worker_init_fn=seed_worker,
         generator=g,
         shuffle=True,
         num_workers=4
@@ -89,7 +81,6 @@ def main(args):
     val_loader = torch.utils.data.DataLoader(
         val_dataset,
         batch_size=BATCH_SIZE,
-        worker_init_fn=seed_worker,
         generator=g,
         shuffle=False,
         num_workers=4
