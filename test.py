@@ -197,23 +197,25 @@ def main(args):
     print('Starting evaluation loop')
     def test_loop(ground_truth_point_cloud, prediction_point_cloud, file_id, resolution_x, resolution_y, resolution_z, path):    
         distandce_one = minimal_distances(prediction_point_cloud, ground_truth_point_cloud)
-        hausdorff_direction_one_list_of_dict = {
+        minimal_distances_direction_one_list_of_dict = {
             'id': file_id,
             'path': path,
-            'hausdorff_max': np.max(distandce_one),
-            'hausdorff_mean': np.mean(distandce_one),
-            'hausdorff_min': np.min(distandce_one),
-            'hausdorff_median': np.median(distandce_one)
+            'minimal_distances_max': np.max(distandce_one),
+            'minimal_distances_mean': np.mean(distandce_one),
+            'minimal_distances_min': np.min(distandce_one),
+            'minimal_distances_median': np.median(distandce_one),
+            'minimal_distances_0_95_quantile': np.quantile(distandce_one, 0.95),
         }
 
         distandce_two = minimal_distances(ground_truth_point_cloud, prediction_point_cloud)
-        hausdorff_direction_two_list_of_dict = {
+        minimal_distances_direction_two_list_of_dict = {
             'id': file_id,
             'path': path,
-            'hausdorff_max': np.max(distandce_two),
-            'hausdorff_mean': np.mean(distandce_two),
-            'hausdorff_min': np.min(distandce_two),
-            'hausdorff_median': np.median(distandce_two)
+            'minimal_distances_max': np.max(distandce_two),
+            'minimal_distances_mean': np.mean(distandce_two),
+            'minimal_distances_min': np.min(distandce_two),
+            'minimal_distances_median': np.median(distandce_two),
+            'minimal_distances_0_95_quantile': np.quantile(distandce_two, 0.95),
         }
 
         jaccard = jaccard_similarity(ground_truth_point_cloud, prediction_point_cloud, resolution_x, resolution_y, resolution_z)
@@ -229,10 +231,10 @@ def main(args):
             'dice_coefficient': 2 * jaccard / (1 + jaccard)
         }
 
-        return hausdorff_direction_one_list_of_dict, hausdorff_direction_two_list_of_dict, jaccard_similarity_list_of_dict, dice_coefficient_list_of_dict
+        return minimal_distances_direction_one_list_of_dict, minimal_distances_direction_two_list_of_dict, jaccard_similarity_list_of_dict, dice_coefficient_list_of_dict
 
     results = Parallel(n_jobs=-1)(delayed(test_loop)(ground_truth_point_clouds[i], ppm_prediction_clouds[i], file_ids[i], resolution_x, resolution_y, resolution_z, TEST_DATASET) for i in range(len(ground_truth_point_clouds)))
-    hausdorff_direction_one_list_of_dicts, hausdorff_direction_two_list_of_dicts, jaccard_similarity_list_of_dicts, dice_coefficient_list_of_dicts = zip(*results)
+    minimal_distances_direction_one_list_of_dicts, minimal_distances_direction_two_list_of_dicts, jaccard_similarity_list_of_dicts, dice_coefficient_list_of_dicts = zip(*results)
     
     ground_truth_df = pd.DataFrame(ground_truth_list_of_dicts)
     prediction_df = pd.DataFrame(prediction_list_of_dicts)
@@ -240,11 +242,11 @@ def main(args):
     ground_truth_df.to_csv(os.path.join(VALIDATION_EXPORT_PATH, 'ground_truth.csv'))
     prediction_df.to_csv(os.path.join(VALIDATION_EXPORT_PATH, 'inference_results.csv'))
 
-    hausdorff_direction_one_df = pd.DataFrame(hausdorff_direction_one_list_of_dicts)
-    hausdorff_direction_two_df = pd.DataFrame(hausdorff_direction_two_list_of_dicts)
+    minimal_distances_direction_one_df = pd.DataFrame(minimal_distances_direction_one_list_of_dicts)
+    minimal_distances_direction_two_df = pd.DataFrame(minimal_distances_direction_two_list_of_dicts)
 
-    hausdorff_direction_one_df.to_csv(os.path.join(VALIDATION_EXPORT_PATH, 'hausdorff_distances_direction_1.csv'))
-    hausdorff_direction_two_df.to_csv(os.path.join(VALIDATION_EXPORT_PATH, 'hausdorff_distances_direction_2.csv'))
+    minimal_distances_direction_one_df.to_csv(os.path.join(VALIDATION_EXPORT_PATH, 'minimal_distances_direction_1.csv'))
+    minimal_distances_direction_two_df.to_csv(os.path.join(VALIDATION_EXPORT_PATH, 'minimal_distances_direction_2.csv'))
 
     jaccard_similarity_df = pd.DataFrame(jaccard_similarity_list_of_dicts)
     dice_coefficient_df = pd.DataFrame(dice_coefficient_list_of_dicts)
