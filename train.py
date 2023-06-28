@@ -5,7 +5,7 @@ import numpy as np
 from torch.utils.tensorboard import SummaryWriter
 from pandas import read_csv
 
-from src.dataset import Mesh2PPMDataset, Mesh2PPMDataset_deprecated
+from src.dataset import Mesh2PPMDataset
 from src.losses import CombinedLoss
 from src.swin_transformer_v2 import SwinTransformerV2
 from src.ppm_helpers import get_minimal_distances_for_batch, get_first_ppm_render_from_batch
@@ -28,8 +28,6 @@ def main(args):
     LOGGER_PATH = args.logdir
     DEPTH = args.depth
     VAL_FREQ = args.val_freq
-    TRAIN_DATATSET_TYPE = args.train_dataset_type
-    VAL_DATATSET_TYPE = args.val_dataset_type
     SCHEDULER = args.scheduler
     LEARNING_RATE = args.learning_rate
     WEIGHT_DECAY = args.weight_decay
@@ -58,33 +56,20 @@ def main(args):
     ppm_params_scale = [item[0] for item in read_csv('resources/PPM_params_scale.csv', header=None).values]
     ppm_params_shape_keys = [item[0] for item in read_csv('resources/PPM_params_shape_keys.csv', header=None).values]
 
-    # MARK: - Dataset    
-    if TRAIN_DATATSET_TYPE == 'deprecated':
-        train_dataset = Mesh2PPMDataset_deprecated(
-            dataset_dir=TRAIN_DATASET_PATH,
-            ppm_params_to_estimate_idx=[ppm_params_labels_full.index(x) for x in ppm_params_to_estimate],
-            depth=DEPTH,
-            return_point_cloud=False)
-    else:
-        train_dataset = Mesh2PPMDataset(
-            dataset_dir=TRAIN_DATASET_PATH,
-            ppm_params_to_estimate=ppm_params_to_estimate,
-            depth=DEPTH,
-            return_point_cloud=False)
-    if VAL_DATATSET_TYPE == 'deprecated':
-        val_dataset = Mesh2PPMDataset_deprecated(
-            dataset_dir=VAL_DATASET_PATH,
-            ppm_params_to_estimate_idx=[ppm_params_labels_full.index(x) for x in ppm_params_to_estimate],
-            depth=DEPTH,
-            return_point_cloud=False)
-    else:
-        val_dataset = Mesh2PPMDataset(
-            dataset_dir=VAL_DATASET_PATH,
-            ppm_params_to_estimate=ppm_params_to_estimate,
-            depth=DEPTH,
-            return_point_cloud=False)
-    # MARK: - Data loader
+    # MARK: - Dataset
+    train_dataset = Mesh2PPMDataset(
+        dataset_dir=TRAIN_DATASET_PATH,
+        ppm_params_to_estimate=ppm_params_to_estimate,
+        depth=DEPTH,
+        return_point_cloud=False)
 
+    val_dataset = Mesh2PPMDataset(
+        dataset_dir=VAL_DATASET_PATH,
+        ppm_params_to_estimate=ppm_params_to_estimate,
+        depth=DEPTH,
+        return_point_cloud=False)
+
+    # MARK: - Data loader
     # set the seed for the data loader
     g = torch.Generator()
     g.manual_seed(0)
@@ -340,8 +325,6 @@ if __name__ == '__main__':
     parser.add_argument('--parameters_to_estimate', type=str, default='all', help='Parameters to estimate')
     parser.add_argument('--logdir', type=str, required=True, help='Path to log directory')
     parser.add_argument('--val_freq', type=int, default=3, help='Validation frequency')
-    parser.add_argument('--train_dataset_type', type=str, default='', help='Deprecated if old dataset is used')
-    parser.add_argument('--val_dataset_type', type=str, default='', help='Deprecated if old dataset is used')
     parser.add_argument('--scheduler', type=str, help='Scheduler (CosineAnnealingLR, None)')
     parser.add_argument('--learning_rate', type=float, default=1e-3, help='Learning rate')
     parser.add_argument('--weight_decay', type=float, default=1e-2, help='Weight decay')
@@ -349,4 +332,3 @@ if __name__ == '__main__':
     args = parser.parse_args()
 
     main(args)
-
