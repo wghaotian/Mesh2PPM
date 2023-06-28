@@ -30,6 +30,7 @@ def main(args):
     SCHEDULER = args.scheduler
     LEARNING_RATE = args.learning_rate
     WEIGHT_DECAY = args.weight_decay
+    MODEL_PATH = args.model_path
 
     DEVICE = 'cuda' if torch.cuda.is_available() else 'mps' if torch.backends.mps.is_available() else 'cpu'
 
@@ -98,6 +99,9 @@ def main(args):
         num_heads = [32, 64, 128],
     ).to(DEVICE)
 
+    if MODEL_PATH is not None:
+        model.load_state_dict(torch.load(MODEL_PATH, map_location=torch.device(DEVICE))['model_state_dict'])
+
     # MARK: - Loss function
     loss_fn = CombinedLoss(
         parameters_to_estimate=ppm_params_to_estimate,
@@ -112,18 +116,33 @@ def main(args):
                                   weight_decay=WEIGHT_DECAY,
                                   amsgrad=True)
 
+    if MODEL_PATH is not None:
+        optimizer.load_state_dict(torch.load(MODEL_PATH, map_location=torch.device(DEVICE))['optimizer_state_dict'])
+
     # MARK: - Scheduler
     if SCHEDULER is None:
         scheduler = None
     elif SCHEDULER.lower() == 'cosineannealinglr':
         scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=EPOCHS)
 
+        if MODEL_PATH is not None:
+            scheduler.load_state_dict(torch.load(MODEL_PATH, map_location=torch.device(DEVICE))['scheduler_state_dict'])
+
     # MARK: - Tensorboard
     writer = SummaryWriter(LOGGER_PATH)
 
     # MARK: - Training
+
+    if MODEL_PATH is not None:
+        epoch = torch.load(MODEL_PATH)['epoch']
+    else:
+        epoch = 0
+
     print('Starting training...')
-    print(f'\tfor {EPOCHS} epochs')
+    print(f'\tfor {EPOCHS} epochs' + (f' starting from epoch {epoch} using weights {MODEL_PATH}' if MODEL_PATH is not None else ''))
+    print(f'\twith learning rate {LEARNING_RATE}')
+    print(f'\twith weight decay {WEIGHT_DECAY}')
+    print(f'\twith scheduler {SCHEDULER}')
     print(f'\twith batch size {BATCH_SIZE}')
     print(f'\testimating {PARAMETERS_TO_ESTIMATE} parameters')
     print(f'\tusing depth: {DEPTH}')
@@ -134,7 +153,7 @@ def main(args):
     print(f'\tthe model has {sum([np.prod(p.size()) for p in filter(lambda p: p.requires_grad, model.parameters())])/1000000:1.4f} M parameters')
     print(f'\tthe model has {model.flops()/1000000000:1.4f} GFLOPs')
 
-    for epoch in range(EPOCHS):
+    while epoch < EPOCHS:
         print(f'Epoch: {epoch}')
 
         model.train()
@@ -243,7 +262,10 @@ def main(args):
             'optimizer_state_dict': optimizer.state_dict(),
             'scheduler_state_dict': scheduler.state_dict() if scheduler is not None else None,
             'loss': loss_overall / len(train_loader),
+            'val_loss': val_loss_overall / len(val_loader) if epoch % VAL_FREQ == 0 else None,
             }, f'{LOGGER_PATH}/model_{epoch}.pth')
+
+        epoch += 1
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
@@ -258,6 +280,7 @@ if __name__ == '__main__':
     parser.add_argument('--scheduler', type=str, help='Scheduler (CosineAnnealingLR, None)')
     parser.add_argument('--learning_rate', type=float, default=1e-3, help='Learning rate')
     parser.add_argument('--weight_decay', type=float, default=1e-2, help='Weight decay')
+    parser.add_argument('--model_path', type=str, required=False, help='Path to model to continue training')
 
     args = parser.parse_args()
 

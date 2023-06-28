@@ -22,6 +22,8 @@
                 "all",
                 "--batch_size",
                 "8",
+                // "--model_path",
+                // "logs/model_3.pth",
             ]
         },
         {
