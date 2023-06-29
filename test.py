@@ -58,6 +58,7 @@ def main(args):
     VALIDATION_EXPORT_PATH = args.validation_export_path
     DEPTH = args.depth
     PARAMETERS_TO_ESTIMATE = args.parameters_to_estimate
+    NUM_CAM_VIEWS = args.num_cam_views
 
     if PARAMETERS_TO_ESTIMATE == 'all':
         ppm_params_to_estimate = [item[0] for item in read_csv('resources/PPM_params_all.csv', header=None).values]
@@ -83,7 +84,7 @@ def main(args):
 
     model = SwinTransformerV2(
         img_size=256,
-        in_chans=50 if DEPTH else 25,
+        in_chans=2*NUM_CAM_VIEWS if DEPTH else NUM_CAM_VIEWS,
         num_classes=len_model_prediction,
         window_size=8,
         depths = [2, 3, 2],
@@ -132,6 +133,7 @@ def main(args):
         ppm_params_to_estimate=ppm_params_to_estimate,
         depth=DEPTH,
         return_point_cloud=True,
+        num_cam_views=NUM_CAM_VIEWS,
         return_id=True)
     
     test_loader = torch.utils.data.DataLoader(
@@ -261,5 +263,6 @@ if __name__ == '__main__':
     parser.add_argument('--validation_export_path', type=str, required=True)
     parser.add_argument('--depth', type=bool, default=True, help='Whether to use depth images')
     parser.add_argument('--parameters_to_estimate', type=str, default='all', help='Parameters to estimate')
+    parser.add_argument('--num_cam_views', type=int, default=25, required=False, help='Number of camera views per PPM sample')
 
     main(parser.parse_args())
