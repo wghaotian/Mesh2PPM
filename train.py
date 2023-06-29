@@ -26,6 +26,7 @@ def main(args):
     VAL_DATASET_PATH = args.val_data
     LOGGER_PATH = args.logdir
     DEPTH = args.depth
+    NUM_CAM_VIEWS = args.num_cam_views
     VAL_FREQ = args.val_freq
     SCHEDULER = args.scheduler
     LEARNING_RATE = args.learning_rate
@@ -59,12 +60,14 @@ def main(args):
     train_dataset = Mesh2PPMDataset(
         dataset_dir=TRAIN_DATASET_PATH,
         ppm_params_to_estimate=ppm_params_to_estimate,
-        depth=DEPTH)
+        depth=DEPTH,
+        num_cam_views=NUM_CAM_VIEWS)
 
     val_dataset = Mesh2PPMDataset(
         dataset_dir=VAL_DATASET_PATH,
         ppm_params_to_estimate=ppm_params_to_estimate,
-        depth=DEPTH)
+        depth=DEPTH,
+        num_cam_views=NUM_CAM_VIEWS)
 
     # MARK: - Data loader
     # set the seed for the data loader
@@ -92,7 +95,7 @@ def main(args):
 
     model = SwinTransformerV2(
         img_size=256,
-        in_chans=50 if DEPTH else 25,
+        in_chans=2*NUM_CAM_VIEWS if DEPTH else NUM_CAM_VIEWS,
         num_classes=len_model_prediction,
         window_size=8,
         depths = [2, 3, 2],
@@ -145,6 +148,7 @@ def main(args):
     print(f'\twith scheduler {SCHEDULER}')
     print(f'\twith batch size {BATCH_SIZE}')
     print(f'\testimating {PARAMETERS_TO_ESTIMATE} parameters')
+    print(f'\tusing {NUM_CAM_VIEWS} camera views')
     print(f'\tusing depth: {DEPTH}')
     print(f'\tusing device: {DEVICE}')
     print(f'\tthe training dataset is located at: {TRAIN_DATASET_PATH}')
@@ -275,6 +279,7 @@ if __name__ == '__main__':
     parser.add_argument('--batch_size', type=int, default=24, help='Batch size')
     parser.add_argument('--epochs', type=int, default=500, help='Number of epochs')
     parser.add_argument('--parameters_to_estimate', type=str, default='all', help='Parameters to estimate')
+    parser.add_argument('--num_cam_views', type=int, default=25, required=False, help='Number of camera views per PPM sample')
     parser.add_argument('--logdir', type=str, required=True, help='Path to log directory')
     parser.add_argument('--val_freq', type=int, default=3, help='Validation frequency')
     parser.add_argument('--scheduler', type=str, help='Scheduler (CosineAnnealingLR, None)')
