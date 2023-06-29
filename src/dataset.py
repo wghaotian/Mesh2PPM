@@ -11,6 +11,7 @@ class Mesh2PPMDataset(torch.utils.data.Dataset):
         dataset_dir,
         ppm_params_to_estimate,
         depth,
+        num_cam_views,
         return_point_cloud=False,
         return_id=False):
         
@@ -22,6 +23,7 @@ class Mesh2PPMDataset(torch.utils.data.Dataset):
         self.ppm_params_to_estimate = ppm_params_to_estimate
 
         self.depth = depth
+        self.num_cam_views = num_cam_views
         self.point_cloud = return_point_cloud
         self.return_id = return_id
 
@@ -35,7 +37,18 @@ class Mesh2PPMDataset(torch.utils.data.Dataset):
 
         img = []
 
-        for i in range(25):
+        if self.num_cam_views == 1:
+            cam_view_selection = 12
+        elif self.num_cam_views == 3:
+            cam_view_selection = [2, 12, 23]
+        elif self.num_cam_views == 9:
+            cam_view_selection = [0, 2, 4, 10, 12, 14, 20, 22, 24]
+        elif self.num_cam_views == 25:
+            cam_view_selection = list(range(25))
+        else:
+            raise ValueError('num_cam_views must be 1, 3, 9 or 25')
+
+        for i in cam_view_selection:
             img.append(
                     cv2.imread(self.dataset_dir+f'/images/{file_identifier}/{i}.png', 0)
                 )
