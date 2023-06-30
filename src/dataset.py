@@ -11,7 +11,8 @@ class Mesh2PPMDataset(torch.utils.data.Dataset):
         dataset_dir,
         ppm_params_to_estimate,
         depth,
-        num_cam_views,
+        num_cam_views=25,
+        return_images=True,
         return_point_cloud=False,
         return_id=False):
         
@@ -26,6 +27,18 @@ class Mesh2PPMDataset(torch.utils.data.Dataset):
         self.num_cam_views = num_cam_views
         self.point_cloud = return_point_cloud
         self.return_id = return_id
+        self.return_images = return_images
+
+        if self.num_cam_views == 1:
+            self.cam_view_selection = [12]
+        elif self.num_cam_views == 3:
+            self.cam_view_selection = [2, 12, 23]
+        elif self.num_cam_views == 9:
+            self.cam_view_selection = [0, 2, 4, 10, 12, 14, 20, 22, 24]
+        elif self.num_cam_views == 25:
+            self.cam_view_selection = list(range(25))
+        else:
+            raise ValueError('num_cam_views must be 1, 3, 9 or 25')
 
     def __len__(self):
         return len(self.all_file_identifiers)
@@ -35,30 +48,21 @@ class Mesh2PPMDataset(torch.utils.data.Dataset):
 
         item = {}
 
-        img = []
+        if self.return_images:
 
-        if self.num_cam_views == 1:
-            cam_view_selection = [12]
-        elif self.num_cam_views == 3:
-            cam_view_selection = [2, 12, 23]
-        elif self.num_cam_views == 9:
-            cam_view_selection = [0, 2, 4, 10, 12, 14, 20, 22, 24]
-        elif self.num_cam_views == 25:
-            cam_view_selection = list(range(25))
-        else:
-            raise ValueError('num_cam_views must be 1, 3, 9 or 25')
+            img = []
 
-        for i in cam_view_selection:
-            img.append(
-                    cv2.imread(self.dataset_dir+f'/images/{file_identifier}/{i}.png', 0)
-                )
-        if self.depth:
-            for i in cam_view_selection:
+            for i in self.cam_view_selection:
                 img.append(
-                    cv2.imread(self.dataset_dir+f'/depth/{file_identifier}/{i}.exr', 0)
+                        cv2.imread(self.dataset_dir+f'/images/{file_identifier}/{i}.png', 0)
                     )
+            if self.depth:
+                for i in cam_view_selection:
+                    img.append(
+                        cv2.imread(self.dataset_dir+f'/depth/{file_identifier}/{i}.exr', 0)
+                        )
 
-        item['input'] = np.stack(img).astype(np.float32) / 255.0
+            item['input'] = np.stack(img).astype(np.float32) / 255.0
 
         if self.point_cloud:
             item['point_cloud'] = PyntCloud.from_file(self.dataset_dir+f'/geometry/{file_identifier}.ply').xyz
