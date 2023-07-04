@@ -57,7 +57,7 @@ class Mesh2PPMDataset(torch.utils.data.Dataset):
                         cv2.imread(self.dataset_dir+f'/images/{file_identifier}/{i}.png', 0)
                     )
             if self.depth:
-                for i in cam_view_selection:
+                for i in  self.cam_view_selection:
                     img.append(
                         cv2.imread(self.dataset_dir+f'/depth/{file_identifier}/{i}.exr', 0)
                         )
