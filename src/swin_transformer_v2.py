@@ -222,6 +222,8 @@ class SwinTransformerBlock(nn.Module):
     def __init__(self, dim, input_resolution, num_heads, window_size=7, shift_size=0,
                  mlp_ratio=4., qkv_bias=True, drop=0., attn_drop=0., drop_path=0.,
                  act_layer=nn.GELU, norm_layer=nn.LayerNorm, pretrained_window_size=0):
+
+
         super().__init__()
         self.dim = dim
         self.input_resolution = input_resolution
@@ -326,6 +328,7 @@ class SwinTransformerBlock(nn.Module):
         # norm2
         flops += self.dim * H * W
         return flops
+
 
 
 class PatchMerging(nn.Module):
@@ -545,6 +548,8 @@ class SwinTransformerV2(nn.Module):
         self.patch_norm = patch_norm
         self.num_features = int(embed_dim * 2 ** (self.num_layers - 1))
         self.mlp_ratio = mlp_ratio
+        # assign the weights for each task
+        self.weights = torch.nn.Parameter(torch.ones(4).float())
 
         # split image into non-overlapping patches
         self.patch_embed = PatchEmbed(
@@ -635,3 +640,7 @@ class SwinTransformerV2(nn.Module):
         flops += self.num_features * self.patches_resolution[0] * self.patches_resolution[1] // (2 ** self.num_layers)
         flops += self.num_features * self.num_classes
         return flops
+
+    #function for GradNorm
+    def get_last_shared_layer(self):
+        return self.layers[self.num_layers-1]

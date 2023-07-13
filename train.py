@@ -1,3 +1,6 @@
+#----------------------------------------------------------------------------------------------------
+# code for GradNorm is taken from following GitHub repo: https://github.com/brianlan/pytorch-grad-norm
+#-----------------------------------------------------------------------------------------------------
 import random
 import argparse
 import torch
@@ -32,6 +35,8 @@ def main(args):
     LEARNING_RATE = args.learning_rate
     WEIGHT_DECAY = args.weight_decay
     MODEL_PATH = args.model_path
+    WAY_TO_COMBINE_LOSS = args.way_to_combine_loss
+    ALPHA = args.alpha_GradNorm
 
     DEVICE = 'cuda' if torch.cuda.is_available() else 'mps' if torch.backends.mps.is_available() else 'cpu'
 
@@ -111,7 +116,8 @@ def main(args):
         location_parameters=ppm_params_location,
         rotation_parameters=ppm_params_rotation,
         shape_keys_parameters=ppm_params_shape_keys,
-        scale_parameters=ppm_params_scale)
+        scale_parameters=ppm_params_scale,
+        way_to_combine_loss=WAY_TO_COMBINE_LOSS)
     
     # MARK: - Optimizer
     optimizer = torch.optim.AdamW(model.parameters(),
@@ -173,13 +179,19 @@ def main(args):
         rotation_val_loss_overall = 0
         val_loss_overall = 0
 
+
         for batch in train_loader:
             data = batch['input'].to(DEVICE)
 
             target = batch['parameters_target'].to(DEVICE)
             prediction = model(data)
 
-            loss, location_loss, shape_keys_loss, scale_loss, rotation_loss = loss_fn(prediction, target)
+            loss, location_loss, shape_keys_loss, scale_loss, rotation_loss = loss_fn(prediction, target, model.weights)
+
+            task_loss = [location_loss, shape_keys_loss, scale_loss, rotation_loss]
+            task_loss = torch.stack(task_loss)
+            if epoch == 0:
+                initial_task_loss = task_loss.data.numpy()
 
             location_loss_overall += location_loss.item() if location_loss is not torch.nan else 0
             shape_keys_loss_overall += shape_keys_loss.item() if shape_keys_loss is not torch.nan else 0
@@ -188,8 +200,46 @@ def main(args):
             loss_overall += loss.item()
 
             optimizer.zero_grad()
-            loss.backward()
+            loss.backward(retain_graph=True)
+
+            if WAY_TO_COMBINE_LOSS == "GradNorm":
+
+                # set gradients of weights to zero
+                model.weights.grad.data = model.weights.grad.data * 0.0
+
+               #  get layer of shared weights
+                W = model.get_last_shared_layer()
+
+                # get the gradient norm for each task
+                norms = []
+                for i in range(len(model.weights)):
+
+                    # gradient of task loss with respect to the shared parameters
+                    gygw = torch.autograd.grad(task_loss[i], W.parameters(), retain_graph=True)
+
+                    # compute the norm
+                    norms.append(torch.norm(torch.mul(model.weights[i], gygw[0])))
+                norms = torch.stack(norms)
+
+                # compute the inverse training rate
+                loss_ratio = task_loss.data.numpy() / initial_task_loss
+                inverse_train_rate = loss_ratio / np.mean(loss_ratio)
+
+                # compute the mean norm
+                mean_norm = np.mean(norms.data.numpy())
+
+                # compute the GradNorm loss
+                constant_term = torch.tensor(mean_norm * (inverse_train_rate ** ALPHA), requires_grad=False)
+                grad_norm_loss = torch.sum(torch.abs(norms - constant_term))
+
+                # compute the gradient for the weights
+                model.weights.grad = torch.autograd.grad(grad_norm_loss, model.weights)[0]
+
             optimizer.step()
+
+        # renormalize
+        normalize_coeff = 4 / torch.sum(model.weights.data, dim = 0)
+        model.weights.data = model.weights.data * normalize_coeff
 
         if epoch % VAL_FREQ == 0:
             model.eval()
@@ -200,7 +250,7 @@ def main(args):
                     target = batch['parameters_target'].to(DEVICE)
                     prediction = model(data)
 
-                    val_loss, location_val_loss, shape_keys_val_loss, scale_val_loss, rotation_val_loss = loss_fn(prediction, target)
+                    val_loss, location_val_loss, shape_keys_val_loss, scale_val_loss, rotation_val_loss = loss_fn(prediction, target, model.weights)
 
                     location_val_loss_overall += location_val_loss.item() if location_val_loss is not torch.nan else 0
                     shape_keys_val_loss_overall += shape_keys_val_loss.item() if shape_keys_val_loss is not torch.nan else 0
@@ -236,6 +286,7 @@ def main(args):
                     'train': rotation_loss_overall / len(train_loader),
                     'val': rotation_val_loss_overall / len(val_loader),
                 }, epoch)
+
         else:
             writer.add_scalars('Loss', {
                 'train': loss_overall / len(train_loader),
@@ -256,6 +307,15 @@ def main(args):
                 writer.add_scalars('Rotation Loss', {
                     'train': rotation_loss_overall / len(train_loader),
                 }, epoch)
+
+        # learned weights from GradNorm
+        if WAY_TO_COMBINE_LOSS == "GradNorm":
+            writer.add_scalars("weights GradNorm", {
+                "location": model.weights[0],
+                "shape key": model.weights[1],
+                "scale": model.weights[2],
+                "rotation": model.weights[3],
+            }, epoch)
 
         if scheduler is not None:       
             scheduler.step()
@@ -286,6 +346,8 @@ if __name__ == '__main__':
     parser.add_argument('--learning_rate', type=float, default=1e-3, help='Learning rate')
     parser.add_argument('--weight_decay', type=float, default=1e-2, help='Weight decay')
     parser.add_argument('--model_path', type=str, required=False, help='Path to model to continue training')
+    parser.add_argument('--way_to_combine_loss', type=str, default="sum", help='choose from: sum, sum_divided_by_max, sum_divided_by_max_geol_squared, sum_divided_by_goal, GradNorm')
+    parser.add_argument("--alpha_GradNorm", type=float, default=1.5, help="asymmetry parameter used in GradNorm; higher alpha pushes weights further apart")
 
     args = parser.parse_args()
 
