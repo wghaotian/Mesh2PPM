@@ -191,7 +191,7 @@ def main(args):
             task_loss = [location_loss, shape_keys_loss, scale_loss, rotation_loss]
             task_loss = torch.stack(task_loss)
             if epoch == 0:
-                initial_task_loss = task_loss.data.numpy()
+                initial_task_loss = task_loss.cpu().data.numpy()
 
             location_loss_overall += location_loss.item() if location_loss is not torch.nan else 0
             shape_keys_loss_overall += shape_keys_loss.item() if shape_keys_loss is not torch.nan else 0
