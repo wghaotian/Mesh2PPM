@@ -146,6 +146,8 @@ def main(args):
 
     ppm_full = read_csv('resources/PPM_params_default_v1.csv', header=None, index_col=0).to_dict()[1]
     if PARAMETERS_TO_VARY.lower() == 'all':
+        ppm_parameters_to_vary = [item[0] for item in read_csv('resources/PPM_params_default_v1.csv', header=None).values]
+    elif PARAMETERS_TO_VARY.lower() == 'all_local':
         ppm_parameters_to_vary = [item[0] for item in read_csv('resources/PPM_params_all.csv', header=None).values]
     elif PARAMETERS_TO_VARY.lower() == 'location':
         ppm_parameters_to_vary = [item[0] for item in read_csv('resources/PPM_params_location.csv', header=None).values]
