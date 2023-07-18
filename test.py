@@ -60,7 +60,10 @@ def main(args):
     PARAMETERS_TO_ESTIMATE = args.parameters_to_estimate
     NUM_CAM_VIEWS = args.num_cam_views
 
+    # TODO: Make parameter selection prettier
     if PARAMETERS_TO_ESTIMATE == 'all':
+        ppm_params_to_estimate = [item[0] for item in read_csv('resources/PPM_params_default_v1.csv', header=None).values]
+    if PARAMETERS_TO_ESTIMATE == 'all_local':
         ppm_params_to_estimate = [item[0] for item in read_csv('resources/PPM_params_all.csv', header=None).values]
     elif PARAMETERS_TO_ESTIMATE == 'location':
         ppm_params_to_estimate = [item[0] for item in read_csv('resources/PPM_params_location.csv', header=None).values]
@@ -75,12 +78,19 @@ def main(args):
         ppm_params_to_estimate += [item[0] for item in read_csv('resources/PPM_params_rotation.csv', header=None).values]
 
     ppm_params_labels_full = [item[0] for item in read_csv('resources/PPM_params_default_v1.csv', header=None).values]
-    ppm_params_location = [item[0] for item in read_csv('resources/PPM_params_location.csv', header=None).values]
-    ppm_params_rotation = [item[0] for item in read_csv('resources/PPM_params_rotation.csv', header=None).values]
-    ppm_params_scale = [item[0] for item in read_csv('resources/PPM_params_scale.csv', header=None).values]
-    ppm_params_shape_keys = [item[0] for item in read_csv('resources/PPM_params_shape_keys.csv', header=None).values]
+    
+    if PARAMETERS_TO_ESTIMATE == 'all':
+        ppm_params_location = [item for item in ppm_params_to_estimate if 'Location' in item]
+        ppm_params_rotation = [item for item in ppm_params_to_estimate if 'Rotation' in item]
+        ppm_params_scale = [item for item in ppm_params_to_estimate if 'Scale' in item]
+        ppm_params_shape_keys = [item for item in ppm_params_to_estimate if 'Shape_key' in item]
+    else:
+        ppm_params_location = [item[0] for item in read_csv('resources/PPM_params_location.csv', header=None).values]
+        ppm_params_rotation = [item[0] for item in read_csv('resources/PPM_params_rotation.csv', header=None).values]
+        ppm_params_scale = [item[0] for item in read_csv('resources/PPM_params_scale.csv', header=None).values]
+        ppm_params_shape_keys = [item[0] for item in read_csv('resources/PPM_params_shape_keys.csv', header=None).values]
 
-    len_model_prediction = len(ppm_params_to_estimate) + len(ppm_params_rotation)//2 if 'rotation' in PARAMETERS_TO_ESTIMATE or PARAMETERS_TO_ESTIMATE == 'all' else len(ppm_params_to_estimate)
+    len_model_prediction = len(ppm_params_to_estimate) + len(ppm_params_rotation)//2 if 'rotation' in PARAMETERS_TO_ESTIMATE or 'all' in PARAMETERS_TO_ESTIMATE else len(ppm_params_to_estimate)
 
     model = SwinTransformerV2(
         img_size=256,
@@ -99,26 +109,6 @@ def main(args):
     model.eval()
 
     print(f'Starting eval on epoch {epoch} with loss {loss} for model found at {MODEL_PATH}')
-
-    if PARAMETERS_TO_ESTIMATE == 'all':
-        ppm_params_to_estimate = [item[0] for item in read_csv('resources/PPM_params_all.csv', header=None).values]
-    elif PARAMETERS_TO_ESTIMATE == 'location':
-        ppm_params_to_estimate = [item[0] for item in read_csv('resources/PPM_params_location.csv', header=None).values]
-    elif PARAMETERS_TO_ESTIMATE == 'rotation':
-        ppm_params_to_estimate = [item[0] for item in read_csv('resources/PPM_params_rotation.csv', header=None).values]
-    elif PARAMETERS_TO_ESTIMATE == 'scale':
-        ppm_params_to_estimate = [item[0] for item in read_csv('resources/PPM_params_scale.csv', header=None).values]
-    elif PARAMETERS_TO_ESTIMATE == 'shape_keys':
-        ppm_params_to_estimate = [item[0] for item in read_csv('resources/PPM_params_shape_keys.csv', header=None).values]
-    elif PARAMETERS_TO_ESTIMATE == 'location_rotation':
-        ppm_params_to_estimate = [item[0] for item in read_csv('resources/PPM_params_location.csv', header=None).values]
-        ppm_params_to_estimate += [item[0] for item in read_csv('resources/PPM_params_rotation.csv', header=None).values]
-
-    ppm_params_labels_full = [item[0] for item in read_csv('resources/PPM_params_default_v1.csv', header=None).values]
-    ppm_params_location = [item[0] for item in read_csv('resources/PPM_params_location.csv', header=None).values]
-    ppm_params_rotation = [item[0] for item in read_csv('resources/PPM_params_rotation.csv', header=None).values]
-    ppm_params_scale = [item[0] for item in read_csv('resources/PPM_params_scale.csv', header=None).values]
-    ppm_params_shape_keys = [item[0] for item in read_csv('resources/PPM_params_shape_keys.csv', header=None).values]
 
     ppm_params_rotation_index = [ppm_params_labels_full.index(x) for x in ppm_params_rotation] if ppm_params_rotation is not None else None
     ppm_params_shape_keys_index = [ppm_params_labels_full.index(x) for x in ppm_params_shape_keys] if ppm_params_shape_keys is not None else None
