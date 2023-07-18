@@ -222,14 +222,22 @@ def main(args):
                 norms = torch.stack(norms)
 
                 # compute the inverse training rate
-                loss_ratio = task_loss.data.numpy() / initial_task_loss
+                if torch.cuda.is_available():
+                    loss_ratio = task_loss.data.cpu().numpy() / initial_task_loss
+                else:
+                    loss_ratio = task_loss.data.numpy() / initial_task_loss
                 inverse_train_rate = loss_ratio / np.mean(loss_ratio)
 
                 # compute the mean norm
-                mean_norm = np.mean(norms.data.numpy())
+                if torch.cuda.is_available():
+                    mean_norm = np.mean(norms.data.cpu().numpy())
+                else:
+                    mean_norm = np.mean(norms.data.numpy())
 
                 # compute the GradNorm loss
                 constant_term = torch.tensor(mean_norm * (inverse_train_rate ** ALPHA), requires_grad=False)
+                if torch.cuda.is_available():
+                    constant_term = constant_term.cuda()
                 grad_norm_loss = torch.sum(torch.abs(norms - constant_term))
 
                 # compute the gradient for the weights
