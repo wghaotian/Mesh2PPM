@@ -13,15 +13,17 @@
             "justMyCode": true,
             "args": [
                 "--train_data",
-                "dataset/train",
+                "dataset_all/train",
                 "--val_data",
-                "dataset/val",
+                "dataset_all/val",
                 "--logdir",
                 "logs",
                 "--parameters_to_estimate",
                 "all",
                 "--batch_size",
                 "8",
+                "--parameters_to_estimate",
+                "all",
                 // "--model_path",
                 // "logs/model_3.pth",
             ]
@@ -35,7 +37,7 @@
             "justMyCode": true,
             "args": [
                 "--dataset",
-                "dataset/test",
+                "dataset_all/test",
                 "--model",
                 "logs/model_3.pth",
                 "--validation_export_path",
@@ -50,7 +52,7 @@
             "justMyCode": true,
             "args": [
                 "--output_path",
-                "dataset/",
+                "dataset_all/",
                 "--num_train",
                 "100",
                 "--num_test",

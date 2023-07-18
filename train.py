@@ -40,7 +40,10 @@ def main(args):
 
     DEVICE = 'cuda' if torch.cuda.is_available() else 'mps' if torch.backends.mps.is_available() else 'cpu'
 
+# TODO: Make parameter selection prettier
     if PARAMETERS_TO_ESTIMATE == 'all':
+        ppm_params_to_estimate = [item[0] for item in read_csv('resources/PPM_params_default_v1.csv', header=None).values]
+    if PARAMETERS_TO_ESTIMATE == 'all_local':
         ppm_params_to_estimate = [item[0] for item in read_csv('resources/PPM_params_all.csv', header=None).values]
     elif PARAMETERS_TO_ESTIMATE == 'location':
         ppm_params_to_estimate = [item[0] for item in read_csv('resources/PPM_params_location.csv', header=None).values]
@@ -53,13 +56,17 @@ def main(args):
     elif PARAMETERS_TO_ESTIMATE == 'location_rotation':
         ppm_params_to_estimate = [item[0] for item in read_csv('resources/PPM_params_location.csv', header=None).values]
         ppm_params_to_estimate += [item[0] for item in read_csv('resources/PPM_params_rotation.csv', header=None).values]
+   
+    if PARAMETERS_TO_ESTIMATE == 'all':
+        ppm_params_location = [item for item in ppm_params_to_estimate if 'Location' in item]
+        ppm_params_rotation = [item for item in ppm_params_to_estimate if 'Rotation' in item]
+        ppm_params_scale = [item for item in ppm_params_to_estimate if 'Scale' in item]
+        ppm_params_shape_keys = [item for item in ppm_params_to_estimate if 'Shape_key' in item]
     else:
-        raise ValueError(f'Unknown parameter set: {PARAMETERS_TO_ESTIMATE}')
-
-    ppm_params_location = [item[0] for item in read_csv('resources/PPM_params_location.csv', header=None).values]
-    ppm_params_rotation = [item[0] for item in read_csv('resources/PPM_params_rotation.csv', header=None).values]
-    ppm_params_scale = [item[0] for item in read_csv('resources/PPM_params_scale.csv', header=None).values]
-    ppm_params_shape_keys = [item[0] for item in read_csv('resources/PPM_params_shape_keys.csv', header=None).values]
+        ppm_params_location = [item[0] for item in read_csv('resources/PPM_params_location.csv', header=None).values]
+        ppm_params_rotation = [item[0] for item in read_csv('resources/PPM_params_rotation.csv', header=None).values]
+        ppm_params_scale = [item[0] for item in read_csv('resources/PPM_params_scale.csv', header=None).values]
+        ppm_params_shape_keys = [item[0] for item in read_csv('resources/PPM_params_shape_keys.csv', header=None).values]
 
     # MARK: - Dataset
     train_dataset = Mesh2PPMDataset(
@@ -96,7 +103,7 @@ def main(args):
         )
     
     # MARK: - Model
-    len_model_prediction = len(ppm_params_to_estimate) + len(ppm_params_rotation)//2 if 'rotation' in PARAMETERS_TO_ESTIMATE or PARAMETERS_TO_ESTIMATE == 'all' else len(ppm_params_to_estimate)
+    len_model_prediction = len(ppm_params_to_estimate) + len(ppm_params_rotation)//2 if 'rotation' in PARAMETERS_TO_ESTIMATE or 'all' in PARAMETERS_TO_ESTIMATE else len(ppm_params_to_estimate)
 
     model = SwinTransformerV2(
         img_size=256,
