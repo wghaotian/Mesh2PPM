@@ -36,7 +36,6 @@ def get_camera_postion(camera_jitter=False):
 
 def create_parameter_csv(path, ppm_id, all_parameters, parameters_to_vary):
     rng = default_rng()
-
     for parameter in parameters_to_vary:
         if parameter in ['Shape_key_Crus_helicis-Prominence', \
             'Shape_key_Fossa_triangularis-Depth', 'Shape_key_Tragus-Upper_dent', \
@@ -48,15 +47,24 @@ def create_parameter_csv(path, ppm_id, all_parameters, parameters_to_vary):
 
         elif 'Shape_key' in parameter:
             all_parameters[parameter] = rng.uniform(0, 1)
-
+        
+        elif 'Location_Size-Bendy' in parameter:
+            all_parameters[parameter] = rng.uniform(-0.1, 0.1)
+       
         elif 'Location' in parameter:
             all_parameters[parameter] = rng.uniform(-1.5, 1.5)
-
+        
+        elif 'Scale_Size-Bendy' in parameter:
+            all_parameters[parameter] = rng.uniform(0.9, 1.1)
+        
         elif 'Scale' in parameter:
             all_parameters[parameter] = rng.uniform(0.1, 1.7)
 
         elif 'Rotation' and 'W' in parameter:
-            theta = 60
+            if 'Size-Bendy' in parameter:
+                theta = 10
+            else:
+                theta = 60
 
             theta_x = np.deg2rad(rng.uniform(-theta, theta))
             theta_y = np.deg2rad(rng.uniform(-theta, theta))
@@ -138,6 +146,8 @@ def main(args):
 
     ppm_full = read_csv('resources/PPM_params_default_v1.csv', header=None, index_col=0).to_dict()[1]
     if PARAMETERS_TO_VARY.lower() == 'all':
+        ppm_parameters_to_vary = [item[0] for item in read_csv('resources/PPM_params_default_v1.csv', header=None).values]
+    elif PARAMETERS_TO_VARY.lower() == 'all_local':
         ppm_parameters_to_vary = [item[0] for item in read_csv('resources/PPM_params_all.csv', header=None).values]
     elif PARAMETERS_TO_VARY.lower() == 'location':
         ppm_parameters_to_vary = [item[0] for item in read_csv('resources/PPM_params_location.csv', header=None).values]
