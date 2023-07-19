@@ -11,7 +11,7 @@ from pandas import read_csv
 from src.dataset import Mesh2PPMDataset
 from src.losses import CombinedLoss
 from src.swin_transformer_v2 import SwinTransformerV2
-
+from earlystopping import EarlyStopping
 # set seed
 torch.manual_seed(0)
 torch.backends.cudnn.deterministic = True
@@ -37,6 +37,16 @@ def main(args):
     MODEL_PATH = args.model_path
     WAY_TO_COMBINE_LOSS = args.way_to_combine_loss
     ALPHA = args.alpha_GradNorm
+
+    #Early Stopping
+    val_loss_history = np.array([])
+    
+    EarlyStop = EarlyStopping(args.early_stop_method,
+                              args.early_stop_max_epochs,
+                              args.patience,
+                              args.min_slope,
+                              args.min_delta)
+        
 
     DEVICE = 'cuda' if torch.cuda.is_available() else 'mps' if torch.backends.mps.is_available() else 'cpu'
 
@@ -266,6 +276,12 @@ def main(args):
                     scale_val_loss_overall += scale_val_loss.item() if scale_val_loss is not torch.nan else 0
                     rotation_val_loss_overall += rotation_val_loss.item() if rotation_val_loss is not torch.nan else 0
                     val_loss_overall += val_loss.item()
+                
+                #Early Stopping
+                val_loss_history = np.append(val_loss_history, val_loss_overall)
+                if EarlyStop.active():
+                    if EarlyStop.evaluate(val_loss_history):
+                        break
 
         print(f'\tLoss: {loss_overall / len(train_loader)}' + \
             (f'\n\tVal Loss: {val_loss_overall / len(val_loader)}' if epoch % VAL_FREQ == 0 else ''))
@@ -357,6 +373,16 @@ if __name__ == '__main__':
     parser.add_argument('--model_path', type=str, required=False, help='Path to model to continue training')
     parser.add_argument('--way_to_combine_loss', type=str, default="sum", help='choose from: sum, sum_divided_by_max, sum_divided_by_max_geol_squared, sum_divided_by_goal, GradNorm')
     parser.add_argument("--alpha_GradNorm", type=float, default=1.5, help="asymmetry parameter used in GradNorm; higher alpha pushes weights further apart")
+
+
+    #Early Stopping
+    parser.add_argument("--early_stop_method", type=str, default="", help="Method based on which ealy stopping is evaluated (if not specified early stopping isn't active)")
+    parser.add_argument("--early_stop_max_epochs", type=int, default=500, help="Number of epochs")
+    parser.add_argument("--patience", type=int, default=4, help="Number of evaluations with no improvement after which training will be stopped")
+    parser.add_argument("--min_slope", type=float, default=0, help="Minimal slope to quailfiy as improvement")
+    parser.add_argument("--min_delta", type=float, default=-0.01, help="Minimal change in consecutive values to quailfiy as improvement")
+    #parser.add_argument("--", type=, default=, help="")
+
 
     args = parser.parse_args()
 
