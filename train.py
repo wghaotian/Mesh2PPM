@@ -200,7 +200,6 @@ def main(args):
             loss_overall += loss.item()
 
             optimizer.zero_grad()
-            print("that worked")
             loss.backward(retain_graph=True)
 
             if WAY_TO_COMBINE_LOSS == "GradNorm":
