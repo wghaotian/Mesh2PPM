@@ -231,7 +231,7 @@ def main(args):
 
                 # compute the GradNorm loss
                 constant_term = torch.tensor(mean_norm * (inverse_train_rate ** ALPHA), requires_grad=False)
-                grad_norm_loss = torch.sum(torch.abs(norms - constant_term))
+                grad_norm_loss = torch.sum(torch.abs(norms.cpu().numpy() - constant_term))
 
                 # compute the gradient for the weights
                 model.weights.grad = torch.autograd.grad(grad_norm_loss, model.weights)[0]
