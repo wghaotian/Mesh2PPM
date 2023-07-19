@@ -198,7 +198,7 @@ def main(args):
             task_loss = [location_loss, shape_keys_loss, scale_loss, rotation_loss]
             task_loss = torch.stack(task_loss)
             if epoch == 0:
-                initial_task_loss = task_loss.cpu().data.numpy()
+                initial_task_loss = task_loss.data.cpu().numpy()
 
             location_loss_overall += location_loss.item() if location_loss is not torch.nan else 0
             shape_keys_loss_overall += shape_keys_loss.item() if shape_keys_loss is not torch.nan else 0
@@ -207,6 +207,7 @@ def main(args):
             loss_overall += loss.item()
 
             optimizer.zero_grad()
+            print("that worked")
             loss.backward(retain_graph=True)
 
             if WAY_TO_COMBINE_LOSS == "GradNorm":
@@ -229,11 +230,12 @@ def main(args):
                 norms = torch.stack(norms)
 
                 # compute the inverse training rate
-                loss_ratio = task_loss.data.numpy() / initial_task_loss
+                loss_ratio = task_loss.data.cpu().numpy() / initial_task_loss
                 inverse_train_rate = loss_ratio / np.mean(loss_ratio)
 
                 # compute the mean norm
-                mean_norm = np.mean(norms.data.numpy())
+                mean_norm = np.mean(norms.data.cpu().numpy())
+
 
                 # compute the GradNorm loss
                 constant_term = torch.tensor(mean_norm * (inverse_train_rate ** ALPHA), requires_grad=False)
