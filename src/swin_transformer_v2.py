@@ -549,7 +549,7 @@ class SwinTransformerV2(nn.Module):
         self.num_features = int(embed_dim * 2 ** (self.num_layers - 1))
         self.mlp_ratio = mlp_ratio
         # assign the weights for each task
-        self.weights = torch.nn.Parameter(torch.ones(4).float())
+        self.weights = torch.nn.Parameter(torch.tensor([1,1,0.1,1]).float())
 
         # split image into non-overlapping patches
         self.patch_embed = PatchEmbed(

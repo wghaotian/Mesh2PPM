@@ -230,7 +230,9 @@ def main(args):
 
 
                 # compute the GradNorm loss
-                constant_term = torch.tensor(mean_norm * (inverse_train_rate ** ALPHA), requires_grad=False).cuda()
+                constant_term = torch.tensor(mean_norm * (inverse_train_rate ** ALPHA), requires_grad=False)
+                if torch.cuda.is_available():
+                    constant_term = constant_term.cuda()
                 grad_norm_loss = torch.sum(torch.abs(norms - constant_term))
 
                 # compute the gradient for the weights
