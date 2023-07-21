@@ -230,10 +230,9 @@ def main(args):
 
 
                 # compute the GradNorm loss
-                constant_term = torch.tensor(mean_norm * (inverse_train_rate ** ALPHA), requires_grad=False).cpu()
-                print("that worked")
-                #if torch.cuda.is_available():
-                    #constant_term = constant_term.cuda()
+                constant_term = torch.tensor(mean_norm * (inverse_train_rate ** ALPHA), requires_grad=False)
+                if torch.cuda.is_available():
+                    constant_term = constant_term.cuda()
                 grad_norm_loss = torch.sum(torch.abs(norms - constant_term))
 
                 # compute the gradient for the weights
@@ -265,6 +264,11 @@ def main(args):
         print(f'\tLoss: {loss_overall / len(train_loader)}' + \
             (f'\n\tVal Loss: {val_loss_overall / len(val_loader)}' if epoch % VAL_FREQ == 0 else ''))
 
+        if WAY_TO_COMBINE_LOSS == "GradNorm":
+            weights_correct_tensorboard = model.weights
+        else:
+            weights_correct_tensorboard = [1,1,1,1]
+
         if epoch % VAL_FREQ == 0:
             writer.add_scalars('Loss', {
                 'train': loss_overall / len(train_loader),
@@ -272,23 +276,23 @@ def main(args):
             }, epoch)
             if 'location' in PARAMETERS_TO_ESTIMATE.lower() or PARAMETERS_TO_ESTIMATE == 'all':
                 writer.add_scalars('Location Loss', {
-                    'train': location_loss_overall / len(train_loader),
-                    'val': location_val_loss_overall / len(val_loader),
+                    'train': (1/weights_correct_tensorboard[0])*location_loss_overall / len(train_loader),
+                    'val': (1/weights_correct_tensorboard[0])*location_val_loss_overall / len(val_loader),
                 }, epoch)
             if 'shape_keys' in PARAMETERS_TO_ESTIMATE.lower() or PARAMETERS_TO_ESTIMATE == 'all':
                 writer.add_scalars('Shape Keys Loss', {
-                    'train': shape_keys_loss_overall / len(train_loader),
-                    'val': shape_keys_val_loss_overall / len(val_loader),
+                    'train': (1/weights_correct_tensorboard[1])*shape_keys_loss_overall / len(train_loader),
+                    'val': (1/weights_correct_tensorboard[1])*shape_keys_val_loss_overall / len(val_loader),
                 }, epoch)
             if 'scale' in PARAMETERS_TO_ESTIMATE.lower() or PARAMETERS_TO_ESTIMATE == 'all':
                 writer.add_scalars('Scale Loss', {
-                    'train': scale_loss_overall / len(train_loader),
-                    'val': scale_val_loss_overall / len(val_loader),
+                    'train': (1/weights_correct_tensorboard[2])*scale_loss_overall / len(train_loader),
+                    'val': (1/weights_correct_tensorboard[2])*scale_val_loss_overall / len(val_loader),
                 }, epoch)
             if 'rotation' in PARAMETERS_TO_ESTIMATE.lower() or PARAMETERS_TO_ESTIMATE == 'all':
                 writer.add_scalars('Rotation Loss', {
-                    'train': rotation_loss_overall / len(train_loader),
-                    'val': rotation_val_loss_overall / len(val_loader),
+                    'train': (1/weights_correct_tensorboard[3])*rotation_loss_overall / len(train_loader),
+                    'val': (1/weights_correct_tensorboard[3])*rotation_val_loss_overall / len(val_loader),
                 }, epoch)
 
         else:
@@ -297,19 +301,19 @@ def main(args):
             }, epoch)
             if 'location' in PARAMETERS_TO_ESTIMATE.lower() or PARAMETERS_TO_ESTIMATE == 'all':
                 writer.add_scalars('Location Loss', {
-                    'train': location_loss_overall / len(train_loader),
+                    'train': (1/weights_correct_tensorboard[0])*location_loss_overall / len(train_loader),
                 }, epoch)
             if 'shape_keys' in PARAMETERS_TO_ESTIMATE.lower() or PARAMETERS_TO_ESTIMATE == 'all':
                 writer.add_scalars('Shape Keys Loss', {
-                    'train': shape_keys_loss_overall / len(train_loader),
+                    'train': (1/weights_correct_tensorboard[1])*shape_keys_loss_overall / len(train_loader),
                 }, epoch)
             if 'scale' in PARAMETERS_TO_ESTIMATE.lower() or PARAMETERS_TO_ESTIMATE == 'all':
                 writer.add_scalars('Scale Loss', {
-                    'train': scale_loss_overall / len(train_loader),
+                    'train': (1/weights_correct_tensorboard[2])*scale_loss_overall / len(train_loader),
                 }, epoch)
             if 'rotation' in PARAMETERS_TO_ESTIMATE.lower() or PARAMETERS_TO_ESTIMATE == 'all':
                 writer.add_scalars('Rotation Loss', {
-                    'train': rotation_loss_overall / len(train_loader),
+                    'train': (1/weights_correct_tensorboard[3])*rotation_loss_overall / len(train_loader),
                 }, epoch)
 
         # learned weights from GradNorm
