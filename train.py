@@ -165,7 +165,7 @@ def main(args):
     print(f"\tway to combine loss is {WAY_TO_COMBINE_LOSS}")
     if WAY_TO_COMBINE_LOSS == "GradNorm":
         print(f"\talpha for GradNorm is {ALPHA}")
-          
+
 
     while epoch < EPOCHS:
         print(f'Epoch: {epoch}')
@@ -235,8 +235,7 @@ def main(args):
 
                 # compute the GradNorm loss
                 constant_term = torch.tensor(mean_norm * (inverse_train_rate ** ALPHA), requires_grad=False)
-                if torch.cuda.is_available():
-                    constant_term = constant_term.cuda()
+                constant_term = constant_term.to(DEVICE)
                 grad_norm_loss = torch.sum(torch.abs(norms - constant_term))
 
                 # compute the gradient for the weights
