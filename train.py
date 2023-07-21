@@ -162,6 +162,10 @@ def main(args):
     print(f'\tresults will be logged in: {LOGGER_PATH}')
     print(f'\tthe model has {sum([np.prod(p.size()) for p in filter(lambda p: p.requires_grad, model.parameters())])/1000000:1.4f} M parameters')
     print(f'\tthe model has {model.flops()/1000000000:1.4f} GFLOPs')
+    print(f"\tway to combine loss is {WAY_TO_COMBINE_LOSS}")
+    if WAY_TO_COMBINE_LOSS == "GradNorm":
+        print(f"\talpha for GradNorm is {ALPHA}")
+          
 
     while epoch < EPOCHS:
         print(f'Epoch: {epoch}')
