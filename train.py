@@ -11,7 +11,7 @@ from pandas import read_csv
 from src.dataset import Mesh2PPMDataset
 from src.losses import CombinedLoss
 from src.swin_transformer_v2 import SwinTransformerV2
-from earlystopping import EarlyStopping
+from src.earlystopping import EarlyStopping
 # set seed
 torch.manual_seed(0)
 torch.backends.cudnn.deterministic = True
