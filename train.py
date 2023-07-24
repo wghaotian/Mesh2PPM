@@ -13,6 +13,8 @@ from src.dataset import Mesh2PPMDataset
 from src.losses import CombinedLoss, LocationLoss, ShapeKeysLoss, ScaleLoss, GeodesicLoss6D
 from src.swin_transformer_v2 import SwinTransformerV2
 from src.earlystopping import EarlyStopping
+from src.ppm_helpers import get_first_ppm_render_from_batch
+
 # set seed
 torch.manual_seed(0)
 torch.backends.cudnn.deterministic = True
@@ -215,7 +217,7 @@ def main(args):
         val_loss_overall = 0
 
 
-        for batch in train_loader:
+        for batch_idx, batch in enumerate(train_loader):
             data = batch['input'].to(DEVICE)
 
             target = batch['parameters_target'].to(DEVICE)
@@ -288,6 +290,19 @@ def main(args):
                     loss.backward()
                     optimizer.step()
 
+            if batch_idx == 0:
+                ppm_img = get_first_ppm_render_from_batch(prediction.clone().detach().cpu(),
+                    target.clone().detach().cpu(),
+                    ppm_params_location=ppm_params_location if PARAMETERS_TO_ESTIMATE in ['all', 'all_local', 'location'] else None,
+                    ppm_params_rotation=ppm_params_rotation if PARAMETERS_TO_ESTIMATE in ['all', 'all_local', 'rotation'] else None,
+                    ppm_params_scale=ppm_params_scale if PARAMETERS_TO_ESTIMATE in ['all', 'all_local', 'scale'] else None,
+                    ppm_params_shape_keys=ppm_params_shape_keys if PARAMETERS_TO_ESTIMATE in ['all', 'all_local', 'shape_keys'] else None,
+                    ppm_params_labels_full=ppm_full,
+                )
+
+                writer.add_image('Train/PPM', ppm_img, epoch, dataformats='HW')
+                writer.add_image('Train/PPM_target', data[batch_idx,12], epoch, dataformats='HW')
+
 
         if PARAMETERS_TO_ESTIMATE in ['all', 'all_local']:
             # renormalize
@@ -297,7 +312,7 @@ def main(args):
         if epoch % VAL_FREQ == 0:
             model.eval()
             with torch.no_grad():
-                for batch in val_loader:
+                for batch_idx, batch in enumerate(val_loader):
                     data = batch['input'].to(DEVICE)
 
                     target = batch['parameters_target'].to(DEVICE)
@@ -314,6 +329,19 @@ def main(args):
                     else:
                         val_loss = loss_fn(target, prediction)
                         val_loss_overall += val_loss.item()
+
+                    if batch_idx == 0:
+                        ppm_img = get_first_ppm_render_from_batch(prediction.clone().detach().cpu(),
+                            target.clone().detach().cpu(),
+                            ppm_params_location=ppm_params_location if PARAMETERS_TO_ESTIMATE in ['all', 'all_local', 'location'] else None,
+                            ppm_params_rotation=ppm_params_rotation if PARAMETERS_TO_ESTIMATE in ['all', 'all_local', 'rotation'] else None,
+                            ppm_params_scale=ppm_params_scale if PARAMETERS_TO_ESTIMATE in ['all', 'all_local', 'scale'] else None,
+                            ppm_params_shape_keys=ppm_params_shape_keys if PARAMETERS_TO_ESTIMATE in ['all', 'all_local', 'shape_keys'] else None,
+                            ppm_params_labels_full=ppm_full,
+                        )
+
+                        writer.add_image('Val/PPM', ppm_img, epoch, dataformats='HW')
+                        writer.add_image('Val/PPM_target', data[batch_idx,12], epoch, dataformats='HW')
 
                 
                 #Early Stopping

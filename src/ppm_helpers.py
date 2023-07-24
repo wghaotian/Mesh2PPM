@@ -23,7 +23,7 @@ def map_output_to_ppm_dict(
     len_location_parameters = len(ppm_params_location_index) if ppm_params_location_index is not None else 0
 
     # init prediction export with copy of ground truth
-    predicition_export = np.array(ground_truth)
+    predicition_export = np.array(list(PPM().get_parameter_dict().values()), dtype=np.float32)
     
     if len_location_parameters > 0:
         predicition_export[ppm_params_location_index] = prediction[...,:len_location_parameters]
@@ -95,8 +95,5 @@ def get_first_ppm_render_from_batch(
     ppm.render(resolution=256, filepath=tempdir, filename='img', depth=False)
     ppm_img = cv2.imread(tempdir+'/img.png', 0)
     
-    ppm_target = PPM(from_dict=dict(zip(ppm_params_labels_full, np.array(ground_truth[0]))))
-    ppm_target.render(resolution=256, filepath=tempdir, filename='img_target', depth=False)
-    ppm_target_img = cv2.imread(tempdir+'/img_target.png', 0)
 
-    return ppm_img, ppm_target_img
+    return ppm_img
