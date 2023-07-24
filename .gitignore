@@ -166,3 +166,5 @@ models
 logs/
 dataset/
 dataset_all/
+dataset_location/
+dataset_rotation/

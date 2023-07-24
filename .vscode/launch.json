@@ -13,9 +13,9 @@
             "justMyCode": true,
             "args": [
                 "--train_data",
-                "dataset_all/train",
+                "dataset_rotation/train",
                 "--val_data",
-                "dataset_all/val",
+                "dataset_rotation/val",
                 "--logdir",
                 "logs",
                 "--parameters_to_estimate",
@@ -23,9 +23,7 @@
                 "--batch_size",
                 "8",
                 "--parameters_to_estimate",
-                "all",
-                // "--model_path",
-                // "logs/model_3.pth",
+                "rotation",
             ]
         },
         {
@@ -37,11 +35,13 @@
             "justMyCode": true,
             "args": [
                 "--dataset",
-                "dataset_all/test",
+                "dataset_rotation/test",
                 "--model",
                 "logs/model_3.pth",
                 "--validation_export_path",
-                "logs/"]
+                "logs/",
+                "--parameters_to_estimate",
+                "rotation",]
         },
         {
             "name": "Python: Create Dataset",
@@ -52,7 +52,7 @@
             "justMyCode": true,
             "args": [
                 "--output_path",
-                "dataset_all/",
+                "dataset_location/",
                 "--num_train",
                 "10",
                 "--num_test",
@@ -60,7 +60,7 @@
                 "--num_val",
                 "1",
                 "--parameters_to_vary",
-                "all",]
+                "location",]
         },
     ]
 }
