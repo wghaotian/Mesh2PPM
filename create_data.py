@@ -48,20 +48,20 @@ def create_parameter_csv(path, ppm_id, all_parameters, parameters_to_vary):
         elif 'Shape_key' in parameter:
             all_parameters[parameter] = rng.uniform(0, 1)
         
-        elif 'Location_Size-Bendy' in parameter:
+        elif 'Location_Parent-Bendy' in parameter:
             all_parameters[parameter] = rng.uniform(-0.1, 0.1)
        
         elif 'Location' in parameter:
             all_parameters[parameter] = rng.uniform(-1.5, 1.5)
         
-        elif 'Scale_Size-Bendy' in parameter:
+        elif 'Scale_Parent-Bendy' in parameter:
             all_parameters[parameter] = rng.uniform(0.9, 1.1)
         
         elif 'Scale' in parameter:
             all_parameters[parameter] = rng.uniform(0.1, 1.7)
 
         elif 'Rotation' and 'W' in parameter:
-            if 'Size-Bendy' in parameter:
+            if 'Parent-Bendy' in parameter:
                 theta = 10
             else:
                 theta = 60
