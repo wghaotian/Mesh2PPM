@@ -95,7 +95,7 @@ class CombinedLoss(torch.nn.Module):
             # divided by max given from data generation. Update value if you change the data generation scale!
             weights = [1 / 9, 1, 1 / (1.6**2), 1/np.pi]  # [location,  shape key, scale, rotation]
 
-        if self.way_to_combine == "sum_divided_by_max_geol_squared":
+        elif self.way_to_combine == "sum_divided_by_max_geol_squared":
             # divided by max given from data generation. Update value if you change the data generation scale!
             # rotation loss is squared to match the distribution of mse.
             weights = [1 / 9, 1, 1 / (1.6**2), 1/(np.pi**2)]  # [location,  shape key, scale, rotation]
