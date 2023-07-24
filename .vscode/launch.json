@@ -24,6 +24,8 @@
                 "8",
                 "--parameters_to_estimate",
                 "rotation",
+                "--optimizer",
+                "SAM",
             ]
         },
         {

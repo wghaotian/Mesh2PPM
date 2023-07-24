@@ -8,7 +8,7 @@ class GeodesicLoss6D(torch.nn.Module):
         super().__init__()
         self.eps = eps
 
-    def forward(self, prediction, target):
+    def forward(self, target, prediction):
         prediction = compute_rotation_matrix_from_ortho6d(prediction.view(prediction.shape[0], -1, 6))
         with torch.no_grad():
             target = get_rotation_matrix_from_quaternion(target.view(target.shape[0], -1, 4))
@@ -25,11 +25,11 @@ class ScaleLoss(torch.nn.Module):
         super().__init__()
         self.loss = torch.nn.MSELoss()
 
-    def forward(self, prediction, target):
+    def forward(self, target, prediction):
         # prediction = (prediction - torch.mean(prediction)) / torch.std(prediction)
         # target = (target - torch.mean(target)) / torch.std(target)
 
-        return self.loss(prediction, target)
+        return self.loss(target, prediction)
 
 
 class ShapeKeysLoss(torch.nn.Module):
@@ -37,11 +37,11 @@ class ShapeKeysLoss(torch.nn.Module):
         super().__init__()
         self.loss = torch.nn.MSELoss()
 
-    def forward(self, prediction, target):
+    def forward(self, target, prediction):
         # prediction = (prediction - torch.mean(prediction)) / torch.std(prediction)
         # target = (target - torch.mean(target)) / torch.std(target)
 
-        return self.loss(prediction, target)
+        return self.loss(target, prediction)
 
 
 class LocationLoss(torch.nn.Module):
@@ -49,11 +49,11 @@ class LocationLoss(torch.nn.Module):
         super().__init__()
         self.loss = torch.nn.MSELoss()
 
-    def forward(self, prediction, target):
+    def forward(self, target, prediction):
         # prediction = (prediction - torch.mean(prediction)) / torch.std(prediction)
         # target = (target - torch.mean(target)) / torch.std(target)
 
-        return self.loss(prediction, target)
+        return self.loss(target, prediction)
 
 
 class CombinedLoss(torch.nn.Module):
@@ -88,7 +88,7 @@ class CombinedLoss(torch.nn.Module):
         self.shape_keys_loss = ShapeKeysLoss()
         self.scale_loss = ScaleLoss()
 
-    def forward(self, prediction, target, weights):
+    def forward(self, target, prediction, weights):
 
         loss = 0
         if self.way_to_combine == "sum_divided_by_max":
@@ -117,7 +117,7 @@ class CombinedLoss(torch.nn.Module):
         if len(self.location_parameters_index) > 0:
             location_prediction = prediction[:, :len(self.location_parameters_index)]
             location_target = target[:, self.location_parameters_index]
-            location_loss = weights[0] * self.location_loss(location_prediction, location_target)
+            location_loss = weights[0] * self.location_loss(location_target, location_prediction)
 
             loss += location_loss
         else:
@@ -128,7 +128,7 @@ class CombinedLoss(torch.nn.Module):
                                     len(self.location_parameters_index):len(self.location_parameters_index) + len(
                                         self.shape_keys_parameters_index)]
             shape_keys_target = target[:, self.shape_keys_parameters_index]
-            shape_keys_loss = weights[1] * self.shape_keys_loss(shape_keys_prediction, shape_keys_target)
+            shape_keys_loss = weights[1] * self.shape_keys_loss(shape_keys_target, shape_keys_prediction)
 
             loss += shape_keys_loss
         else:
@@ -140,7 +140,7 @@ class CombinedLoss(torch.nn.Module):
                                    self.location_parameters_index) + len(self.shape_keys_parameters_index) + len(
                                    self.scale_parameters_index)]
             scale_target = target[:, self.scale_parameters_index]
-            scale_loss = weights[2] * self.scale_loss(scale_prediction, scale_target)
+            scale_loss = weights[2] * self.scale_loss(scale_target, scale_prediction)
 
             loss += scale_loss
         else:
@@ -155,7 +155,7 @@ class CombinedLoss(torch.nn.Module):
             if self.way_to_combine == "sum_divided_by_max_geol_squared":
                 rotation_loss = weights[3] * ((self.rotation_loss(rotation_prediction, rotation_target))**2)
             else:
-                rotation_loss = weights[3] * (self.rotation_loss(rotation_prediction, rotation_target))
+                rotation_loss = weights[3] * (self.rotation_loss(rotation_target, rotation_prediction))
 
             loss += rotation_loss
         else:

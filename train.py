@@ -8,6 +8,7 @@ import numpy as np
 from torch.utils.tensorboard import SummaryWriter
 from ppm import PPM
 
+from src.sam import SAM
 from src.dataset import Mesh2PPMDataset
 from src.losses import CombinedLoss, LocationLoss, ShapeKeysLoss, ScaleLoss, GeodesicLoss6D
 from src.swin_transformer_v2 import SwinTransformerV2
@@ -37,6 +38,7 @@ def main(args):
     MODEL_PATH = args.model_path
     WAY_TO_COMBINE_LOSS = args.way_to_combine_loss
     ALPHA = args.alpha_GradNorm
+    OPTIMIZER = args.optimizer.lower()
 
     #Early Stopping
     val_loss_history = np.array([])
@@ -143,14 +145,20 @@ def main(args):
         loss_fn = ShapeKeysLoss()
     
     # MARK: - Optimizer
-    optimizer = torch.optim.AdamW(model.parameters(),
-                                  lr=LEARNING_RATE,
-                                  weight_decay=WEIGHT_DECAY,
-                                  amsgrad=True)
+    if OPTIMIZER == 'adamw':
+        optimizer = torch.optim.AdamW(model.parameters(),
+                                    lr=LEARNING_RATE,
+                                    weight_decay=WEIGHT_DECAY,
+                                    amsgrad=True)
 
-    if MODEL_PATH is not None:
-        optimizer.load_state_dict(torch.load(MODEL_PATH, map_location=torch.device(DEVICE))['optimizer_state_dict'])
+        if MODEL_PATH is not None:
+            optimizer.load_state_dict(torch.load(MODEL_PATH, map_location=torch.device(DEVICE))['optimizer_state_dict'])
+    elif OPTIMIZER == 'sam' and PARAMETERS_TO_ESTIMATE not in ['all', 'all_local']:
+        base_optimizer = torch.optim.SGD
+        optimizer = SAM(model.parameters(), base_optimizer, lr=LEARNING_RATE, momentum=0.9)
 
+        if MODEL_PATH is not None:
+            assert False, "SAM not implemented for loading model"
     # MARK: - Scheduler
     if SCHEDULER is None:
         scheduler = None
@@ -214,7 +222,7 @@ def main(args):
             prediction = model(data)
 
             if PARAMETERS_TO_ESTIMATE in ['all', 'all_local']:
-                loss, location_loss, shape_keys_loss, scale_loss, rotation_loss = loss_fn(prediction, target, model.weights)
+                loss, location_loss, shape_keys_loss, scale_loss, rotation_loss = loss_fn(target, prediction, model.weights)
 
                 task_loss = [location_loss, shape_keys_loss, scale_loss, rotation_loss]
                 task_loss = torch.stack(task_loss)
@@ -265,15 +273,21 @@ def main(args):
                     # compute the gradient for the weights
                     model.weights.grad = torch.autograd.grad(grad_norm_loss, model.weights)[0]
                 
+                optimizer.step()
+
             else:
-                loss = loss_fn(prediction, target)
+                loss = loss_fn(target, prediction)
                 loss_overall += loss.item()
+                if OPTIMIZER == 'sam':
+                    loss.backward()
+                    optimizer.first_step(zero_grad=True)
+                    loss_fn(target, model(data)).backward()
+                    optimizer.second_step(zero_grad=True)
+                else:
+                    optimizer.zero_grad()
+                    loss.backward()
+                    optimizer.step()
 
-                optimizer.zero_grad()
-                loss.backward()
-                    
-
-            optimizer.step()
 
         if PARAMETERS_TO_ESTIMATE in ['all', 'all_local']:
             # renormalize
@@ -290,7 +304,7 @@ def main(args):
                     prediction = model(data)
 
                     if PARAMETERS_TO_ESTIMATE in ['all', 'all_local']:
-                        val_loss, location_val_loss, shape_keys_val_loss, scale_val_loss, rotation_val_loss = loss_fn(prediction, target, model.weights)
+                        val_loss, location_val_loss, shape_keys_val_loss, scale_val_loss, rotation_val_loss = loss_fn(target, prediction, model.weights)
 
                         location_val_loss_overall += location_val_loss.item() if location_val_loss is not torch.nan else 0
                         shape_keys_val_loss_overall += shape_keys_val_loss.item() if shape_keys_val_loss is not torch.nan else 0
@@ -298,7 +312,7 @@ def main(args):
                         rotation_val_loss_overall += rotation_val_loss.item() if rotation_val_loss is not torch.nan else 0
                         val_loss_overall += val_loss.item()
                     else:
-                        val_loss = loss_fn(prediction, target)
+                        val_loss = loss_fn(target, prediction)
                         val_loss_overall += val_loss.item()
 
                 
@@ -378,7 +392,7 @@ def main(args):
         torch.save({
             'epoch': epoch,
             'model_state_dict': model.state_dict(),
-            'optimizer_state_dict': optimizer.state_dict(),
+            'optimizer_state_dict': optimizer.state_dict() if OPTIMIZER == 'adamw' else None,
             'scheduler_state_dict': scheduler.state_dict() if scheduler is not None else None,
             'loss': loss_overall / len(train_loader),
             'val_loss': val_loss_overall / len(val_loader) if epoch % VAL_FREQ == 0 else None,
@@ -403,6 +417,7 @@ if __name__ == '__main__':
     parser.add_argument('--model_path', type=str, required=False, help='Path to model to continue training')
     parser.add_argument('--way_to_combine_loss', type=str, default="sum", help='choose from: sum, sum_divided_by_max, sum_divided_by_max_geol_squared, sum_divided_by_goal, GradNorm')
     parser.add_argument("--alpha_GradNorm", type=float, default=1.5, help="asymmetry parameter used in GradNorm; higher alpha pushes weights further apart")
+    parser.add_argument("--optimizer", type=str, default='ADAMW', help="whether to use ADAMW or SAM")
 
 
     #Early Stopping
