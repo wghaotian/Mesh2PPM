@@ -3,8 +3,6 @@ import os
 import random
 import argparse
 import numpy as np
-import pandas as pd
-from pandas import read_csv
 from ppm import PPM
 import uuid
 from pyquaternion import Quaternion
@@ -144,36 +142,38 @@ def main(args):
             os.makedirs(VAL_DATA_PATH + '/images')
             os.makedirs(VAL_DATA_PATH + '/depth')
 
-    ppm_full = read_csv('resources/PPM_params_default_v1.csv', header=None, index_col=0).to_dict()[1]
+    ppm_full = list(PPM().get_parameter_dict().keys())
     if PARAMETERS_TO_VARY.lower() == 'all':
-        ppm_parameters_to_vary = [item[0] for item in read_csv('resources/PPM_params_default_v1.csv', header=None).values]
+        ppm_parameters_to_vary = [item for item in ppm_full]
     elif PARAMETERS_TO_VARY.lower() == 'all_local':
-        ppm_parameters_to_vary = [item[0] for item in read_csv('resources/PPM_params_all.csv', header=None).values]
+        ppm_parameters_to_vary = [item for item in ppm_full if 'Parent' not in item]
     elif PARAMETERS_TO_VARY.lower() == 'location':
-        ppm_parameters_to_vary = [item[0] for item in read_csv('resources/PPM_params_location.csv', header=None).values]
+        ppm_parameters_to_vary = [item for item in ppm_full if 'Location' in item and 'Parent' not in item]
     elif PARAMETERS_TO_VARY.lower() == 'rotation':
-        ppm_parameters_to_vary = [item[0] for item in read_csv('resources/PPM_params_rotation.csv', header=None).values]
+        ppm_parameters_to_vary = [item for item in ppm_full if 'Rotation' in item and 'Parent' not in item]
     elif PARAMETERS_TO_VARY.lower() == 'scale':
-        ppm_parameters_to_vary = [item[0] for item in read_csv('resources/PPM_params_scale.csv', header=None).values]
+        ppm_parameters_to_vary = [item for item in ppm_full if 'Scale' in item and 'Parent' not in item]
     elif PARAMETERS_TO_VARY.lower() == 'shape_keys':
-        ppm_parameters_to_vary = [item[0] for item in read_csv('resources/PPM_params_shape_keys.csv', header=None).values]
+        ppm_parameters_to_vary = [item for item in ppm_full if 'Shape_key' in item]
     else:
         raise Exception('Invalid parameter type. Must be one of: all, location, rotation, scale, shape_keys')
+
+    ppm_defualt = PPM().get_parameter_dict()
 
     print('Generating data...')
     for _ in range(NUM_TRAIN):
         unique_id = uuid.uuid4()
-        create_parameter_csv(TRAIN_DATA_PATH, unique_id, ppm_full, ppm_parameters_to_vary)
+        create_parameter_csv(TRAIN_DATA_PATH, unique_id, ppm_defualt, ppm_parameters_to_vary)
 
     if NUM_TEST:
         for _ in range(NUM_TEST):
             unique_id = uuid.uuid4()
-            create_parameter_csv(TEST_DATA_PATH, unique_id, ppm_full, ppm_parameters_to_vary)
+            create_parameter_csv(TEST_DATA_PATH, unique_id, ppm_defualt, ppm_parameters_to_vary)
     
     if NUM_VAL:
         for _ in range(NUM_VAL):
             unique_id = uuid.uuid4()
-            create_parameter_csv(VAL_DATA_PATH, unique_id, ppm_full, ppm_parameters_to_vary)
+            create_parameter_csv(VAL_DATA_PATH, unique_id, ppm_defualt, ppm_parameters_to_vary)
 
     print('Exporting data...')
     for ppm_id in tqdm(os.listdir(TRAIN_DATA_PATH + '/parameters')):
