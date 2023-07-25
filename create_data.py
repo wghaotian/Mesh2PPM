@@ -108,7 +108,7 @@ def export_ppm(path, ppm_id, camera_jitter=False):
             filename=f'{i}',
             depth=True,
             cam_loc_ref=camera_position_reference,
-            depth_farthest=,)
+            depth_farthest=0,)
         os.rename(path+f'/images/{ppm_id}/{i}.exr', path+f'/depth/{ppm_id}/{i}.exr')
 
 
