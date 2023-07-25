@@ -1,4 +1,3 @@
-import sys
 import os
 import random
 import argparse
@@ -16,7 +15,7 @@ from numpy.random import default_rng
 
 def get_camera_postion(camera_jitter=False):
 
-    radius = 145 * np.ones(25) if not camera_jitter else 145 + np.random.uniform(-20, 20, 25)
+    radius = 180 * np.ones(25) if not camera_jitter else 180 + np.random.uniform(-20, 20, 25)
     phi    = np.linspace(np.deg2rad(315),np.deg2rad(225),5)  + (np.random.uniform(-np.deg2rad(15), np.deg2rad(15), 5) if camera_jitter else 0)
     theta  = np.linspace(np.deg2rad(50),np.deg2rad(-50),5)   + (np.random.uniform(-np.deg2rad(15), np.deg2rad(15), 5) if camera_jitter else 0)
     
@@ -28,7 +27,7 @@ def get_camera_postion(camera_jitter=False):
         theta_m[:,0] * np.cos(theta_m[:,2]) * np.sin(theta_m[:,1]), \
         theta_m[:,0] * np.sin(theta_m[:,2])
     loc_cam = np.array([x, -y, z])
-    loc_cam_ref = np.array([0., 72., 0.])
+    loc_cam_ref = np.array([0., 0., 0.])
 
     return loc_cam + loc_cam_ref[:,np.newaxis], loc_cam_ref
 
@@ -102,7 +101,14 @@ def export_ppm(path, ppm_id, camera_jitter=False):
     os.mkdir(path+f'/depth/{ppm_id}')
 
     for i in range(camera_postions.shape[1]):
-        p.render(resolution=256, cam_loc=camera_postions[:,i], filepath=path+f'/images/{ppm_id}', filename=f'{i}', depth=True, cam_loc_ref=camera_position_reference)
+        p.render(
+            resolution=256,
+            cam_loc=camera_postions[:,i],
+            filepath=path+f'/images/{ppm_id}',
+            filename=f'{i}',
+            depth=True,
+            cam_loc_ref=camera_position_reference,
+            depth_farthest=,)
         os.rename(path+f'/images/{ppm_id}/{i}.exr', path+f'/depth/{ppm_id}/{i}.exr')
 
 

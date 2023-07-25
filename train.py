@@ -155,12 +155,13 @@ def main(args):
 
         if MODEL_PATH is not None:
             optimizer.load_state_dict(torch.load(MODEL_PATH, map_location=torch.device(DEVICE))['optimizer_state_dict'])
+    
     elif OPTIMIZER == 'sam' and PARAMETERS_TO_ESTIMATE not in ['all', 'all_local']:
         base_optimizer = torch.optim.SGD
         optimizer = SAM(model.parameters(), base_optimizer, lr=LEARNING_RATE, momentum=0.9)
 
         if MODEL_PATH is not None:
-            assert False, "SAM not implemented for loading model"
+            optimizer.load_state_dict(torch.load(MODEL_PATH, map_location=torch.device(DEVICE))['optimizer_state_dict'])
     # MARK: - Scheduler
     if SCHEDULER is None:
         scheduler = None
