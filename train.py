@@ -42,6 +42,9 @@ def main(args):
     ALPHA = args.alpha_GradNorm
     OPTIMIZER = args.optimizer.lower()
 
+    if WAY_TO_COMBINE_LOSS == "GradNorm" and OPTIMIZER == "sam":
+        raise ValueError("GradNorm and SAM do not work together")
+
     #Early Stopping
     val_loss_history = np.array([])
     
