@@ -16,7 +16,7 @@ from numpy.random import default_rng
 def get_camera_postion(camera_jitter=False):
 
     radius = 180 * np.ones(25) if not camera_jitter else 180 + np.random.uniform(-20, 20, 25)
-    phi    = np.linspace(np.deg2rad(315),np.deg2rad(225),5)  + (np.random.uniform(-np.deg2rad(15), np.deg2rad(15), 5) if camera_jitter else 0)
+    phi    = np.linspace(np.deg2rad(45),np.deg2rad(135),5)  + (np.random.uniform(-np.deg2rad(15), np.deg2rad(15), 5) if camera_jitter else 0)
     theta  = np.linspace(np.deg2rad(50),np.deg2rad(-50),5)   + (np.random.uniform(-np.deg2rad(15), np.deg2rad(15), 5) if camera_jitter else 0)
     
     phi_theta = np.array(np.meshgrid(phi, theta)).T.reshape(-1,2)
@@ -26,7 +26,7 @@ def get_camera_postion(camera_jitter=False):
     x, y, z = theta_m[:,0] * np.cos(theta_m[:,2]) * np.cos(theta_m[:,1]), \
         theta_m[:,0] * np.cos(theta_m[:,2]) * np.sin(theta_m[:,1]), \
         theta_m[:,0] * np.sin(theta_m[:,2])
-    loc_cam = np.array([x, -y, z])
+    loc_cam = np.array([x, y, z])
     loc_cam_ref = np.array([0., 0., 0.])
 
     return loc_cam + loc_cam_ref[:,np.newaxis], loc_cam_ref
