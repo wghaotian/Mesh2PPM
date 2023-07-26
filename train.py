@@ -156,7 +156,7 @@ def main(args):
         if MODEL_PATH is not None:
             optimizer.load_state_dict(torch.load(MODEL_PATH, map_location=torch.device(DEVICE))['optimizer_state_dict'])
     
-    elif OPTIMIZER == 'sam' and PARAMETERS_TO_ESTIMATE not in ['all', 'all_local']:
+    elif OPTIMIZER == 'sam':
         base_optimizer = torch.optim.SGD
         optimizer = SAM(model.parameters(), base_optimizer, lr=LEARNING_RATE, momentum=0.9)
 
@@ -238,7 +238,8 @@ def main(args):
                 rotation_loss_overall += rotation_loss.item() if rotation_loss is not torch.nan else 0
                 loss_overall += loss.item()
 
-                optimizer.zero_grad()
+                if not OPTIMIZER == 'sam':
+                    optimizer.zero_grad()
                 loss.backward(retain_graph=True)
 
                 if WAY_TO_COMBINE_LOSS == "GradNorm":
@@ -275,8 +276,14 @@ def main(args):
 
                     # compute the gradient for the weights
                     model.weights.grad = torch.autograd.grad(grad_norm_loss, model.weights)[0]
-                
-                optimizer.step()
+
+                if OPTIMIZER == 'sam':
+                    optimizer.first_step(zero_grad=True)
+                    loss_fn(target, model(data), model.weights)[0].backward()
+                    optimizer.second_step(zero_grad=True)
+                else:
+                    optimizer.step()
+
 
             else:
                 loss = loss_fn(target, prediction)
@@ -446,7 +453,7 @@ if __name__ == '__main__':
     parser.add_argument('--model_path', type=str, required=False, help='Path to model to continue training')
     parser.add_argument('--way_to_combine_loss', type=str, default="sum", help='choose from: sum, sum_divided_by_max, sum_divided_by_max_geol_squared, sum_divided_by_goal, GradNorm')
     parser.add_argument("--alpha_GradNorm", type=float, default=1.5, help="asymmetry parameter used in GradNorm; higher alpha pushes weights further apart")
-    parser.add_argument("--optimizer", type=str, default='ADAMW', help="whether to use ADAMW or SAM")
+    parser.add_argument("--optimizer", type=str, default='ADAMW', help="whether to use ADAMW or sam")
 
 
     #Early Stopping
