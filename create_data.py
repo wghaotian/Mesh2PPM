@@ -14,8 +14,9 @@ np.random.seed(0)
 from numpy.random import default_rng
 
 def get_camera_postion(camera_jitter=False):
+    # TODO handle case if global parameters are changed
 
-    radius = 180 * np.ones(25) if not camera_jitter else 180 + np.random.uniform(-20, 20, 25)
+    radius = 0.180 * np.ones(25) if not camera_jitter else 0.180 + np.random.uniform(-0.020, 0.020, 25)
     phi    = np.linspace(np.deg2rad(45),np.deg2rad(135),5)  + (np.random.uniform(-np.deg2rad(15), np.deg2rad(15), 5) if camera_jitter else 0)
     theta  = np.linspace(np.deg2rad(50),np.deg2rad(-50),5)   + (np.random.uniform(-np.deg2rad(15), np.deg2rad(15), 5) if camera_jitter else 0)
     
@@ -34,28 +35,25 @@ def get_camera_postion(camera_jitter=False):
 def create_parameter_csv(path, ppm_id, all_parameters, parameters_to_vary):
     rng = default_rng()
     for parameter in parameters_to_vary:
-        if parameter in ['Shape_key_Crus_helicis-Prominence', \
-            'Shape_key_Fossa_triangularis-Depth', 'Shape_key_Tragus-Upper_dent', \
-            'Shape_key_Ear_canal-Diameter']:
-            all_parameters[parameter] = rng.uniform(-1, 1)
-
-        elif parameter in ['Shape_key_Cavum_conchae-Depth']:
-            all_parameters[parameter] = rng.uniform(-0.5, 1)
+        if parameter in ['Crus_helicis-Upper_dent', \
+            'Crus_helicis-Lower_dent',]:
+            all_parameters[parameter] = rng.uniform(0, 1)
 
         elif 'Shape_key' in parameter:
-            all_parameters[parameter] = rng.uniform(0, 1)
+            all_parameters[parameter] = rng.uniform(-1, 1)
         
         elif 'Location_Parent-Bendy' in parameter:
-            all_parameters[parameter] = rng.uniform(-0.1, 0.1)
+            # TODO: add default global offset
+            all_parameters[parameter] = 0.0875 + rng.uniform(-0.001, 0.001)
        
         elif 'Location' in parameter:
-            all_parameters[parameter] = rng.uniform(-1.5, 1.5)
+            all_parameters[parameter] = rng.uniform(-0.0015, 0.0015)
         
         elif 'Scale_Parent-Bendy' in parameter:
             all_parameters[parameter] = rng.uniform(0.9, 1.1)
         
         elif 'Scale' in parameter:
-            all_parameters[parameter] = rng.uniform(0.1, 1.7)
+            all_parameters[parameter] = rng.uniform(0.1, 1.9)
 
         elif 'Rotation' and 'W' in parameter:
             if 'Parent-Bendy' in parameter:
@@ -87,12 +85,12 @@ def create_parameter_csv(path, ppm_id, all_parameters, parameters_to_vary):
     csv_file = path + f'/parameters/{ppm_id}.csv'
 
     with open(csv_file, 'w') as csvfile:
-        for parameter, vaule in all_parameters.items():
-            csvfile.write(f'{parameter},{vaule}\n')
+        for parameter, value in all_parameters.items():
+            csvfile.write(f'{parameter},{value:e}\n')
 
 
 def export_ppm(path, ppm_id, camera_jitter=False):
-    camera_postions, camera_position_reference = get_camera_postion(camera_jitter)
+    camera_positions, camera_position_reference = get_camera_postion(camera_jitter)
     p=PPM(from_csv_file=path+f'/parameters/{ppm_id}.csv')
 
     p.export_ply(path+f'/geometry/{ppm_id}.ply')
@@ -100,15 +98,14 @@ def export_ppm(path, ppm_id, camera_jitter=False):
     os.mkdir(path+f'/images/{ppm_id}')
     os.mkdir(path+f'/depth/{ppm_id}')
 
-    for i in range(camera_postions.shape[1]):
+    for i in range(camera_positions.shape[1]):
         p.render(
             resolution=256,
-            cam_loc=camera_postions[:,i],
-            filepath=path+f'/images/{ppm_id}',
-            filename=f'{i}',
+            camera_location=camera_positions[:,i],
+            file_path=path+f'/images/{ppm_id}',
+            file_name=f'{i}',
             depth=True,
-            cam_loc_ref=camera_position_reference,
-            depth_farthest=0,)
+            camera_location_reference=camera_position_reference,)
         os.rename(path+f'/images/{ppm_id}/{i}.exr', path+f'/depth/{ppm_id}/{i}.exr')
 
 

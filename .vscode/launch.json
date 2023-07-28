@@ -54,7 +54,7 @@
             "justMyCode": true,
             "args": [
                 "--output_path",
-                "dataset_location/",
+                "dataset/",
                 "--num_train",
                 "10",
                 "--num_test",
@@ -62,7 +62,7 @@
                 "--num_val",
                 "1",
                 "--parameters_to_vary",
-                "location",]
+                "all_local",]
         },
     ]
 }
