@@ -92,7 +92,7 @@ def get_first_ppm_render_from_batch(
     tempdir = tempfile.TemporaryDirectory().name
         
     ppm = PPM(from_dict=map_output_to_ppm_dict(prediction[0], ground_truth[0], ppm_params_rotation_index, ppm_params_shape_keys_index, ppm_params_scale_index, ppm_params_location_index, ppm_params_labels_full))
-    ppm.render(resolution=256, filepath=tempdir, filename='img', depth=False)
+    ppm.render(resolution=256, file_path=tempdir, file_name='img', depth=False)
     ppm_img = cv2.imread(tempdir+'/img.png', 0)
     
 
