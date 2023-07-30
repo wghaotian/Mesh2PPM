@@ -5,6 +5,7 @@ import cv2
 os.environ["OPENCV_IO_ENABLE_OPENEXR"]="1"
 from pyntcloud import PyntCloud
 from pandas import read_csv
+from ppm import PPM
 
 class Mesh2PPMDataset(torch.utils.data.Dataset):
     def __init__(self, 
@@ -39,6 +40,8 @@ class Mesh2PPMDataset(torch.utils.data.Dataset):
             self.cam_view_selection = list(range(25))
         else:
             raise ValueError('num_cam_views must be 1, 3, 9 or 25')
+        
+        self.location_parameters = [param for param in list(PPM().get_parameter_dict().keys()) if 'Location' in param]
 
     def __len__(self):
         return len(self.all_file_identifiers)
@@ -68,6 +71,8 @@ class Mesh2PPMDataset(torch.utils.data.Dataset):
             item['point_cloud'] = PyntCloud.from_file(self.dataset_dir+f'/geometry/{file_identifier}.ply').xyz
 
         parameters = read_csv(self.dataset_dir+f'/parameters/{file_identifier}.csv', header=None, index_col=0)
+
+        parameters.loc[self.location_parameters] = parameters.loc[self.location_parameters] * 1000
 
         item['parameters_target_full'] = np.array(parameters.to_numpy().flatten()).astype(np.float32)
         parameters_target = []

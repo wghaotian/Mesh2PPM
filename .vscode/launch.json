@@ -19,13 +19,11 @@
                 "--logdir",
                 "logs",
                 "--parameters_to_estimate",
-                "all",
+                "location",
                 "--batch_size",
                 "8",
-                "--parameters_to_estimate",
-                "location",
                 "--optimizer",
-                "sam",
+                "adamw",
             ]
         },
         {
@@ -54,7 +52,7 @@
             "justMyCode": true,
             "args": [
                 "--output_path",
-                "dataset/",
+                "dataset_rotation/",
                 "--num_train",
                 "10",
                 "--num_test",
@@ -62,7 +60,7 @@
                 "--num_val",
                 "1",
                 "--parameters_to_vary",
-                "all_local",]
+                "rotation",]
         },
     ]
 }
