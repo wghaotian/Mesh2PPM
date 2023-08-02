@@ -1,7 +1,7 @@
 # Dependencies
 conda install pandas <br>
 conda install tqdm<br>
-pip install pyqaternion<br>
+pip install pyquaternion<br>
 pip install pyntcloud<br>
 conda install opencv<br>
 pip install timm<br>
