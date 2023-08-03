@@ -26,7 +26,7 @@ def map_output_to_ppm_dict(
     predicition_export = np.array(list(PPM().get_parameter_dict().values()), dtype=np.float32)
     
     if len_location_parameters > 0:
-        predicition_export[ppm_params_location_index] = prediction[...,:len_location_parameters]
+        predicition_export[ppm_params_location_index] = 1000/prediction[...,:len_location_parameters]
     if len_shape_keys_parameters > 0:
         predicition_export[ppm_params_shape_keys_index] = prediction[...,len_location_parameters:len_location_parameters+len_shape_keys_parameters]
     if len_scale_parameters > 0:
