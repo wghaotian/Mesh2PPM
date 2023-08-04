@@ -15,7 +15,11 @@ from numpy.random import default_rng
 
 def get_camera_position(camera_jitter=False, global_offset=False):
     # TODO: check for clipping provided camera jitter
-    radius = 0.180 * np.ones(25) if not camera_jitter else 0.22 + np.random.uniform(-0.020, 0.020, 25)
+    if global_offset:
+        radius = 0.22 * np.ones(25) if not camera_jitter else 0.22 + np.random.uniform(-0.02, 0.02, 25)
+    else:
+        radius = 0.18 * np.ones(25) if not camera_jitter else 0.18 + np.random.uniform(-0.02, 0.02, 25)
+
     phi    = np.linspace(np.deg2rad(45),np.deg2rad(135),5)  + (np.random.uniform(-np.deg2rad(15), np.deg2rad(15), 5) if camera_jitter else 0)
     theta  = np.linspace(np.deg2rad(50),np.deg2rad(-50),5)   + (np.random.uniform(-np.deg2rad(15), np.deg2rad(15), 5) if camera_jitter else 0)
     
@@ -48,6 +52,7 @@ def create_parameter_csv(path, ppm_id, all_parameters, parameters_to_vary):
             all_parameters[parameter] = rng.uniform(-1, 1)
         
         elif 'Location_Parent-Bendy_X' in parameter:
+            # TODO: update offset in local coordinates
             # add offset to account for average head radius obtained from manually fitting 10 measured example ears
             if 'X' in parameter:  
                 all_parameters[parameter] = rng.uniform(-0.01, 0.01) - 0.002926
@@ -114,10 +119,12 @@ def export_ppm(path, ppm_id, camera_jitter=False, camera_offset=False):
         p.render(
             resolution=256,
             camera_location=camera_positions[:,i],
+            camera_location_reference=camera_position_reference,
+            depth_farthest=np.linalg.norm(camera_positions[:,i]-camera_position_reference)+0.07,
             file_path=path+f'/images/{ppm_id}',
             file_name=f'{i}',
-            depth=True,
-            camera_location_reference=camera_position_reference,)
+            depth=True
+            )
         os.rename(path+f'/images/{ppm_id}/{i}.exr', path+f'/depth/{ppm_id}/{i}.exr')
 
 
