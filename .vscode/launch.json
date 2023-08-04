@@ -52,7 +52,7 @@
             "justMyCode": true,
             "args": [
                 "--output_path",
-                "dataset_rotation/",
+                "D:/git/Mesh2PPM/dataset/dataset_all",
                 "--num_train",
                 "10",
                 "--num_test",
@@ -60,7 +60,12 @@
                 "--num_val",
                 "1",
                 "--parameters_to_vary",
-                "rotation",]
+                "all",
+                "--camera_jitter",
+                "true"
+                "--camera_offset",
+                "true"
+            ]
         },
     ]
 }

@@ -13,10 +13,9 @@ np.random.seed(0)
 
 from numpy.random import default_rng
 
-def get_camera_postion(camera_jitter=False):
-    # TODO handle case if global parameters are changed
-
-    radius = 0.180 * np.ones(25) if not camera_jitter else 0.180 + np.random.uniform(-0.020, 0.020, 25)
+def get_camera_position(camera_jitter=False, global_offset=False):
+    # TODO: check for clipping provided camera jitter
+    radius = 0.180 * np.ones(25) if not camera_jitter else 0.22 + np.random.uniform(-0.020, 0.020, 25)
     phi    = np.linspace(np.deg2rad(45),np.deg2rad(135),5)  + (np.random.uniform(-np.deg2rad(15), np.deg2rad(15), 5) if camera_jitter else 0)
     theta  = np.linspace(np.deg2rad(50),np.deg2rad(-50),5)   + (np.random.uniform(-np.deg2rad(15), np.deg2rad(15), 5) if camera_jitter else 0)
     
@@ -26,9 +25,15 @@ def get_camera_postion(camera_jitter=False):
     # convert spherical to cartesian coordinates
     x, y, z = theta_m[:,0] * np.cos(theta_m[:,2]) * np.cos(theta_m[:,1]), \
         theta_m[:,0] * np.cos(theta_m[:,2]) * np.sin(theta_m[:,1]), \
-        theta_m[:,0] * np.sin(theta_m[:,2])
-    loc_cam = np.array([x, y, z])
-    loc_cam_ref = np.array([0., 0., 0.])
+        theta_m[:,0] * np.sin(theta_m[:,2])#
+    
+    if global_offset: # TODO: update average_head_radius
+        average_head_radius = 0.0664
+        loc_cam = np.array([x, y + average_head_radius, z])
+        loc_cam_ref = np.array([0., average_head_radius, 0.])
+    else:
+        loc_cam = np.array([x, y, z])
+        loc_cam_ref = np.array([0., 0., 0.])
 
     return loc_cam + loc_cam_ref[:,np.newaxis], loc_cam_ref
 
@@ -42,10 +47,15 @@ def create_parameter_csv(path, ppm_id, all_parameters, parameters_to_vary):
         elif 'Shape_key' in parameter:
             all_parameters[parameter] = rng.uniform(-1, 1)
         
-        elif 'Location_Parent-Bendy' in parameter:
-            # TODO: add default global offset
-            all_parameters[parameter] = 0.0875 + rng.uniform(-0.001, 0.001)
-       
+        elif 'Location_Parent-Bendy_X' in parameter:
+            # add offset to account for average head radius obtained from manually fitting 10 measured example ears
+            if 'X' in parameter:  
+                all_parameters[parameter] = rng.uniform(-0.01, 0.01) - 0.002926
+            elif 'Y' in parameter:
+                all_parameters[parameter] = rng.uniform(-0.01, 0.01) + 0.000035
+            elif 'Z' in parameter:
+                all_parameters[parameter] = rng.uniform(-0.01, 0.01) + 0.012432
+
         elif 'Location' in parameter:
             all_parameters[parameter] = rng.uniform(-0.0015, 0.0015)
         
@@ -89,8 +99,10 @@ def create_parameter_csv(path, ppm_id, all_parameters, parameters_to_vary):
             csvfile.write(f'{parameter},{value:e}\n')
 
 
-def export_ppm(path, ppm_id, camera_jitter=False):
-    camera_positions, camera_position_reference = get_camera_postion(camera_jitter)
+def export_ppm(path, ppm_id, camera_jitter=False, camera_offset=False):
+
+    camera_positions, camera_position_reference = get_camera_position(camera_jitter, camera_offset)
+
     p=PPM(from_csv_file=path+f'/parameters/{ppm_id}.csv')
 
     p.export_ply(path+f'/geometry/{ppm_id}.ply')
@@ -115,6 +127,7 @@ def main(args):
     NUM_TRAIN = args.num_train
     NUM_TEST = args.num_test
     NUM_VAL = args.num_val
+    CAMERA_OFFSET = args.camera_offset
     CAMERA_JITTER = args.camera_jitter
     PARAMETERS_TO_VARY = args.parameters_to_vary
 
@@ -161,34 +174,34 @@ def main(args):
     else:
         raise Exception('Invalid parameter type. Must be one of: all, location, rotation, scale, shape_keys')
 
-    ppm_defualt = PPM().get_parameter_dict()
+    ppm_default = PPM().get_parameter_dict()
 
     print('Generating data...')
     for _ in range(NUM_TRAIN):
         unique_id = uuid.uuid4()
-        create_parameter_csv(TRAIN_DATA_PATH, unique_id, ppm_defualt, ppm_parameters_to_vary)
+        create_parameter_csv(TRAIN_DATA_PATH, unique_id, ppm_default, ppm_parameters_to_vary)
 
     if NUM_TEST:
         for _ in range(NUM_TEST):
             unique_id = uuid.uuid4()
-            create_parameter_csv(TEST_DATA_PATH, unique_id, ppm_defualt, ppm_parameters_to_vary)
+            create_parameter_csv(TEST_DATA_PATH, unique_id, ppm_default, ppm_parameters_to_vary)
     
     if NUM_VAL:
         for _ in range(NUM_VAL):
             unique_id = uuid.uuid4()
-            create_parameter_csv(VAL_DATA_PATH, unique_id, ppm_defualt, ppm_parameters_to_vary)
+            create_parameter_csv(VAL_DATA_PATH, unique_id, ppm_default, ppm_parameters_to_vary)
 
     print('Exporting data...')
     for ppm_id in tqdm(os.listdir(TRAIN_DATA_PATH + '/parameters')):
-        export_ppm(TRAIN_DATA_PATH, ppm_id[:-4], CAMERA_JITTER)
+        export_ppm(TRAIN_DATA_PATH, ppm_id[:-4], CAMERA_JITTER, CAMERA_OFFSET)
 
     if NUM_TEST:
         for ppm_id in tqdm(os.listdir(TEST_DATA_PATH + '/parameters')):
-            export_ppm(TEST_DATA_PATH, ppm_id[:-4], CAMERA_JITTER)
+            export_ppm(TEST_DATA_PATH, ppm_id[:-4], CAMERA_JITTER, CAMERA_OFFSET)
 
     if NUM_VAL:
         for ppm_id in tqdm(os.listdir(VAL_DATA_PATH + '/parameters')):
-            export_ppm(VAL_DATA_PATH, ppm_id[:-4], CAMERA_JITTER)
+            export_ppm(VAL_DATA_PATH, ppm_id[:-4], CAMERA_JITTER, CAMERA_OFFSET)
 
 
 if __name__ == '__main__':
@@ -198,6 +211,7 @@ if __name__ == '__main__':
     parser.add_argument('--num_test', type=int, default=1000, help='Number of test samples')
     parser.add_argument('--num_val', type=int, required=False, help='Number of validation samples')
     parser.add_argument('--camera_jitter', type=bool, default=False, help='Add camera jitter')
+    parser.add_argument('--camera_offset', type=bool, default=False, help='Add global camera offset to account for average head radius')
     parser.add_argument('--parameters_to_vary', type=str, default='all', help='Parameters to vary')
     args = parser.parse_args()
 
