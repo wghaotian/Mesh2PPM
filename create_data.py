@@ -15,10 +15,12 @@ from numpy.random import default_rng
 
 def get_camera_position(camera_jitter=False, global_offset=False):
     # TODO: check for clipping provided camera jitter
-    if global_offset:
-        radius = 0.22 * np.ones(25) if not camera_jitter else 0.22 + np.random.uniform(-0.02, 0.02, 25)
-    else:
-        radius = 0.18 * np.ones(25) if not camera_jitter else 0.18 + np.random.uniform(-0.02, 0.02, 25)
+    # if global_offset:
+        # radius = 0.22 * np.ones(25) if not camera_jitter else 0.22 + np.random.uniform(-0.02, 0.02, 25)
+    # else:
+    #     radius = 0.18 * np.ones(25) if not camera_jitter else 0.18 + np.random.uniform(-0.02, 0.02, 25)
+
+    radius = 0.22 * np.ones(25) if not camera_jitter else 0.22 + np.random.uniform(-0.02, 0.02, 25)
 
     phi    = np.linspace(np.deg2rad(45),np.deg2rad(135),5)  + (np.random.uniform(-np.deg2rad(15), np.deg2rad(15), 5) if camera_jitter else 0)
     theta  = np.linspace(np.deg2rad(50),np.deg2rad(-50),5)   + (np.random.uniform(-np.deg2rad(15), np.deg2rad(15), 5) if camera_jitter else 0)
@@ -31,8 +33,8 @@ def get_camera_position(camera_jitter=False, global_offset=False):
         theta_m[:,0] * np.cos(theta_m[:,2]) * np.sin(theta_m[:,1]), \
         theta_m[:,0] * np.sin(theta_m[:,2])#
     
-    if global_offset: # TODO: update average_head_radius
-        average_head_radius = 0.0664
+    if global_offset:
+        average_head_radius = 0.0668
         loc_cam = np.array([x, y + average_head_radius, z])
         loc_cam_ref = np.array([0., average_head_radius, 0.])
     else:
@@ -52,14 +54,13 @@ def create_parameter_csv(path, ppm_id, all_parameters, parameters_to_vary):
             all_parameters[parameter] = rng.uniform(-1, 1)
         
         elif 'Location_Parent-Bendy_X' in parameter:
-            # TODO: update offset in local coordinates
-            # add offset to account for average head radius obtained from manually fitting 10 measured example ears
+            # offset in local coordinates (average head radius obtained from manually fitting 10 measured example ears)
             if 'X' in parameter:  
-                all_parameters[parameter] = rng.uniform(-0.01, 0.01) - 0.002926
+                all_parameters[parameter] = rng.uniform(-0.01, 0.01) - 0.002943
             elif 'Y' in parameter:
-                all_parameters[parameter] = rng.uniform(-0.01, 0.01) + 0.000035
+                all_parameters[parameter] = rng.uniform(-0.01, 0.01) + 0.000036
             elif 'Z' in parameter:
-                all_parameters[parameter] = rng.uniform(-0.01, 0.01) + 0.012432
+                all_parameters[parameter] = rng.uniform(-0.01, 0.01) + 0.012505 
 
         elif 'Location' in parameter:
             all_parameters[parameter] = rng.uniform(-0.0015, 0.0015)
