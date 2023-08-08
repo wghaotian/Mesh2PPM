@@ -6,6 +6,7 @@ from ppm import PPM
 import uuid
 from pyquaternion import Quaternion
 from tqdm import tqdm
+import bpy
 
 # set seed
 random.seed(0)
@@ -13,28 +14,22 @@ np.random.seed(0)
 
 from numpy.random import default_rng
 
-def get_camera_position(camera_jitter=False, global_offset=False):
-    # TODO: check for clipping provided camera jitter
-    # if global_offset:
-        # radius = 0.22 * np.ones(25) if not camera_jitter else 0.22 + np.random.uniform(-0.02, 0.02, 25)
-    # else:
-    #     radius = 0.18 * np.ones(25) if not camera_jitter else 0.18 + np.random.uniform(-0.02, 0.02, 25)
+def get_camera_position(camera_jitter=False, camera_offset=False):
 
-    radius = 0.22 * np.ones(25) if not camera_jitter else 0.22 + np.random.uniform(-0.02, 0.02, 25)
-
-    phi    = np.linspace(np.deg2rad(45),np.deg2rad(135),5)  + (np.random.uniform(-np.deg2rad(15), np.deg2rad(15), 5) if camera_jitter else 0)
-    theta  = np.linspace(np.deg2rad(50),np.deg2rad(-50),5)   + (np.random.uniform(-np.deg2rad(15), np.deg2rad(15), 5) if camera_jitter else 0)
+    radius = 0.3 * np.ones(25) if not camera_jitter else 0.3 + np.random.uniform(-0.02, 0.02, 25)
+    phi    = np.linspace(np.deg2rad(45),np.deg2rad(135),5)  + (np.random.uniform(-np.deg2rad(10), np.deg2rad(10), 5) if camera_jitter else 0)
+    theta  = np.linspace(np.deg2rad(50),np.deg2rad(-50),5)   + (np.random.uniform(-np.deg2rad(10), np.deg2rad(10), 5) if camera_jitter else 0)
     
     phi_theta = np.array(np.meshgrid(phi, theta)).T.reshape(-1,2)
     theta_m = np.concatenate((radius[:,np.newaxis],phi_theta), axis=1)
 
-    # convert spherical to cartesian coordinates
+    # convert spherical to Cartesian coordinates
     x, y, z = theta_m[:,0] * np.cos(theta_m[:,2]) * np.cos(theta_m[:,1]), \
         theta_m[:,0] * np.cos(theta_m[:,2]) * np.sin(theta_m[:,1]), \
         theta_m[:,0] * np.sin(theta_m[:,2])#
     
-    if global_offset:
-        average_head_radius = 0.0668
+    if camera_offset:
+        average_head_radius = 0.066803074
         loc_cam = np.array([x, y + average_head_radius, z])
         loc_cam_ref = np.array([0., average_head_radius, 0.])
     else:
@@ -53,8 +48,10 @@ def create_parameter_csv(path, ppm_id, all_parameters, parameters_to_vary):
         elif 'Shape_key' in parameter:
             all_parameters[parameter] = rng.uniform(-1, 1)
         
-        elif 'Location_Parent-Bendy_X' in parameter:
-            # offset in local coordinates (average head radius obtained from manually fitting 10 measured example ears)
+        elif 'Location_Parent-Bendy' in parameter:
+            
+            # apply offset in local coordinates (corresponds to average head radius 
+            # obtained from manually fitting 10 measured example ears)
             if 'X' in parameter:  
                 all_parameters[parameter] = rng.uniform(-0.01, 0.01) - 0.002943
             elif 'Y' in parameter:
@@ -112,7 +109,16 @@ def export_ppm(path, ppm_id, camera_jitter=False, camera_offset=False):
     p=PPM(from_csv_file=path+f'/parameters/{ppm_id}.csv')
 
     p.export_ply(path+f'/geometry/{ppm_id}.ply')
-    
+
+    # set position and energy of light source
+    light = bpy.data.objects['Area']
+    light.location = np.array([-0.01, 0.15, 0.1]) * 1000
+    light.data.energy = 200000
+
+    if camera_offset:
+        # shift light source in global y-direction as done for Parent-Bendy
+        light.location[1] += 0.066803074 * 1000
+
     os.mkdir(path+f'/images/{ppm_id}')
     os.mkdir(path+f'/depth/{ppm_id}')
 
@@ -121,7 +127,8 @@ def export_ppm(path, ppm_id, camera_jitter=False, camera_offset=False):
             resolution=256,
             camera_location=camera_positions[:,i],
             camera_location_reference=camera_position_reference,
-            depth_farthest=np.linalg.norm(camera_positions[:,i]-camera_position_reference)+0.07,
+            depth_closest=0.15,
+            depth_farthest=0.45,
             file_path=path+f'/images/{ppm_id}',
             file_name=f'{i}',
             depth=True
