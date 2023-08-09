@@ -6,7 +6,7 @@ import pandas as pd
 import argparse
 from joblib import Parallel, delayed
 
-from ppm import PPM
+from BezierPPM import BezierPPM
 
 from src.swin_transformer_v2 import SwinTransformerV2
 from src.ppm_helpers import map_output_to_ppm_dict
@@ -60,7 +60,7 @@ def main(args):
     PARAMETERS_TO_ESTIMATE = args.parameters_to_estimate
     NUM_CAM_VIEWS = args.num_cam_views
 
-    ppm_full = list(PPM().get_parameter_dict().keys())
+    ppm_full = list(BezierPPM().get_parameter_dict().keys())
     if PARAMETERS_TO_ESTIMATE.lower() == 'all':
         ppm_params_to_estimate = [item for item in ppm_full]
     elif PARAMETERS_TO_ESTIMATE.lower() == 'all_local':
@@ -155,7 +155,7 @@ def main(args):
             ppm_params_labels_full=ppm_full,
         )
         
-        ppm_prediction = PPM(from_dict=predicition_export)
+        ppm_prediction = BezierPPM(from_dict=predicition_export)
         ppm_prediction_point_cloud = ppm_prediction.points
 
         predicition_export['id'] = file_id

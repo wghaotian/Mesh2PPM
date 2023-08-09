@@ -2,7 +2,7 @@ import os
 import random
 import argparse
 import numpy as np
-from ppm import PPM
+from BezierPPM import BezierPPM
 import uuid
 from pyquaternion import Quaternion
 from tqdm import tqdm
@@ -106,7 +106,7 @@ def export_ppm(path, ppm_id, camera_jitter=False, camera_offset=False):
 
     camera_positions, camera_position_reference = get_camera_position(camera_jitter, camera_offset)
 
-    p=PPM(from_csv_file=path+f'/parameters/{ppm_id}.csv')
+    p=BezierPPM(from_csv_file=path+f'/parameters/{ppm_id}.csv')
 
     p.export_ply(path+f'/geometry/{ppm_id}.ply')
 
@@ -173,7 +173,7 @@ def main(args):
             os.makedirs(VAL_DATA_PATH + '/images')
             os.makedirs(VAL_DATA_PATH + '/depth')
 
-    ppm_full = list(PPM().get_parameter_dict().keys())
+    ppm_full = list(BezierPPM().get_parameter_dict().keys())
     if PARAMETERS_TO_VARY.lower() == 'all':
         ppm_parameters_to_vary = [item for item in ppm_full]
     elif PARAMETERS_TO_VARY.lower() == 'all_local':
@@ -189,7 +189,7 @@ def main(args):
     else:
         raise Exception('Invalid parameter type. Must be one of: all, location, rotation, scale, shape_keys')
 
-    ppm_default = PPM().get_parameter_dict()
+    ppm_default = BezierPPM().get_parameter_dict()
 
     print('Generating data...')
     for _ in range(NUM_TRAIN):

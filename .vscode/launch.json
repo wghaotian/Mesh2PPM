@@ -24,6 +24,9 @@
                 "8",
                 "--optimizer",
                 "adamw",
+                "--depth",
+                "false",
+
             ]
         },
         {
@@ -52,7 +55,7 @@
             "justMyCode": true,
             "args": [
                 "--output_path",
-                "D:/git/Mesh2PPM/dataset/dataset_all",
+                "dataset_location",
                 "--num_train",
                 "10",
                 "--num_test",
@@ -60,11 +63,7 @@
                 "--num_val",
                 "1",
                 "--parameters_to_vary",
-                "all",
-                "--camera_jitter",
-                "true"
-                "--camera_offset",
-                "true"
+                "location",
             ]
         },
     ]

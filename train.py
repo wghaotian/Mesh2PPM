@@ -6,7 +6,7 @@ import argparse
 import torch
 import numpy as np
 from torch.utils.tensorboard import SummaryWriter
-from ppm import PPM
+from BezierPPM import BezierPPM
 
 from src.sam import SAM
 from src.dataset import Mesh2PPMDataset
@@ -57,7 +57,7 @@ def main(args):
 
     DEVICE = 'cuda' if torch.cuda.is_available() else 'mps' if torch.backends.mps.is_available() else 'cpu'
 
-    ppm_full = list(PPM().get_parameter_dict().keys())
+    ppm_full = list(BezierPPM().get_parameter_dict().keys())
     if PARAMETERS_TO_ESTIMATE.lower() == 'all':
         ppm_params_to_estimate = [item for item in ppm_full]
     elif PARAMETERS_TO_ESTIMATE.lower() == 'all_local':
