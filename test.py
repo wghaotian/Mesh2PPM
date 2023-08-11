@@ -12,37 +12,6 @@ from src.swin_transformer_v2 import SwinTransformerV2
 from src.ppm_helpers import map_output_to_ppm_dict
 from src.dataset import Mesh2PPMDataset
 
-def jaccard_similarity(P_points, Q_points, resolution_xx, resolution_yy, resolution_zz) -> np.float32:
-
-    x_min = min(min(P_points[:, 0]), min(Q_points[:, 0])); x_max = max(max(P_points[:, 0]), max(Q_points[:, 0]))
-    y_min = min(min(P_points[:, 1]), min(Q_points[:, 1])); y_max = max(max(P_points[:, 1]), max(Q_points[:, 1]))
-    z_min = min(min(P_points[:, 2]), min(Q_points[:, 2])); z_max = max(max(P_points[:, 2]), max(Q_points[:, 2]))
-
-    xx = np.linspace(x_min+.25, x_max-.25, resolution_xx) 
-    yy = np.linspace(y_min+.25, y_max-.25, resolution_yy)
-    zz = np.linspace(z_min+.25, z_max-.25, resolution_zz)
-
-    grid_points = np.zeros((resolution_xx*resolution_yy*resolution_zz, 11))
-    offset = 0
-
-    for z_idx in range(len(zz)):
-        for y_idx in range(len(yy)):
-            for x_idx in range(len(xx)):
-                grid_points[x_idx+offset,...] = np.array([xx[x_idx], yy[y_idx], zz[z_idx],  0, 1, 0, 0, 0, 1, 0, 0])
-            offset += len(xx)
-
-    for i in range(len(grid_points)):
-        dist_to_nearest_p = np.sqrt(np.min(np.sum( (grid_points[i,:3] - P_points)**2, axis=1)))
-        dist_to_nearest_q = np.sqrt(np.min(np.sum( (grid_points[i,:3] - Q_points)**2, axis=1)))
-
-        if dist_to_nearest_p <= 0.6:
-            grid_points[i, 3:7] = np.array([1, 0, 1, 0])
-
-        if dist_to_nearest_q <= 0.6:
-            grid_points[i, 7:] = np.array([1, 0, 1, 0])
-
-    return np.sum(np.logical_and(grid_points[:, 3], grid_points[:, 7])) / (np.sum(np.logical_or(grid_points[:, 3], grid_points[:, 7])) + np.finfo(np.float32).eps)
-
 def minimal_distances(P_points, Q_points) -> np.array:
 
     dist = np.zeros(P_points.shape[0], dtype=np.float32)
@@ -119,7 +88,6 @@ def main(args):
         dataset_dir=TEST_DATASET,
         ppm_params_to_estimate=ppm_params_to_estimate,
         depth=DEPTH,
-        return_point_cloud=True,
         num_cam_views=NUM_CAM_VIEWS,
         return_id=True)
     
@@ -132,14 +100,9 @@ def main(args):
     ground_truth_point_clouds = []
     ppm_prediction_clouds = []
 
-    resolution_x = 0
-    resolution_y = 0
-    resolution_z = 0
-
     print('Starting inference loop')
     for batch in test_loader:
         ground_truth = batch['parameters_target_full'][0]
-        ground_truth_point_cloud = batch['point_cloud'][0].numpy()
         file_id = batch['id'][0]
 
         with torch.no_grad():
@@ -163,28 +126,22 @@ def main(args):
         prediction_list_of_dicts.append(predicition_export)
 
         ground_truth_export = dict(zip(ppm_full, [float(i) for i in list(ground_truth)]))
+        for parameter in test_dataset.location_parameters:
+            ground_truth_export[parameter] = ground_truth_export[parameter] / 1000
+        ppm_ground_truth = BezierPPM(from_dict=ground_truth_export)
+        ground_truth_point_cloud = ppm_ground_truth.points
+        
         ground_truth_export['id'] = batch['id'][0]
         ground_truth_export['path'] = TEST_DATASET
         ground_truth_list_of_dicts.append(ground_truth_export)
 
         file_ids.append(file_id)
         ground_truth_point_clouds.append(ground_truth_point_cloud)
-        ppm_prediction_clouds.append(ppm_prediction_point_cloud)
-
-        x_min = min(min(ground_truth_point_cloud[:, 0]), min(ppm_prediction_point_cloud[:, 0])); x_max = max(max(ground_truth_point_cloud[:, 0]), max(ppm_prediction_point_cloud[:, 0]))
-        y_min = min(min(ground_truth_point_cloud[:, 1]), min(ppm_prediction_point_cloud[:, 1])); y_max = max(max(ground_truth_point_cloud[:, 1]), max(ppm_prediction_point_cloud[:, 1]))
-        z_min = min(min(ground_truth_point_cloud[:, 2]), min(ppm_prediction_point_cloud[:, 2])); z_max = max(max(ground_truth_point_cloud[:, 2]), max(ppm_prediction_point_cloud[:, 2]))
-
-        if int(x_max - x_min) > resolution_x:
-            resolution_x = int(x_max - x_min)
-        if int(y_max - y_min) > resolution_y:
-            resolution_y = int(y_max - y_min)
-        if int(z_max - z_min) > resolution_z:
-            resolution_z = int(z_max - z_min)       
+        ppm_prediction_clouds.append(ppm_prediction_point_cloud)      
 
 
     print('Starting evaluation loop')
-    def test_loop(ground_truth_point_cloud, prediction_point_cloud, file_id, resolution_x, resolution_y, resolution_z, path):    
+    def test_loop(ground_truth_point_cloud, prediction_point_cloud, file_id, path):    
         distandce_one = minimal_distances(prediction_point_cloud, ground_truth_point_cloud)
         minimal_distances_direction_one_list_of_dict = {
             'id': file_id,
@@ -207,23 +164,10 @@ def main(args):
             'minimal_distances_0_95_quantile': np.quantile(distandce_two, 0.95),
         }
 
-        jaccard = jaccard_similarity(ground_truth_point_cloud, prediction_point_cloud, resolution_x, resolution_y, resolution_z)
-        jaccard_similarity_list_of_dict = {
-            'id': file_id,
-            'path': path,
-            'jaccard_similarity': jaccard
-        }
+        return minimal_distances_direction_one_list_of_dict, minimal_distances_direction_two_list_of_dict
 
-        dice_coefficient_list_of_dict = {
-            'id': file_id,
-            'path': path,
-            'dice_coefficient': 2 * jaccard / (1 + jaccard)
-        }
-
-        return minimal_distances_direction_one_list_of_dict, minimal_distances_direction_two_list_of_dict, jaccard_similarity_list_of_dict, dice_coefficient_list_of_dict
-
-    results = Parallel(n_jobs=-1)(delayed(test_loop)(ground_truth_point_clouds[i], ppm_prediction_clouds[i], file_ids[i], resolution_x, resolution_y, resolution_z, TEST_DATASET) for i in range(len(ground_truth_point_clouds)))
-    minimal_distances_direction_one_list_of_dicts, minimal_distances_direction_two_list_of_dicts, jaccard_similarity_list_of_dicts, dice_coefficient_list_of_dicts = zip(*results)
+    results = Parallel(n_jobs=-1)(delayed(test_loop)(ground_truth_point_clouds[i], ppm_prediction_clouds[i], file_ids[i], TEST_DATASET) for i in range(len(ground_truth_point_clouds)))
+    minimal_distances_direction_one_list_of_dicts, minimal_distances_direction_two_list_of_dicts = zip(*results)
     
     ground_truth_df = pd.DataFrame(ground_truth_list_of_dicts)
     prediction_df = pd.DataFrame(prediction_list_of_dicts)
@@ -237,11 +181,6 @@ def main(args):
     minimal_distances_direction_one_df.to_csv(os.path.join(VALIDATION_EXPORT_PATH, 'minimal_distances_direction_1.csv'))
     minimal_distances_direction_two_df.to_csv(os.path.join(VALIDATION_EXPORT_PATH, 'minimal_distances_direction_2.csv'))
 
-    jaccard_similarity_df = pd.DataFrame(jaccard_similarity_list_of_dicts)
-    dice_coefficient_df = pd.DataFrame(dice_coefficient_list_of_dicts)
-
-    jaccard_similarity_df.to_csv(os.path.join(VALIDATION_EXPORT_PATH, 'jaccard_similarity.csv'))
-    dice_coefficient_df.to_csv(os.path.join(VALIDATION_EXPORT_PATH, 'dice_coefficient.csv'))
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
