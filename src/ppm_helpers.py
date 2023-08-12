@@ -96,10 +96,16 @@ def get_first_ppm_render_from_batch(
         resolution=256,
         file_path=tempdir,
         file_name='img',
-        depth=False,
-        # camera_location=[1.8369702e-17, 3.0000000e-01, 0.0000000e+00],
-        camer_location_reference=[0,0,0],)
+        depth=False,)
     ppm_img = cv2.imread(tempdir+'/img.png', 0)
+
+    ppm_ground_truth = BezierPPM(from_dict=map_output_to_ppm_dict(ground_truth[0], ground_truth[0], ppm_params_rotation_index, ppm_params_shape_keys_index, ppm_params_scale_index, ppm_params_location_index, ppm_params_labels_full))
+    ppm_ground_truth.render(
+        resolution=256,
+        file_path=tempdir,
+        file_name='img',
+        depth=False,)
+    ppm_img_ground_truth = cv2.imread(tempdir+'/img.png', 0)
     
 
-    return ppm_img
+    return ppm_img, ppm_img_ground_truth

@@ -303,7 +303,7 @@ def main(args):
                     optimizer.step()
 
             if batch_idx == 0:
-                ppm_img = get_first_ppm_render_from_batch(prediction.clone().detach().cpu(),
+                ppm_img, ppm_target_img = get_first_ppm_render_from_batch(prediction.clone().detach().cpu(),
                     target.clone().detach().cpu(),
                     ppm_params_location=ppm_params_location if PARAMETERS_TO_ESTIMATE in ['all', 'all_local', 'location'] else None,
                     ppm_params_rotation=ppm_params_rotation if PARAMETERS_TO_ESTIMATE in ['all', 'all_local', 'rotation'] else None,
@@ -313,7 +313,7 @@ def main(args):
                 )
 
                 writer.add_image('Train/PPM', ppm_img, epoch, dataformats='HW')
-                writer.add_image('Train/PPM_target', data[batch_idx,12], epoch, dataformats='HW')
+                writer.add_image('Train/PPM_target', ppm_target_img, epoch, dataformats='HW')
 
 
         if PARAMETERS_TO_ESTIMATE in ['all', 'all_local']:
@@ -343,7 +343,7 @@ def main(args):
                         val_loss_overall += val_loss.item()
 
                     if batch_idx == 0:
-                        ppm_img = get_first_ppm_render_from_batch(prediction.clone().detach().cpu(),
+                        ppm_img, ppm_target_img = get_first_ppm_render_from_batch(prediction.clone().detach().cpu(),
                             target.clone().detach().cpu(),
                             ppm_params_location=ppm_params_location if PARAMETERS_TO_ESTIMATE in ['all', 'all_local', 'location'] else None,
                             ppm_params_rotation=ppm_params_rotation if PARAMETERS_TO_ESTIMATE in ['all', 'all_local', 'rotation'] else None,
@@ -353,7 +353,7 @@ def main(args):
                         )
 
                         writer.add_image('Val/PPM', ppm_img, epoch, dataformats='HW')
-                        writer.add_image('Val/PPM_target', data[batch_idx,12], epoch, dataformats='HW')
+                        writer.add_image('Val/PPM_target', ppm_target_img, epoch, dataformats='HW')
 
                 
                 #Early Stopping
