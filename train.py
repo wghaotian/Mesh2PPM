@@ -199,7 +199,8 @@ def main(args):
     print(f'\tresults will be logged in: {LOGGER_PATH}')
     print(f'\tthe model has {sum([np.prod(p.size()) for p in filter(lambda p: p.requires_grad, model.parameters())])/1000000:1.4f} M parameters')
     print(f'\tthe model has {model.flops()/1000000000:1.4f} GFLOPs')
-    print(f"\tway to combine loss is {WAY_TO_COMBINE_LOSS}")
+    if loss_fn.__class__.__name__ == 'CombinedLoss':
+        print(f"\tway to combine loss is {WAY_TO_COMBINE_LOSS}")
     if WAY_TO_COMBINE_LOSS == "GradNorm":
         print(f"\talpha for GradNorm is {ALPHA}")
 
@@ -443,7 +444,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--train_data', type=str, required=True, help='Path to training dataset')
     parser.add_argument('--val_data', type=str, required=True, help='Path to validation dataset')
-    parser.add_argument('--depth', action=argparse.BooleanOptionalAction, help='Use depth')
+    parser.add_argument('--depth', action=argparse.BooleanOptionalAction, help='Whether to use depth images')
     parser.add_argument('--batch_size', type=int, default=24, help='Batch size')
     parser.add_argument('--epochs', type=int, default=500, help='Number of epochs')
     parser.add_argument('--parameters_to_estimate', type=str, default='all', help='Parameters to estimate')

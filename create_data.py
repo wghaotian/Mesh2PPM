@@ -14,9 +14,9 @@ np.random.seed(0)
 
 from numpy.random import default_rng
 
-def get_camera_position(camera_jitter=False, camera_offset=False):
+def get_camera_position(camera_jitter=False, camera_offset=False, cam_radius=0.18):
 
-    radius = 0.3 * np.ones(25) if not camera_jitter else 0.3 + np.random.uniform(-0.02, 0.02, 25)
+    radius = cam_radius * np.ones(25) if not camera_jitter else cam_radius + np.random.uniform(-0.02, 0.02, 25)
     phi    = np.linspace(np.deg2rad(45),np.deg2rad(135),5)  + (np.random.uniform(-np.deg2rad(10), np.deg2rad(10), 5) if camera_jitter else 0)
     theta  = np.linspace(np.deg2rad(50),np.deg2rad(-50),5)   + (np.random.uniform(-np.deg2rad(10), np.deg2rad(10), 5) if camera_jitter else 0)
     
@@ -102,9 +102,9 @@ def create_parameter_csv(path, ppm_id, all_parameters, parameters_to_vary):
             csvfile.write(f'{parameter},{value:e}\n')
 
 
-def export_ppm(path, ppm_id, camera_jitter=False, camera_offset=False):
+def export_ppm(path, ppm_id, camera_jitter, camera_offset, cam_radius):
 
-    camera_positions, camera_position_reference = get_camera_position(camera_jitter, camera_offset)
+    camera_positions, camera_position_reference = get_camera_position(camera_jitter, camera_offset, cam_radius)
 
     p=BezierPPM(from_csv_file=path+f'/parameters/{ppm_id}.csv')
 
@@ -145,6 +145,7 @@ def main(args):
     CAMERA_OFFSET = args.camera_offset
     CAMERA_JITTER = args.camera_jitter
     PARAMETERS_TO_VARY = args.parameters_to_vary
+    CAM_RADIUS = args.cam_radius
 
     TRAIN_DATA_PATH = OUTPUT_PATH + 'train' if OUTPUT_PATH[-1] == '/' else OUTPUT_PATH + '/train'
     if not os.path.exists(TRAIN_DATA_PATH):
@@ -208,15 +209,15 @@ def main(args):
 
     print('Exporting data...')
     for ppm_id in tqdm(os.listdir(TRAIN_DATA_PATH + '/parameters')):
-        export_ppm(TRAIN_DATA_PATH, ppm_id[:-4], CAMERA_JITTER, CAMERA_OFFSET)
+        export_ppm(TRAIN_DATA_PATH, ppm_id[:-4], CAMERA_JITTER, CAMERA_OFFSET, CAM_RADIUS)
 
     if NUM_TEST:
         for ppm_id in tqdm(os.listdir(TEST_DATA_PATH + '/parameters')):
-            export_ppm(TEST_DATA_PATH, ppm_id[:-4], CAMERA_JITTER, CAMERA_OFFSET)
+            export_ppm(TEST_DATA_PATH, ppm_id[:-4], CAMERA_JITTER, CAMERA_OFFSET, CAM_RADIUS)
 
     if NUM_VAL:
         for ppm_id in tqdm(os.listdir(VAL_DATA_PATH + '/parameters')):
-            export_ppm(VAL_DATA_PATH, ppm_id[:-4], CAMERA_JITTER, CAMERA_OFFSET)
+            export_ppm(VAL_DATA_PATH, ppm_id[:-4], CAMERA_JITTER, CAMERA_OFFSET, CAM_RADIUS)
 
 
 if __name__ == '__main__':
@@ -225,9 +226,10 @@ if __name__ == '__main__':
     parser.add_argument('--num_train', type=int, default=9000, required=True, help='Number of training samples')
     parser.add_argument('--num_test', type=int, default=1000, help='Number of test samples')
     parser.add_argument('--num_val', type=int, required=False, help='Number of validation samples')
-    parser.add_argument('--camera_jitter', type=bool, default=False, help='Add camera jitter')
-    parser.add_argument('--camera_offset', type=bool, default=False, help='Add global camera offset to account for average head radius')
+    parser.add_argument('--camera_jitter', action=argparse.BooleanOptionalAction, help='Add camera jitter')
+    parser.add_argument('--camera_offset', action=argparse.BooleanOptionalAction, help='Add global camera offset to account for average head radius')
     parser.add_argument('--parameters_to_vary', type=str, default='all', help='Parameters to vary')
+    parser.add_argument('--cam_radius', type=float, default=0.18, help='Camera radius')
     args = parser.parse_args()
 
     main(args)

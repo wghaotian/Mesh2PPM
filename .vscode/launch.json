@@ -24,9 +24,7 @@
                 "8",
                 "--optimizer",
                 "adamw",
-                "--depth",
-                "false",
-
+                "--depth"
             ]
         },
         {
@@ -44,7 +42,9 @@
                 "--validation_export_path",
                 "logs/",
                 "--parameters_to_estimate",
-                "location",]
+                "location",
+                "--depth"
+            ]
         },
         {
             "name": "Python: Create Dataset",
@@ -64,6 +64,10 @@
                 "1",
                 "--parameters_to_vary",
                 "location",
+                "--cam_radius",
+                "0.18",
+                "--no-camera_jitter",
+                "--no-camera_offset",
             ]
         },
     ]

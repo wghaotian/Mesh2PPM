@@ -187,7 +187,7 @@ if __name__ == '__main__':
     parser.add_argument('--dataset', type=str, required=True)
     parser.add_argument('--model', type=str, required=True)
     parser.add_argument('--validation_export_path', type=str, required=True)
-    parser.add_argument('--depth', type=bool, default=True, help='Whether to use depth images')
+    parser.add_argument('--depth', action=argparse.BooleanOptionalAction, help='Whether to use depth images')
     parser.add_argument('--parameters_to_estimate', type=str, default='all', help='Parameters to estimate')
     parser.add_argument('--num_cam_views', type=int, default=25, required=False, help='Number of camera views per PPM sample')
 
