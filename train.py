@@ -443,7 +443,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--train_data', type=str, required=True, help='Path to training dataset')
     parser.add_argument('--val_data', type=str, required=True, help='Path to validation dataset')
-    parser.add_argument('--depth', type=bool, default=True, help='Whether to use depth images')
+    parser.add_argument('--depth', action=argparse.BooleanOptionalAction, help='Use depth')
     parser.add_argument('--batch_size', type=int, default=24, help='Batch size')
     parser.add_argument('--epochs', type=int, default=500, help='Number of epochs')
     parser.add_argument('--parameters_to_estimate', type=str, default='all', help='Parameters to estimate')
