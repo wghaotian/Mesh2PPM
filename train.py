@@ -47,13 +47,13 @@ def main(args):
 
     #Early Stopping
     val_loss_history = np.array([])
-    
+
     EarlyStop = EarlyStopping(args.early_stop_method,
                               args.early_stop_max_epochs,
                               args.patience,
                               args.min_slope,
                               args.min_delta)
-        
+
 
     DEVICE = 'cuda' if torch.cuda.is_available() else 'mps' if torch.backends.mps.is_available() else 'cpu'
 
@@ -108,14 +108,14 @@ def main(args):
         generator=g,
         shuffle=True,
         )
-    
+
     val_loader = torch.utils.data.DataLoader(
         val_dataset,
         batch_size=BATCH_SIZE,
         generator=g,
         shuffle=False,
         )
-    
+
     # MARK: - Model
     len_model_prediction = len(ppm_params_to_estimate) + len(ppm_params_rotation)//2 if 'rotation' in PARAMETERS_TO_ESTIMATE or 'all' in PARAMETERS_TO_ESTIMATE else len(ppm_params_to_estimate)
 
@@ -148,7 +148,7 @@ def main(args):
         loss_fn = ScaleLoss()
     elif PARAMETERS_TO_ESTIMATE == 'shape_keys':
         loss_fn = ShapeKeysLoss()
-    
+
     # MARK: - Optimizer
     if OPTIMIZER == 'adamw':
         optimizer = torch.optim.AdamW(model.parameters(),
@@ -158,7 +158,7 @@ def main(args):
 
         if MODEL_PATH is not None:
             optimizer.load_state_dict(torch.load(MODEL_PATH, map_location=torch.device(DEVICE))['optimizer_state_dict'])
-    
+
     elif OPTIMIZER == 'sam':
         base_optimizer = torch.optim.SGD
         optimizer = SAM(model.parameters(), base_optimizer, lr=LEARNING_RATE, momentum=0.9)
@@ -355,7 +355,7 @@ def main(args):
                         writer.add_image('Val/PPM', ppm_img, epoch, dataformats='HW')
                         writer.add_image('Val/PPM_target', ppm_target_img, epoch, dataformats='HW')
 
-                
+
                 #Early Stopping
                 val_loss_history = np.append(val_loss_history, val_loss_overall)
                 if EarlyStop.active():
@@ -380,17 +380,17 @@ def main(args):
                     'train': (1/weights_correct_tensorboard[0])*location_loss_overall / len(train_loader),
                     'val': (1/weights_correct_tensorboard[0])*location_val_loss_overall / len(val_loader),
                 }, epoch)
-                
+
                 writer.add_scalars('Shape Keys Loss', {
                     'train': (1/weights_correct_tensorboard[1])*shape_keys_loss_overall / len(train_loader),
                     'val': (1/weights_correct_tensorboard[1])*shape_keys_val_loss_overall / len(val_loader),
                 }, epoch)
-                
+
                 writer.add_scalars('Scale Loss', {
                     'train': (1/weights_correct_tensorboard[2])*scale_loss_overall / len(train_loader),
                     'val': (1/weights_correct_tensorboard[2])*scale_val_loss_overall / len(val_loader),
                 }, epoch)
-                
+
                 writer.add_scalars('Rotation Loss', {
                     'train': (1/weights_correct_tensorboard[3])*rotation_loss_overall / len(train_loader),
                     'val': (1/weights_correct_tensorboard[3])*rotation_val_loss_overall / len(val_loader),
@@ -404,15 +404,15 @@ def main(args):
                 writer.add_scalars('Location Loss', {
                     'train': (1/weights_correct_tensorboard[0])*location_loss_overall / len(train_loader),
                 }, epoch)
-                
+
                 writer.add_scalars('Shape Keys Loss', {
                     'train': (1/weights_correct_tensorboard[1])*shape_keys_loss_overall / len(train_loader),
                 }, epoch)
-                
+
                 writer.add_scalars('Scale Loss', {
                     'train': (1/weights_correct_tensorboard[2])*scale_loss_overall / len(train_loader),
                 }, epoch)
-                
+
                 writer.add_scalars('Rotation Loss', {
                     'train': (1/weights_correct_tensorboard[3])*rotation_loss_overall / len(train_loader),
                 }, epoch)
@@ -426,7 +426,7 @@ def main(args):
                 "rotation": model.weights[3],
             }, epoch)
 
-        if scheduler is not None:       
+        if scheduler is not None:
             scheduler.step()
 
         torch.save({
