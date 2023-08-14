@@ -170,3 +170,8 @@ dataset_location/
 dataset_rotation/
 location_data/
 rotation_data/
+
+
+.vscode
+.idea
+Mesh2PPM.bbprojectd
