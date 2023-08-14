@@ -1,14 +1,32 @@
-# Dependencies
+# Setup
+The scripts require Pyhton 3.10 
 
-(Optionally) Create a conda environment, and install [PyTorch](https://pytorch.org/get-started/locally/).
+## Dependencies
+torch
+pandas
+numpy
+cv2
+timm
+pyntcloud
+pyquaternion
+tqdm
+bpy
+BezierPPM
 
-Run the following commands:
-conda install pandas <br>
-conda install tqdm<br>
-pip install pyquaternion<br>
-pip install pyntcloud<br>
-conda install opencv<br>
-pip install timm<br>
-conda install tensorboard<br>
+# Data creation
+To create the data for training and validation run the script create_data.py. The arguments are as follows:
 
-Download the latest PyBezierPPM .whl file from the [releases page](https://github.com/Any2HRTF/PPM/releases).
+--output_path: Path to desired dataset save location
+--num_train: Number of training samples
+--num_test: Number of test samples
+--num_val: Number of validation samples
+--camera_jitter: Add camera jitter (Boolean)
+--camera_offset: Add global camera offset to account for average head radius (Boolean)
+--parameters_to_vary: PPM parameters to vary
+--cam_radius: Camera radius of rendered images
+
+# Model training
+To train a model use the script train.py with its options.
+
+# Model testing
+THe script test.py can be used for testing a trained model. See script for options.
