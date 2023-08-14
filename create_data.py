@@ -19,7 +19,7 @@ def get_camera_position(camera_jitter=False, camera_offset=False, cam_radius=0.1
     radius = cam_radius * np.ones(25) if not camera_jitter else cam_radius + np.random.uniform(-0.02, 0.02, 25)
     phi    = np.linspace(np.deg2rad(45),np.deg2rad(135),5)  + (np.random.uniform(-np.deg2rad(10), np.deg2rad(10), 5) if camera_jitter else 0)
     theta  = np.linspace(np.deg2rad(50),np.deg2rad(-50),5)   + (np.random.uniform(-np.deg2rad(10), np.deg2rad(10), 5) if camera_jitter else 0)
-    
+
     phi_theta = np.array(np.meshgrid(phi, theta)).T.reshape(-1,2)
     theta_m = np.concatenate((radius[:,np.newaxis],phi_theta), axis=1)
 
@@ -27,7 +27,7 @@ def get_camera_position(camera_jitter=False, camera_offset=False, cam_radius=0.1
     x, y, z = theta_m[:,0] * np.cos(theta_m[:,2]) * np.cos(theta_m[:,1]), \
         theta_m[:,0] * np.cos(theta_m[:,2]) * np.sin(theta_m[:,1]), \
         theta_m[:,0] * np.sin(theta_m[:,2])#
-    
+
     if camera_offset:
         average_head_radius = 0.066803074
         loc_cam = np.array([x, y + average_head_radius, z])
@@ -47,24 +47,24 @@ def create_parameter_csv(path, ppm_id, all_parameters, parameters_to_vary):
 
         elif 'Shape_key' in parameter:
             all_parameters[parameter] = rng.uniform(-1, 1)
-        
+
         elif 'Location_Parent-Bendy' in parameter:
-            
-            # apply offset in local coordinates (corresponds to average head radius 
+
+            # apply offset in local coordinates (corresponds to average head radius
             # obtained from manually fitting 10 measured example ears)
-            if 'X' in parameter:  
+            if 'X' in parameter:
                 all_parameters[parameter] = rng.uniform(-0.01, 0.01) - 0.002943
             elif 'Y' in parameter:
                 all_parameters[parameter] = rng.uniform(-0.01, 0.01) + 0.000036
             elif 'Z' in parameter:
-                all_parameters[parameter] = rng.uniform(-0.01, 0.01) + 0.012505 
+                all_parameters[parameter] = rng.uniform(-0.01, 0.01) + 0.012505
 
         elif 'Location' in parameter:
             all_parameters[parameter] = rng.uniform(-0.0015, 0.0015)
-        
+
         elif 'Scale_Parent-Bendy' in parameter:
             all_parameters[parameter] = rng.uniform(0.9, 1.1)
-        
+
         elif 'Scale' in parameter:
             all_parameters[parameter] = rng.uniform(0.1, 1.9)
 
@@ -102,7 +102,7 @@ def create_parameter_csv(path, ppm_id, all_parameters, parameters_to_vary):
             csvfile.write(f'{parameter},{value:e}\n')
 
 
-def export_ppm(path, ppm_id, camera_jitter, camera_offset, cam_radius):
+def export_ppm(path, ppm_id, camera_jitter, camera_offset, cam_radius, depth_closest, depth_farthest):
 
     camera_positions, camera_position_reference = get_camera_position(camera_jitter, camera_offset, cam_radius)
 
@@ -110,12 +110,11 @@ def export_ppm(path, ppm_id, camera_jitter, camera_offset, cam_radius):
 
     p.export_ply(path+f'/geometry/{ppm_id}.ply')
 
-    # set position and energy of light source
-    light = bpy.data.objects['Area']
-    light.location = np.array([-0.01, 0.15, 0.1]) * 1000
-    light.data.energy = 200000
-
     if camera_offset:
+        # set position and energy of light source
+        light = bpy.data.objects['Area']
+        light.location = np.array([-0.01, 0.15, 0.1]) * 1000
+        light.data.energy = 200000
         # shift light source in global y-direction as done for Parent-Bendy
         light.location[1] += 0.066803074 * 1000
 
@@ -127,8 +126,8 @@ def export_ppm(path, ppm_id, camera_jitter, camera_offset, cam_radius):
             resolution=256,
             camera_location=camera_positions[:,i],
             camera_location_reference=camera_position_reference,
-            depth_closest=0.15,
-            depth_farthest=0.45,
+            depth_closest=depth_closest,#0.15
+            depth_farthest=depth_farthest,#0.45
             file_path=path+f'/images/{ppm_id}',
             file_name=f'{i}',
             depth=True
@@ -137,7 +136,7 @@ def export_ppm(path, ppm_id, camera_jitter, camera_offset, cam_radius):
 
 
 def main(args):
-    
+
     OUTPUT_PATH = args.output_path
     NUM_TRAIN = args.num_train
     NUM_TEST = args.num_test
@@ -146,6 +145,8 @@ def main(args):
     CAMERA_JITTER = args.camera_jitter
     PARAMETERS_TO_VARY = args.parameters_to_vary
     CAM_RADIUS = args.cam_radius
+    DEPTH_CLOSEST = args.depth_closest
+    DEPTH_FARTHEST = args.depth_farthest
 
     TRAIN_DATA_PATH = OUTPUT_PATH + 'train' if OUTPUT_PATH[-1] == '/' else OUTPUT_PATH + '/train'
     if not os.path.exists(TRAIN_DATA_PATH):
@@ -155,7 +156,7 @@ def main(args):
         os.makedirs(TRAIN_DATA_PATH + '/images')
         os.makedirs(TRAIN_DATA_PATH + '/depth')
 
-    
+
     if NUM_TEST:
         TEST_DATA_PATH = OUTPUT_PATH + 'test' if OUTPUT_PATH[-1] == '/' else OUTPUT_PATH + '/test'
         if not os.path.exists(TEST_DATA_PATH):
@@ -197,27 +198,28 @@ def main(args):
         unique_id = uuid.uuid4()
         create_parameter_csv(TRAIN_DATA_PATH, unique_id, ppm_default, ppm_parameters_to_vary)
 
-    if NUM_TEST:
-        for _ in range(NUM_TEST):
-            unique_id = uuid.uuid4()
-            create_parameter_csv(TEST_DATA_PATH, unique_id, ppm_default, ppm_parameters_to_vary)
-    
     if NUM_VAL:
         for _ in range(NUM_VAL):
             unique_id = uuid.uuid4()
             create_parameter_csv(VAL_DATA_PATH, unique_id, ppm_default, ppm_parameters_to_vary)
 
+    if NUM_TEST:
+        for _ in range(NUM_TEST):
+            unique_id = uuid.uuid4()
+            create_parameter_csv(TEST_DATA_PATH, unique_id, ppm_default, ppm_parameters_to_vary)
+
     print('Exporting data...')
     for ppm_id in tqdm(os.listdir(TRAIN_DATA_PATH + '/parameters')):
-        export_ppm(TRAIN_DATA_PATH, ppm_id[:-4], CAMERA_JITTER, CAMERA_OFFSET, CAM_RADIUS)
-
-    if NUM_TEST:
-        for ppm_id in tqdm(os.listdir(TEST_DATA_PATH + '/parameters')):
-            export_ppm(TEST_DATA_PATH, ppm_id[:-4], CAMERA_JITTER, CAMERA_OFFSET, CAM_RADIUS)
+        export_ppm(TRAIN_DATA_PATH, ppm_id[:-4], CAMERA_JITTER, CAMERA_OFFSET, CAM_RADIUS, DEPTH_CLOSEST, DEPTH_FARTHEST)
 
     if NUM_VAL:
         for ppm_id in tqdm(os.listdir(VAL_DATA_PATH + '/parameters')):
-            export_ppm(VAL_DATA_PATH, ppm_id[:-4], CAMERA_JITTER, CAMERA_OFFSET, CAM_RADIUS)
+            export_ppm(VAL_DATA_PATH, ppm_id[:-4], CAMERA_JITTER, CAMERA_OFFSET, CAM_RADIUS, DEPTH_CLOSEST, DEPTH_FARTHEST)
+
+    if NUM_TEST:
+        for ppm_id in tqdm(os.listdir(TEST_DATA_PATH + '/parameters')):
+            export_ppm(TEST_DATA_PATH, ppm_id[:-4], CAMERA_JITTER, CAMERA_OFFSET, CAM_RADIUS, DEPTH_CLOSEST, DEPTH_FARTHEST)
+
 
 
 if __name__ == '__main__':
@@ -230,6 +232,8 @@ if __name__ == '__main__':
     parser.add_argument('--camera_offset', action=argparse.BooleanOptionalAction, help='Add global camera offset to account for average head radius')
     parser.add_argument('--parameters_to_vary', type=str, default='all', help='Parameters to vary')
     parser.add_argument('--cam_radius', type=float, default=0.18, help='Camera radius')
+    parser.add_argument('--depth_closest', type=float, default=0.0, help='Closest depth information (from camera position)')
+    parser.add_argument('--depth_farthest', type=float, default=0.25, help='Farthest depth information (from camera position)')
     args = parser.parse_args()
 
     main(args)
