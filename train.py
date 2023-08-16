@@ -153,8 +153,7 @@ def main(args):
     if OPTIMIZER == 'adamw':
         optimizer = torch.optim.AdamW(model.parameters(),
                                     lr=LEARNING_RATE,
-                                    weight_decay=WEIGHT_DECAY,
-                                    amsgrad=True)
+                                    weight_decay=WEIGHT_DECAY)
 
         if MODEL_PATH is not None:
             optimizer.load_state_dict(torch.load(MODEL_PATH, map_location=torch.device(DEVICE))['optimizer_state_dict'])
