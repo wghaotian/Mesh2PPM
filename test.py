@@ -20,6 +20,9 @@ def minimal_distances(P_points, Q_points) -> np.array:
 
     return np.sqrt(dist)
 
+def rmse_distance(P_points, Q_points) -> np.float32:
+    return np.mean(np.sqrt(np.sum((P_points-Q_points)**2, axis=1)))
+
 def main(args):
 
     TEST_DATASET = args.dataset
@@ -90,12 +93,12 @@ def main(args):
         depth=DEPTH,
         num_cam_views=NUM_CAM_VIEWS,
         return_id=True)
-    
+
     test_loader = torch.utils.data.DataLoader(
         test_dataset,
         batch_size=1,
         shuffle=False)
-    
+
     file_ids = []
     ground_truth_point_clouds = []
     ppm_prediction_clouds = []
@@ -117,7 +120,7 @@ def main(args):
             ppm_params_location_index=ppm_params_location_index if 'location' in PARAMETERS_TO_ESTIMATE or 'all' in PARAMETERS_TO_ESTIMATE else None,
             ppm_params_labels_full=ppm_full,
         )
-        
+
         ppm_prediction = BezierPPM(from_dict=predicition_export)
         ppm_prediction_point_cloud = ppm_prediction.points
 
@@ -130,57 +133,65 @@ def main(args):
             ground_truth_export[parameter] = ground_truth_export[parameter] / 1000
         ppm_ground_truth = BezierPPM(from_dict=ground_truth_export)
         ground_truth_point_cloud = ppm_ground_truth.points
-        
+
         ground_truth_export['id'] = batch['id'][0]
         ground_truth_export['path'] = TEST_DATASET
         ground_truth_list_of_dicts.append(ground_truth_export)
 
         file_ids.append(file_id)
         ground_truth_point_clouds.append(ground_truth_point_cloud)
-        ppm_prediction_clouds.append(ppm_prediction_point_cloud)      
+        ppm_prediction_clouds.append(ppm_prediction_point_cloud)
 
 
     print('Starting evaluation loop')
-    def test_loop(ground_truth_point_cloud, prediction_point_cloud, file_id, path):    
+    def test_loop(ground_truth_point_cloud, prediction_point_cloud, file_id, path):
+
         distandce_one = minimal_distances(prediction_point_cloud, ground_truth_point_cloud)
-        minimal_distances_direction_one_list_of_dict = {
-            'id': file_id,
-            'path': path,
-            'minimal_distances_max': np.max(distandce_one),
-            'minimal_distances_mean': np.mean(distandce_one),
-            'minimal_distances_min': np.min(distandce_one),
-            'minimal_distances_median': np.median(distandce_one),
-            'minimal_distances_0_95_quantile': np.quantile(distandce_one, 0.95),
-        }
-
         distandce_two = minimal_distances(ground_truth_point_cloud, prediction_point_cloud)
-        minimal_distances_direction_two_list_of_dict = {
+
+        minimal_distances_direction_list_of_dict = {
             'id': file_id,
             'path': path,
-            'minimal_distances_max': np.max(distandce_two),
-            'minimal_distances_mean': np.mean(distandce_two),
-            'minimal_distances_min': np.min(distandce_two),
-            'minimal_distances_median': np.median(distandce_two),
-            'minimal_distances_0_95_quantile': np.quantile(distandce_two, 0.95),
+            'minimal_distances_max_dir1': np.max(distandce_one),
+            'minimal_distances_mean_dir1': np.mean(distandce_one),
+            'minimal_distances_min_dir1': np.min(distandce_one),
+            'minimal_distances_median_dir1': np.median(distandce_one),
+            'minimal_distances_0_95_quantile_dir1': np.quantile(distandce_one, 0.95),
+            'minimal_distances_max_dir2': np.max(distandce_two),
+            'minimal_distances_mean_dir2': np.mean(distandce_two),
+            'minimal_distances_min_dir2': np.min(distandce_two),
+            'minimal_distances_median_dir2': np.median(distandce_two),
+            'minimal_distances_0_95_quantile_dir2': np.quantile(distandce_two, 0.95),
+            'minimal_distances_max': np.max([np.max(distandce_one), np.max(distandce_two)]),
+            'minimal_distances_mean': np.max([np.mean(distandce_one), np.mean(distandce_two)]),
+            'minimal_distances_min': np.max([np.min(distandce_one), np.min(distandce_two)]),
+            'minimal_distances_median': np.max([np.median(distandce_one), np.median(distandce_two)]),
+            'minimal_distances_0_95_quantile': np.max([np.quantile(distandce_one, 0.95), np.quantile(distandce_two, 0.95)]),
         }
 
-        return minimal_distances_direction_one_list_of_dict, minimal_distances_direction_two_list_of_dict
+        rmse = rmse_distance(prediction_point_cloud, ground_truth_point_cloud)
+
+        rmse_list_of_dict = {
+            'id': file_id,
+            'path': path,
+            'rmse': rmse,
+        }
+
+        return minimal_distances_direction_list_of_dict, rmse_list_of_dict
 
     results = Parallel(n_jobs=-1)(delayed(test_loop)(ground_truth_point_clouds[i], ppm_prediction_clouds[i], file_ids[i], TEST_DATASET) for i in range(len(ground_truth_point_clouds)))
-    minimal_distances_direction_one_list_of_dicts, minimal_distances_direction_two_list_of_dicts = zip(*results)
-    
+    minimal_distances_direction_list_of_dict, rmse_list_of_dict = zip(*results)
+
     ground_truth_df = pd.DataFrame(ground_truth_list_of_dicts)
     prediction_df = pd.DataFrame(prediction_list_of_dicts)
-
     ground_truth_df.to_csv(os.path.join(VALIDATION_EXPORT_PATH, 'ground_truth.csv'))
     prediction_df.to_csv(os.path.join(VALIDATION_EXPORT_PATH, 'inference_results.csv'))
 
-    minimal_distances_direction_one_df = pd.DataFrame(minimal_distances_direction_one_list_of_dicts)
-    minimal_distances_direction_two_df = pd.DataFrame(minimal_distances_direction_two_list_of_dicts)
+    minimal_distances_direction_df = pd.DataFrame(minimal_distances_direction_list_of_dict)
+    minimal_distances_direction_df.to_csv(os.path.join(VALIDATION_EXPORT_PATH, 'minimal_distances_direction.csv'))
 
-    minimal_distances_direction_one_df.to_csv(os.path.join(VALIDATION_EXPORT_PATH, 'minimal_distances_direction_1.csv'))
-    minimal_distances_direction_two_df.to_csv(os.path.join(VALIDATION_EXPORT_PATH, 'minimal_distances_direction_2.csv'))
-
+    rmse_df = pd.DataFrame(rmse_list_of_dict)
+    rmse_df.to_csv(os.path.join(VALIDATION_EXPORT_PATH, 'rmse.csv'))
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
