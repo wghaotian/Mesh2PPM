@@ -13,7 +13,7 @@ The scripts require Pyhton 3.10
 + pyquaternion
 + tqdm
 + bpy
-+ BezierPPM
++ bezierppm
 
 # Data creation
 
