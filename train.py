@@ -6,7 +6,7 @@ import argparse
 import torch
 import numpy as np
 from torch.utils.tensorboard import SummaryWriter
-from BezierPPM import BezierPPM
+from bezierppm import BezierPPM
 
 from src.sam import SAM
 from src.dataset import Mesh2PPMDataset

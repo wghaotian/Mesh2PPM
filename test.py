@@ -6,7 +6,7 @@ import pandas as pd
 import argparse
 from joblib import Parallel, delayed
 
-from BezierPPM import BezierPPM
+from bezierppm import BezierPPM
 
 from src.swin_transformer_v2 import SwinTransformerV2
 from src.ppm_helpers import map_output_to_ppm_dict
@@ -19,9 +19,6 @@ def minimal_distances(P_points, Q_points) -> np.array:
         dist[idx_pred] = np.min(np.sum((P_points[idx_pred, :] - Q_points)**2, axis=1))
 
     return np.sqrt(dist)
-
-def rmse_distance(P_points, Q_points) -> np.float32:
-    return np.mean(np.sqrt(np.sum((P_points-Q_points)**2, axis=1)))
 
 def main(args):
 
@@ -149,46 +146,20 @@ def main(args):
         distandce_one = minimal_distances(prediction_point_cloud, ground_truth_point_cloud)
         distandce_two = minimal_distances(ground_truth_point_cloud, prediction_point_cloud)
 
-        minimal_distances_direction_list_of_dict = {
-            'id': file_id,
-            'path': path,
-            'minimal_distances_max_dir1': np.max(distandce_one),
-            'minimal_distances_mean_dir1': np.mean(distandce_one),
-            'minimal_distances_min_dir1': np.min(distandce_one),
-            'minimal_distances_median_dir1': np.median(distandce_one),
-            'minimal_distances_0_95_quantile_dir1': np.quantile(distandce_one, 0.95),
-            'minimal_distances_max_dir2': np.max(distandce_two),
-            'minimal_distances_mean_dir2': np.mean(distandce_two),
-            'minimal_distances_min_dir2': np.min(distandce_two),
-            'minimal_distances_median_dir2': np.median(distandce_two),
-            'minimal_distances_0_95_quantile_dir2': np.quantile(distandce_two, 0.95),
-            'minimal_distances_max': np.max([np.max(distandce_one), np.max(distandce_two)]),
-            'minimal_distances_mean': np.max([np.mean(distandce_one), np.mean(distandce_two)]),
-            'minimal_distances_min': np.max([np.min(distandce_one), np.min(distandce_two)]),
-            'minimal_distances_median': np.max([np.median(distandce_one), np.median(distandce_two)]),
-            'minimal_distances_0_95_quantile': np.max([np.quantile(distandce_one, 0.95), np.quantile(distandce_two, 0.95)]),
-        }
-
-        rmse = rmse_distance(prediction_point_cloud, ground_truth_point_cloud)
-
         rmse_list_of_dict = {
             'id': file_id,
             'path': path,
-            'rmse': rmse,
+            'rmse': np.max([np.mean(distandce_one), np.mean(distandce_two)]),
         }
 
-        return minimal_distances_direction_list_of_dict, rmse_list_of_dict
+        return rmse_list_of_dict
 
-    results = Parallel(n_jobs=-1)(delayed(test_loop)(ground_truth_point_clouds[i], ppm_prediction_clouds[i], file_ids[i], TEST_DATASET) for i in range(len(ground_truth_point_clouds)))
-    minimal_distances_direction_list_of_dict, rmse_list_of_dict = zip(*results)
+    rmse_list_of_dict = Parallel(n_jobs=-1)(delayed(test_loop)(ground_truth_point_clouds[i], ppm_prediction_clouds[i], file_ids[i], TEST_DATASET) for i in range(len(ground_truth_point_clouds)))
 
     ground_truth_df = pd.DataFrame(ground_truth_list_of_dicts)
     prediction_df = pd.DataFrame(prediction_list_of_dicts)
     ground_truth_df.to_csv(os.path.join(VALIDATION_EXPORT_PATH, 'ground_truth.csv'))
     prediction_df.to_csv(os.path.join(VALIDATION_EXPORT_PATH, 'inference_results.csv'))
-
-    minimal_distances_direction_df = pd.DataFrame(minimal_distances_direction_list_of_dict)
-    minimal_distances_direction_df.to_csv(os.path.join(VALIDATION_EXPORT_PATH, 'minimal_distances_direction.csv'))
 
     rmse_df = pd.DataFrame(rmse_list_of_dict)
     rmse_df.to_csv(os.path.join(VALIDATION_EXPORT_PATH, 'rmse.csv'))

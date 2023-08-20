@@ -5,10 +5,10 @@ import cv2
 os.environ["OPENCV_IO_ENABLE_OPENEXR"]="1"
 from pyntcloud import PyntCloud
 from pandas import read_csv
-from BezierPPM import BezierPPM
+from bezierppm import BezierPPM
 
 class Mesh2PPMDataset(torch.utils.data.Dataset):
-    def __init__(self, 
+    def __init__(self,
         dataset_dir,
         ppm_params_to_estimate,
         depth,
@@ -16,7 +16,7 @@ class Mesh2PPMDataset(torch.utils.data.Dataset):
         return_images=True,
         return_point_cloud=False,
         return_id=False):
-        
+
         self.dataset_dir = dataset_dir
         self.all_file_identifiers = []
         for file in os.listdir(self.dataset_dir+'/parameters'):
@@ -40,12 +40,12 @@ class Mesh2PPMDataset(torch.utils.data.Dataset):
             self.cam_view_selection = list(range(25))
         else:
             raise ValueError('num_cam_views must be 1, 3, 9 or 25')
-        
+
         self.location_parameters = [param for param in list(BezierPPM().get_parameter_dict().keys()) if 'Location' in param]
 
     def __len__(self):
         return len(self.all_file_identifiers)
-    
+
     def __getitem__(self, idx: int) -> dict:
         file_identifier = self.all_file_identifiers[idx]
 

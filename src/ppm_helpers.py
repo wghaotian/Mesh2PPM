@@ -2,8 +2,8 @@ import numpy as np
 import tempfile
 import cv2
 
-from BezierPPM import BezierPPM
-from BezierPPM.math_helpers import minimal_distances
+from bezierppm import BezierPPM
+from bezierppm.math_helpers import minimal_distances
 from .math_helpers import get_quaternion_from_rotation_matrix, compute_rotation_matrix_from_ortho6d
 
 def map_output_to_ppm_dict(
@@ -16,7 +16,7 @@ def map_output_to_ppm_dict(
       ppm_params_labels_full:list[str],
       transform_rotation_parameters=True,
       ) -> list[dict]:
-   
+
 
     len_rotation_parameters = (len(ppm_params_rotation_index)//4)*6 if ppm_params_rotation_index is not None else 0
     len_shape_keys_parameters = len(ppm_params_shape_keys_index) if ppm_params_shape_keys_index is not None else 0
@@ -25,7 +25,7 @@ def map_output_to_ppm_dict(
 
     # init prediction export with copy of ground truth
     predicition_export = np.array(list(BezierPPM().get_parameter_dict().values()), dtype=np.float32)
-    
+
     if len_location_parameters > 0:
         predicition_export[ppm_params_location_index] = 1/1000*prediction[...,:len_location_parameters]
     if len_shape_keys_parameters > 0:
@@ -65,7 +65,7 @@ def get_minimal_distances_for_batch(
     mean_distance = 0
     median_distance = 0
     for i in range(prediction.shape[0]):
-        
+
         ppm = BezierPPM(from_dict=map_output_to_ppm_dict(prediction[i], ground_truth[i], ppm_params_rotation_index, ppm_params_shape_keys_index, ppm_params_scale_index, ppm_params_location_index, ppm_params_labels_full))
         ppm_target = BezierPPM(from_dict=dict(zip(ppm_params_labels_full, np.array(ground_truth[i]))))
 
@@ -78,7 +78,7 @@ def get_minimal_distances_for_batch(
 
     return min_distance/len(prediction), max_distance/len(prediction), mean_distance/len(prediction), median_distance/len(prediction)
 
-    
+
 def get_first_ppm_render_from_batch(
       prediction:np.ndarray,
       ground_truth:np.ndarray,
@@ -95,7 +95,7 @@ def get_first_ppm_render_from_batch(
     ppm_params_location_index = [ppm_params_labels_full.index(x) for x in ppm_params_location] if ppm_params_location is not None else None
 
     tempdir = tempfile.TemporaryDirectory().name
-        
+
     ppm = BezierPPM(from_dict=map_output_to_ppm_dict(prediction[0], ground_truth[0], ppm_params_rotation_index, ppm_params_shape_keys_index, ppm_params_scale_index, ppm_params_location_index, ppm_params_labels_full))
     ppm.render(
         resolution=256,
@@ -111,6 +111,6 @@ def get_first_ppm_render_from_batch(
         file_name='img',
         depth=False,)
     ppm_img_ground_truth = cv2.imread(tempdir+'/img.png', 0)
-    
+
 
     return ppm_img, ppm_img_ground_truth

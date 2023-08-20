@@ -2,7 +2,7 @@ import os
 import random
 import argparse
 import numpy as np
-from BezierPPM import BezierPPM
+from bezierppm import BezierPPM
 import uuid
 from pyquaternion import Quaternion
 from tqdm import tqdm
