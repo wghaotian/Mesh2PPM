@@ -5,6 +5,7 @@ from pandas import read_csv
 import pandas as pd
 import argparse
 from joblib import Parallel, delayed
+import tqdm
 
 from bezierppm import BezierPPM
 
@@ -65,11 +66,10 @@ def main(args):
     checkpoint = torch.load(MODEL_PATH, map_location=torch.device('cpu'))
     model.load_state_dict(checkpoint['model_state_dict'])
     epoch = checkpoint['epoch']
-    loss = checkpoint['loss']
 
     model.eval()
 
-    print(f'Starting eval on epoch {epoch} with loss {loss} for model found at {MODEL_PATH}')
+    print(f'Starting eval on epoch {epoch} for model found at {MODEL_PATH}')
 
     ppm_params_rotation_index = [ppm_full.index(x) for x in ppm_params_rotation] if ppm_params_rotation is not None else None
     ppm_params_shape_keys_index = [ppm_full.index(x) for x in ppm_params_shape_keys] if ppm_params_shape_keys is not None else None
@@ -96,7 +96,7 @@ def main(args):
     ppm_prediction_clouds = []
 
     print('Starting inference loop')
-    for batch in test_loader:
+    for batch in tqdm.tqdm(test_loader):
         ground_truth = batch['parameters_target_full'][0]
         file_id = batch['id'][0]
 
