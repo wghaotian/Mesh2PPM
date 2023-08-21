@@ -12,13 +12,8 @@ from src.swin_transformer_v2 import SwinTransformerV2
 from src.ppm_helpers import map_output_to_ppm_dict
 from src.dataset import Mesh2PPMDataset
 
-def minimal_distances(P_points, Q_points) -> np.array:
-
-    dist = np.zeros(P_points.shape[0], dtype=np.float32)
-    for idx_pred in range(dist.shape[0]):
-        dist[idx_pred] = np.min(np.sum((P_points[idx_pred, :] - Q_points)**2, axis=1))
-
-    return np.sqrt(dist)
+def rmse(P_points, Q_points) -> np.array:
+    return np.mean(np.sqrt(np.sum((P_points-Q_points)**2, axis=1)))
 
 def main(args):
 
@@ -143,13 +138,10 @@ def main(args):
     print('Starting evaluation loop')
     def test_loop(ground_truth_point_cloud, prediction_point_cloud, file_id, path):
 
-        distandce_one = minimal_distances(prediction_point_cloud, ground_truth_point_cloud)
-        distandce_two = minimal_distances(ground_truth_point_cloud, prediction_point_cloud)
-
         rmse_list_of_dict = {
             'id': file_id,
             'path': path,
-            'rmse': np.max([np.mean(distandce_one), np.mean(distandce_two)]),
+            'rmse': rmse(prediction_point_cloud, ground_truth_point_cloud),
         }
 
         return rmse_list_of_dict
