@@ -14,8 +14,8 @@ from src.ppm_helpers import map_output_to_ppm_dict
 from src.dataset import Mesh2PPMDataset
 from src.losses import CombinedLoss, LocationLoss, ShapeKeysLoss, ScaleLoss, GeodesicLoss6D
 
-def rmse(P_points, Q_points) -> np.array:
-    return np.mean(np.sqrt(np.sum((P_points-Q_points)**2, axis=1)))
+def distances(P_points, Q_points) -> np.array:
+    return np.sqrt(np.sum((P_points-Q_points)**2, axis=1))
 
 def main(args):
 
@@ -168,23 +168,29 @@ def main(args):
     print('Starting evaluation loop')
     def test_loop(ground_truth_point_cloud, prediction_point_cloud, file_id, path):
 
-        rmse_list_of_dict = {
+        d = distances(prediction_point_cloud, ground_truth_point_cloud)
+
+        distances_list_of_dict = {
             'id': file_id,
             'path': path,
-            'rmse': rmse(prediction_point_cloud, ground_truth_point_cloud),
+            'min': np.min(d),
+            'median': np.median(d),
+            'rmse': np.mean(d),
+            '0_95_quantile': np.quantile(d, 0.95),
+            'max': np.max(d),
         }
 
-        return rmse_list_of_dict
+        return distances_list_of_dict
 
-    rmse_list_of_dict = Parallel(n_jobs=-1)(delayed(test_loop)(ground_truth_point_clouds[i], ppm_prediction_clouds[i], file_ids[i], TEST_DATASET) for i in range(len(ground_truth_point_clouds)))
-
+    distances_list_of_dict = Parallel(n_jobs=-1)(delayed(test_loop)(ground_truth_point_clouds[i], ppm_prediction_clouds[i], file_ids[i], TEST_DATASET) for i in range(len(ground_truth_point_clouds)))
+    
     ground_truth_df = pd.DataFrame(ground_truth_list_of_dicts)
     prediction_df = pd.DataFrame(prediction_list_of_dicts)
     ground_truth_df.to_csv(os.path.join(VALIDATION_EXPORT_PATH, 'ground_truth.csv'))
     prediction_df.to_csv(os.path.join(VALIDATION_EXPORT_PATH, 'inference_results.csv'))
 
-    rmse_df = pd.DataFrame(rmse_list_of_dict)
-    rmse_df.to_csv(os.path.join(VALIDATION_EXPORT_PATH, 'rmse.csv'))
+    distances_df = pd.DataFrame(distances_list_of_dict)
+    distances_df.to_csv(os.path.join(VALIDATION_EXPORT_PATH, 'distances.csv'))
     
     loss_df = pd.DataFrame(loss_list_of_dicts)
     loss_df.to_csv(os.path.join(VALIDATION_EXPORT_PATH, 'loss.csv'))
