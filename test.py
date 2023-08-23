@@ -12,6 +12,7 @@ from bezierppm import BezierPPM
 from src.swin_transformer_v2 import SwinTransformerV2
 from src.ppm_helpers import map_output_to_ppm_dict
 from src.dataset import Mesh2PPMDataset
+from src.losses import CombinedLoss, LocationLoss, ShapeKeysLoss, ScaleLoss, GeodesicLoss6D
 
 def rmse(P_points, Q_points) -> np.array:
     return np.mean(np.sqrt(np.sum((P_points-Q_points)**2, axis=1)))
@@ -62,6 +63,23 @@ def main(args):
         depths = [2, 3, 2],
         num_heads = [32, 64, 128],
     )
+    
+    if PARAMETERS_TO_ESTIMATE in ['all', 'all_local']:
+        loss_fn = CombinedLoss(
+            parameters_to_estimate=ppm_params_to_estimate,
+            location_parameters=ppm_params_location,
+            rotation_parameters=ppm_params_rotation,
+            shape_keys_parameters=ppm_params_shape_keys,
+            scale_parameters=ppm_params_scale,
+            way_to_combine_loss=WAY_TO_COMBINE_LOSS)
+    elif PARAMETERS_TO_ESTIMATE == 'location':
+        loss_fn = LocationLoss()
+    elif PARAMETERS_TO_ESTIMATE == 'rotation':
+        loss_fn = GeodesicLoss6D()
+    elif PARAMETERS_TO_ESTIMATE == 'scale':
+        loss_fn = ScaleLoss()
+    elif PARAMETERS_TO_ESTIMATE == 'shape_keys':
+        loss_fn = ShapeKeysLoss()
 
     checkpoint = torch.load(MODEL_PATH, map_location=torch.device('cpu'))
     model.load_state_dict(checkpoint['model_state_dict'])
@@ -94,6 +112,7 @@ def main(args):
     file_ids = []
     ground_truth_point_clouds = []
     ppm_prediction_clouds = []
+    loss_list_of_dicts = []
 
     print('Starting inference loop')
     for batch in tqdm.tqdm(test_loader):
@@ -102,6 +121,17 @@ def main(args):
 
         with torch.no_grad():
             prediction = model(batch['input'])[0]
+
+            target = batch['parameters_target'][0]
+            loss = loss_fn(target, prediction)
+            
+        loss_list_of_dicts.append(
+            {
+                'id': file_id,
+                'path': TEST_DATASET,
+                'loss': loss.item()
+            }
+        )
 
         predicition_export = map_output_to_ppm_dict(
             prediction=prediction,
@@ -155,6 +185,9 @@ def main(args):
 
     rmse_df = pd.DataFrame(rmse_list_of_dict)
     rmse_df.to_csv(os.path.join(VALIDATION_EXPORT_PATH, 'rmse.csv'))
+    
+    loss_df = pd.DataFrame(loss_list_of_dicts)
+    loss_df.to_csv(os.path.join(VALIDATION_EXPORT_PATH, 'loss.csv'))
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
