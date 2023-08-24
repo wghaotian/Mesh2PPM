@@ -123,7 +123,7 @@ def main(args):
             prediction = model(batch['input'])[0]
 
             target = batch['parameters_target'][0]
-            loss = loss_fn(target, prediction)
+            loss = loss_fn(target[np.newaxis,...], prediction[np.newaxis,...])
             
         loss_list_of_dicts.append(
             {
