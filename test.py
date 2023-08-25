@@ -178,6 +178,8 @@ def main(args):
             'rmse': np.mean(d),
             '0_95_quantile': np.quantile(d, 0.95),
             'max': np.max(d),
+            'completeness_1mm': 1 - d[d>1].shape[0]/d.shape[0],
+            'completeness_2mm': 1 - d[d>2].shape[0]/d.shape[0],
         }
 
         return distances_list_of_dict
