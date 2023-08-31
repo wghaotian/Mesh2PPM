@@ -63,7 +63,7 @@ def main(args):
         depths = [2, 3, 2],
         num_heads = [32, 64, 128],
     )
-    
+
     if PARAMETERS_TO_ESTIMATE in ['all', 'all_local']:
         loss_fn = CombinedLoss(
             parameters_to_estimate=ppm_params_to_estimate,
@@ -124,7 +124,7 @@ def main(args):
 
             target = batch['parameters_target'][0]
             loss = loss_fn(target[np.newaxis,...], prediction[np.newaxis,...])
-            
+
         loss_list_of_dicts.append(
             {
                 'id': file_id,
@@ -173,7 +173,7 @@ def main(args):
         distances_list_of_dict = {
             'id': file_id,
             'path': path,
-            'rmse': np.mean(d),
+            'rmse': np.sqrt(np.mean(d**2)),
             'completeness_1mm': 1 - d[d>1].shape[0]/d.shape[0],
             'completeness_2mm': 1 - d[d>2].shape[0]/d.shape[0],
         }
@@ -181,7 +181,7 @@ def main(args):
         return distances_list_of_dict
 
     distances_list_of_dict = Parallel(n_jobs=-1)(delayed(test_loop)(ground_truth_point_clouds[i], ppm_prediction_clouds[i], file_ids[i], TEST_DATASET) for i in range(len(ground_truth_point_clouds)))
-    
+
     ground_truth_df = pd.DataFrame(ground_truth_list_of_dicts)
     prediction_df = pd.DataFrame(prediction_list_of_dicts)
     ground_truth_df.to_csv(os.path.join(VALIDATION_EXPORT_PATH, 'ground_truth.csv'))
@@ -189,7 +189,7 @@ def main(args):
 
     distances_df = pd.DataFrame(distances_list_of_dict)
     distances_df.to_csv(os.path.join(VALIDATION_EXPORT_PATH, 'distances.csv'))
-    
+
     loss_df = pd.DataFrame(loss_list_of_dicts)
     loss_df.to_csv(os.path.join(VALIDATION_EXPORT_PATH, 'loss.csv'))
 
