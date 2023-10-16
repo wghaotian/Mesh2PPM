@@ -303,7 +303,7 @@ def main(args):
 
             if batch_idx == 0:
                 ppm_img, ppm_target_img = get_first_ppm_render_from_batch(prediction.clone().detach().cpu(),
-                    target.clone().detach().cpu(),
+                    batch['parameters_target_full'].clone().detach().cpu(),
                     ppm_params_location=ppm_params_location if PARAMETERS_TO_ESTIMATE in ['all', 'all_local', 'location'] else None,
                     ppm_params_rotation=ppm_params_rotation if PARAMETERS_TO_ESTIMATE in ['all', 'all_local', 'rotation'] else None,
                     ppm_params_scale=ppm_params_scale if PARAMETERS_TO_ESTIMATE in ['all', 'all_local', 'scale'] else None,
@@ -343,7 +343,7 @@ def main(args):
 
                     if batch_idx == 0:
                         ppm_img, ppm_target_img = get_first_ppm_render_from_batch(prediction.clone().detach().cpu(),
-                            target.clone().detach().cpu(),
+                            batch['parameters_target_full'].clone().detach().cpu(),
                             ppm_params_location=ppm_params_location if PARAMETERS_TO_ESTIMATE in ['all', 'all_local', 'location'] else None,
                             ppm_params_rotation=ppm_params_rotation if PARAMETERS_TO_ESTIMATE in ['all', 'all_local', 'rotation'] else None,
                             ppm_params_scale=ppm_params_scale if PARAMETERS_TO_ESTIMATE in ['all', 'all_local', 'scale'] else None,

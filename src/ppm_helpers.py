@@ -103,7 +103,10 @@ def get_first_ppm_render_from_batch(
         depth=False,)
     ppm_img = cv2.imread(tempdir+'/img.png', 0)
 
-    ppm_ground_truth = BezierPPM(from_dict=map_output_to_ppm_dict(ground_truth[0], ppm_params_rotation_index, ppm_params_shape_keys_index, ppm_params_scale_index, ppm_params_location_index, ppm_params_labels_full, transform_rotation_parameters=False))
+    ground_truth_export = dict(zip(list(BezierPPM().get_parameter_dict().keys()), [float(i) for i in list(ground_truth[0])]))
+    for parameter in ppm_params_location:
+        ground_truth_export[parameter] /= 1000
+    ppm_ground_truth = BezierPPM(from_dict=ground_truth_export)
     ppm_ground_truth.render(
         resolution=256,
         file_path=tempdir,
