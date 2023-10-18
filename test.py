@@ -25,6 +25,7 @@ def main(args):
     DEPTH = args.depth
     PARAMETERS_TO_ESTIMATE = args.parameters_to_estimate
     NUM_CAM_VIEWS = args.num_cam_views
+    WAY_TO_COMBINE_LOSS = args.way_to_combine_loss
 
     ppm_full = list(BezierPPM().get_parameter_dict().keys())
     if PARAMETERS_TO_ESTIMATE.lower() == 'all':
@@ -123,17 +124,17 @@ def main(args):
             prediction = model(batch['input'])[0]
 
             target = batch['parameters_target'][0]
-            loss = loss_fn(target[np.newaxis,...], prediction[np.newaxis,...])
+            loss = loss_fn(target[np.newaxis,...], prediction[np.newaxis,...], model.weights)
 
         loss_list_of_dicts.append(
             {
                 'id': file_id,
                 'path': TEST_DATASET,
-                'loss': loss.item()
+                'loss': loss[0].item()
             }
         )
 
-        predicition_export = map_output_to_ppm_dict(
+        prediction_export = map_output_to_ppm_dict(
             prediction=prediction,
             ppm_params_rotation_index=ppm_params_rotation_index if 'rotation' in PARAMETERS_TO_ESTIMATE or 'all' in PARAMETERS_TO_ESTIMATE else None,
             ppm_params_shape_keys_index=ppm_params_shape_keys_index if 'shape_keys' in PARAMETERS_TO_ESTIMATE or 'all' in PARAMETERS_TO_ESTIMATE else None,
@@ -142,12 +143,12 @@ def main(args):
             ppm_params_labels_full=ppm_full,
         )
 
-        ppm_prediction = BezierPPM(from_dict=predicition_export)
+        ppm_prediction = BezierPPM(from_dict=prediction_export)
         ppm_prediction_point_cloud = ppm_prediction.points
 
-        predicition_export['id'] = file_id
-        predicition_export['path'] = TEST_DATASET
-        prediction_list_of_dicts.append(predicition_export)
+        prediction_export['id'] = file_id
+        prediction_export['path'] = TEST_DATASET
+        prediction_list_of_dicts.append(prediction_export)
 
         ground_truth_export = dict(zip(ppm_full, [float(i) for i in list(ground_truth)]))
         for parameter in test_dataset.location_parameters:
@@ -200,5 +201,6 @@ if __name__ == '__main__':
     parser.add_argument('--depth', action=argparse.BooleanOptionalAction, help='Whether to use depth images')
     parser.add_argument('--parameters_to_estimate', type=str, default='all', help='Parameters to estimate')
     parser.add_argument('--num_cam_views', type=int, default=25, required=False, help='Number of camera views per PPM sample')
+    parser.add_argument('--way_to_combine_loss', type=str, default='sum', required=False, help='Loss-weighting strategy. choose from: sum, sum_divided_by_max, sum_divided_by_max_geol_squared, sum_divided_by_goal, GradNorm')
 
     main(parser.parse_args())
