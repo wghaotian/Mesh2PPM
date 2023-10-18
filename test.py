@@ -17,6 +17,27 @@ from src.losses import CombinedLoss, LocationLoss, ShapeKeysLoss, ScaleLoss, Geo
 def distances(P_points, Q_points) -> np.array:
     return np.sqrt(np.sum((P_points-Q_points)**2, axis=1))
 
+def minimal_distances(P_points, Q_points) -> np.ndarray:
+    """ Computes the minimal distances between two point clouds P and Q.
+    P and Q can be of type PPM or np.ndarray.
+
+    Parameters
+    ----------
+    P : PPM or np.ndarray
+    Q : PPM or np.ndarray
+
+    Returns
+    -------
+    np.ndarray
+        Minimal distances between P and Q.
+    """
+
+    min_distances = np.zeros(P_points.shape[0], dtype=np.float32)
+    for idx_pred in range(min_distances.shape[0]):
+        min_distances[idx_pred] = np.min(np.sum((P_points[idx_pred, :] - Q_points)**2, axis=1))        
+
+    return np.sqrt(min_distances)
+
 def main(args):
 
     TEST_DATASET = args.dataset
@@ -170,12 +191,17 @@ def main(args):
 
         d = distances(prediction_point_cloud, ground_truth_point_cloud)
 
+        dmin1 = minimal_distances(prediction_point_cloud, ground_truth_point_cloud)
+        dmin2 = minimal_distances(ground_truth_point_cloud, prediction_point_cloud)
+
         distances_list_of_dict = {
             'id': file_id,
             'path': path,
             'rmse': np.sqrt(np.mean(d**2)),
             'completeness_1mm': 1 - d[d>1].shape[0]/d.shape[0],
             'completeness_2mm': 1 - d[d>2].shape[0]/d.shape[0],
+            'pompeiu_hausdorff': np.max(np.max(dmin1), np.max(dmin2)),
+            'chamfer_mean': np.mean(dmin1) + np.mean(dmin2)
         }
 
         return distances_list_of_dict
