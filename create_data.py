@@ -53,26 +53,26 @@ def create_parameter_csv(path, ppm_id, all_parameters, parameters_to_vary):
             # apply offset in local coordinates (corresponds to average head radius
             # obtained from manually fitting 10 measured example ears)
             if 'X' in parameter:
-                all_parameters[parameter] = rng.uniform(-0.01, 0.01) - 0.002943
+                all_parameters[parameter] = rng.uniform(-0.005, 0.005) - 0.002943
             elif 'Y' in parameter:
-                all_parameters[parameter] = rng.uniform(-0.01, 0.01) + 0.000036
+                all_parameters[parameter] = rng.uniform(-0.005, 0.005) + 0.000036
             elif 'Z' in parameter:
-                all_parameters[parameter] = rng.uniform(-0.01, 0.01) + 0.012505
+                all_parameters[parameter] = rng.uniform(-0.005, 0.005) + 0.012505
 
         elif 'Location' in parameter:
-            all_parameters[parameter] = rng.uniform(-0.0015, 0.0015)
+            all_parameters[parameter] = rng.uniform(-0.001, 0.001)
 
         elif 'Scale_Parent-Bendy' in parameter:
             all_parameters[parameter] = rng.uniform(0.9, 1.1)
 
         elif 'Scale' in parameter:
-            all_parameters[parameter] = rng.uniform(0.1, 1.9)
+            all_parameters[parameter] = rng.uniform(0.25, 1.75)
 
         elif 'Rotation' and 'W' in parameter:
             if 'Parent-Bendy' in parameter:
                 theta = 10
             else:
-                theta = 60
+                theta = 20
 
             theta_x = np.deg2rad(rng.uniform(-theta, theta))
             theta_y = np.deg2rad(rng.uniform(-theta, theta))
