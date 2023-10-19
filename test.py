@@ -6,6 +6,7 @@ import pandas as pd
 import argparse
 from joblib import Parallel, delayed
 import tqdm
+import shutil
 
 from bezierppm import BezierPPM
 
@@ -210,6 +211,11 @@ def main(args):
 
     ground_truth_df = pd.DataFrame(ground_truth_list_of_dicts)
     prediction_df = pd.DataFrame(prediction_list_of_dicts)
+
+    if os.path.exists(VALIDATION_EXPORT_PATH):
+        shutil.rmtree(VALIDATION_EXPORT_PATH)
+    os.makedirs(VALIDATION_EXPORT_PATH)
+
     ground_truth_df.to_csv(os.path.join(VALIDATION_EXPORT_PATH, 'ground_truth.csv'))
     prediction_df.to_csv(os.path.join(VALIDATION_EXPORT_PATH, 'inference_results.csv'))
 
