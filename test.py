@@ -200,7 +200,7 @@ def main(args):
             'rmse': np.sqrt(np.mean(d**2)),
             'completeness_1mm': 1 - d[d>1].shape[0]/d.shape[0],
             'completeness_2mm': 1 - d[d>2].shape[0]/d.shape[0],
-            'pompeiu_hausdorff': np.max(np.max(dmin1), np.max(dmin2)),
+            'pompeiu_hausdorff': np.max([np.max(dmin1), np.max(dmin2)]),
             'chamfer_mean': np.mean(dmin1) + np.mean(dmin2)
         }
 
