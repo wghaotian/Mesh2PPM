@@ -114,12 +114,13 @@ def export_ppm(path, ppm_id, camera_jitter, camera_offset, cam_radius, depth_clo
 
     p.export_ply(path+f'/geometry/{ppm_id}.ply')
 
+    # set position and energy of light source
+    light = bpy.data.objects['Area']
+    light.location = np.array([-0.01, 0.15, 0.1]) * 1000
+    light.data.energy = 200000
+
     if camera_offset:
-        # set position and energy of light source
-        light = bpy.data.objects['Area']
-        light.location = np.array([-0.01, 0.15, 0.1]) * 1000
-        light.data.energy = 200000
-        # shift light source in global coordinates as done for Parent-Bendy
+        # shift light source in global  as done for Parent-Bendy
         light.location[0] += 0.002491701 * 1000
         light.location[1] += 0.066803074 * 1000
         light.location[2] += 0.002296861 * 1000
