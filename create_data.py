@@ -49,15 +49,19 @@ def create_parameter_csv(path, ppm_id, all_parameters, parameters_to_vary):
             all_parameters[parameter] = rng.uniform(-1, 1)
 
         elif 'Location_Parent-Bendy' in parameter:
-
-            # apply offset in local coordinates (corresponds to average head radius
-            # obtained from manually fitting 10 measured example ears)
+            # draw random point from a Cartesian-coordinate distribution inside a spherical volume of radius r
+            r = 0.01
+            while True:
+                x, y, z = rng.uniform(-r, r, 3)
+                if x**2 + y**2 + z**2 <= r**2:
+                    break
+          
             if 'X' in parameter:
-                all_parameters[parameter] = rng.uniform(-0.005, 0.005) - 0.002943
+                all_parameters[parameter] = x - 0.003408 
             elif 'Y' in parameter:
-                all_parameters[parameter] = rng.uniform(-0.005, 0.005) + 0.000036
+                all_parameters[parameter] = y + 0.000479
             elif 'Z' in parameter:
-                all_parameters[parameter] = rng.uniform(-0.005, 0.005) + 0.012505
+                all_parameters[parameter] = z + 0.012394
 
         elif 'Location' in parameter:
             all_parameters[parameter] = rng.uniform(-0.001, 0.001)
@@ -115,8 +119,10 @@ def export_ppm(path, ppm_id, camera_jitter, camera_offset, cam_radius, depth_clo
         light = bpy.data.objects['Area']
         light.location = np.array([-0.01, 0.15, 0.1]) * 1000
         light.data.energy = 200000
-        # shift light source in global y-direction as done for Parent-Bendy
+        # shift light source in global coordinates as done for Parent-Bendy
+        light.location[0] += 0.002491701 * 1000
         light.location[1] += 0.066803074 * 1000
+        light.location[2] += 0.002296861 * 1000
 
     os.mkdir(path+f'/images/{ppm_id}')
     os.mkdir(path+f'/depth/{ppm_id}')
