@@ -53,7 +53,6 @@ def main(args):
 
 
     DEVICE = 'cuda' if torch.cuda.is_available() else 'mps' if torch.backends.mps.is_available() else 'cpu'
-    # DEVICE = 'cpu'
 
     ppm_full = list(BezierPPM().get_parameter_dict().keys())
     if PARAMETERS_TO_ESTIMATE.lower() == 'all':
