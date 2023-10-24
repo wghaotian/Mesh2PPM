@@ -54,16 +54,8 @@ def main(args):
         ppm_params_to_estimate = [item for item in ppm_full]
     elif PARAMETERS_TO_ESTIMATE.lower() == 'all_local':
         ppm_params_to_estimate = [item for item in ppm_full if 'Parent' not in item]
-    elif PARAMETERS_TO_ESTIMATE.lower() == 'location':
-        ppm_params_to_estimate = [item for item in ppm_full if 'Location' in item and 'Parent' not in item]
-    elif PARAMETERS_TO_ESTIMATE.lower() == 'rotation':
-        ppm_params_to_estimate = [item for item in ppm_full if 'Rotation' in item and 'Parent' not in item]
-    elif PARAMETERS_TO_ESTIMATE.lower() == 'scale':
-        ppm_params_to_estimate = [item for item in ppm_full if 'Scale' in item and 'Parent' not in item]
-    elif PARAMETERS_TO_ESTIMATE.lower() == 'shape_keys':
-        ppm_params_to_estimate = [item for item in ppm_full if 'Shape_key' in item]
     else:
-        raise Exception('Invalid parameter type. Must be one of: all, all_local, location, rotation, scale, shape_keys')
+        raise Exception('Invalid parameter type. Must be one of: all, all_local')
 
     if PARAMETERS_TO_ESTIMATE == 'all':
         ppm_params_location = [item for item in ppm_params_to_estimate if 'Location' in item]
@@ -87,23 +79,14 @@ def main(args):
         num_heads = [32, 64, 128],
     )
 
-    if PARAMETERS_TO_ESTIMATE in ['all', 'all_local']:
-        loss_fn = CombinedLoss(
-            parameters_to_estimate=ppm_params_to_estimate,
-            parameters_to_estimate_type=PARAMETERS_TO_ESTIMATE,
-            location_parameters=ppm_params_location,
-            rotation_parameters=ppm_params_rotation,
-            shape_keys_parameters=ppm_params_shape_keys,
-            scale_parameters=ppm_params_scale,
-            way_to_combine_loss=WAY_TO_COMBINE_LOSS)
-    elif PARAMETERS_TO_ESTIMATE == 'location':
-        loss_fn = LocationLoss()
-    elif PARAMETERS_TO_ESTIMATE == 'rotation':
-        loss_fn = GeodesicLoss6D()
-    elif PARAMETERS_TO_ESTIMATE == 'scale':
-        loss_fn = ScaleLoss()
-    elif PARAMETERS_TO_ESTIMATE == 'shape_keys':
-        loss_fn = ShapeKeysLoss()
+    loss_fn = CombinedLoss(
+        parameters_to_estimate=ppm_params_to_estimate,
+        parameters_to_estimate_type=PARAMETERS_TO_ESTIMATE,
+        location_parameters=ppm_params_location,
+        rotation_parameters=ppm_params_rotation,
+        shape_keys_parameters=ppm_params_shape_keys,
+        scale_parameters=ppm_params_scale,
+        way_to_combine_loss=WAY_TO_COMBINE_LOSS)
 
     checkpoint = torch.load(MODEL_PATH, map_location=torch.device('cpu'))
     model.load_state_dict(checkpoint['model_state_dict'])
@@ -159,10 +142,10 @@ def main(args):
 
         prediction_export = map_output_to_ppm_dict(
             prediction=prediction,
-            ppm_params_rotation_index=ppm_params_rotation_index if 'rotation' in PARAMETERS_TO_ESTIMATE or 'all' in PARAMETERS_TO_ESTIMATE else None,
-            ppm_params_shape_keys_index=ppm_params_shape_keys_index if 'shape_keys' in PARAMETERS_TO_ESTIMATE or 'all' in PARAMETERS_TO_ESTIMATE else None,
-            ppm_params_scale_index=ppm_params_scale_index if 'scale' in PARAMETERS_TO_ESTIMATE or 'all' in PARAMETERS_TO_ESTIMATE else None,
-            ppm_params_location_index=ppm_params_location_index if 'location' in PARAMETERS_TO_ESTIMATE or 'all' in PARAMETERS_TO_ESTIMATE else None,
+            ppm_params_rotation_index=ppm_params_rotation_index,
+            ppm_params_shape_keys_index=ppm_params_shape_keys_index,
+            ppm_params_scale_index=ppm_params_scale_index,
+            ppm_params_location_index=ppm_params_location_index,
             ppm_params_labels_full=ppm_full,
         )
 

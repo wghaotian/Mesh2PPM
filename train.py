@@ -60,7 +60,7 @@ def main(args):
     elif PARAMETERS_TO_ESTIMATE.lower() == 'all_local':
         ppm_params_to_estimate = [item for item in ppm_full if 'Parent' not in item]
     else:
-        raise Exception('Invalid parameter type. Must be one of: all, all_local, location, rotation, scale, shape_keys')
+        raise Exception('Invalid parameter type. Must be one of: all, all_local')
 
     if PARAMETERS_TO_ESTIMATE == 'all':
         ppm_params_location = [item for item in ppm_params_to_estimate if 'Location' in item]
