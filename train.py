@@ -8,9 +8,8 @@ import numpy as np
 from torch.utils.tensorboard import SummaryWriter
 from bezierppm import BezierPPM
 
-from src.sam import SAM
 from src.dataset import Mesh2PPMDataset
-from src.losses import CombinedLoss, LocationLoss, ShapeKeysLoss, ScaleLoss, GeodesicLoss6D
+from src.losses import CombinedLoss
 from src.swin_transformer_v2 import SwinTransformerV2
 from src.earlystopping import EarlyStopping
 from src.ppm_helpers import get_first_ppm_render_from_batch
