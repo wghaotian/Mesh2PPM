@@ -90,6 +90,7 @@ def main(args):
     if PARAMETERS_TO_ESTIMATE in ['all', 'all_local']:
         loss_fn = CombinedLoss(
             parameters_to_estimate=ppm_params_to_estimate,
+            parameters_to_estimate_type=PARAMETERS_TO_ESTIMATE,
             location_parameters=ppm_params_location,
             rotation_parameters=ppm_params_rotation,
             shape_keys_parameters=ppm_params_shape_keys,
