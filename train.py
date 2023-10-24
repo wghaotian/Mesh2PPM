@@ -41,8 +41,6 @@ def main(args):
     WAY_TO_COMBINE_LOSS = args.way_to_combine_loss
     ALPHA = args.alpha_GradNorm
 
-    if WAY_TO_COMBINE_LOSS == "GradNorm" and OPTIMIZER == "sam":
-        raise ValueError("GradNorm and SAM do not work together")
 
     #Early Stopping
     val_loss_history = np.array([])
@@ -55,6 +53,7 @@ def main(args):
 
 
     DEVICE = 'cuda' if torch.cuda.is_available() else 'mps' if torch.backends.mps.is_available() else 'cpu'
+    # DEVICE = 'cpu'
 
     ppm_full = list(BezierPPM().get_parameter_dict().keys())
     if PARAMETERS_TO_ESTIMATE.lower() == 'all':
@@ -117,10 +116,15 @@ def main(args):
         window_size=8,
         depths = [2, 3, 2],
         num_heads = [32, 64, 128],
-    ).to(DEVICE)
+    )
 
     if MODEL_PATH is not None:
         model.load_state_dict(torch.load(MODEL_PATH, map_location=torch.device(DEVICE))['model_state_dict'])
+
+    if PARAMETERS_TO_ESTIMATE == 'all':
+        model.weights = torch.nn.Parameter(torch.tensor([1,1,1,1,1,1,1]).float())
+
+    model.to(DEVICE)
 
     # MARK: - Loss function
     loss_fn = CombinedLoss(
@@ -129,7 +133,8 @@ def main(args):
         rotation_parameters=ppm_params_rotation,
         shape_keys_parameters=ppm_params_shape_keys,
         scale_parameters=ppm_params_scale,
-        way_to_combine_loss=WAY_TO_COMBINE_LOSS)
+        way_to_combine_loss=WAY_TO_COMBINE_LOSS,
+        parameters_to_estimate_type=PARAMETERS_TO_ESTIMATE)
     # MARK: - Optimizer
     optimizer = torch.optim.AdamW(model.parameters(),
                                 lr=LEARNING_RATE,
@@ -181,15 +186,21 @@ def main(args):
         print(f'Epoch: {epoch}')
 
         model.train()
+        location_loss_global_overall = 0
         location_loss_overall = 0
         shape_keys_loss_overall = 0
+        scale_loss_global_overall = 0
         scale_loss_overall = 0
+        rotation_loss_global_overall = 0
         rotation_loss_overall = 0
         loss_overall = 0
 
+        location_val_loss_global_overall = 0
         location_val_loss_overall = 0
         shape_keys_val_loss_overall = 0
+        scale_val_loss_global_overall = 0
         scale_val_loss_overall = 0
+        rotation_val_loss_global_overall = 0
         rotation_val_loss_overall = 0
         val_loss_overall = 0
 
@@ -200,17 +211,23 @@ def main(args):
             target = batch['parameters_target'].to(DEVICE)
             prediction = model(data)
 
-            loss, location_loss, shape_keys_loss, scale_loss, rotation_loss = loss_fn(target, prediction, model.weights)
+            loss, location_loss, shape_keys_loss, scale_loss, rotation_loss, location_global_loss, scale_global_loss, rotation_global_loss = loss_fn(target, prediction, model.weights)
 
             task_loss = [location_loss, shape_keys_loss, scale_loss, rotation_loss]
+            if PARAMETERS_TO_ESTIMATE == 'all':
+                task_loss += [location_global_loss, scale_global_loss, rotation_global_loss]
             task_loss = torch.stack(task_loss)
             if epoch == 0:
                 initial_task_loss = task_loss.data.cpu().numpy()
 
+            location_loss_global_overall += location_global_loss.item() if location_global_loss is not torch.nan else 0
             location_loss_overall += location_loss.item() if location_loss is not torch.nan else 0
             shape_keys_loss_overall += shape_keys_loss.item() if shape_keys_loss is not torch.nan else 0
+            scale_loss_global_overall += scale_global_loss.item() if scale_global_loss is not torch.nan else 0
             scale_loss_overall += scale_loss.item() if scale_loss is not torch.nan else 0
+            rotation_loss_global_overall += rotation_global_loss.item() if rotation_global_loss is not torch.nan else 0
             rotation_loss_overall += rotation_loss.item() if rotation_loss is not torch.nan else 0
+
             loss_overall += loss.item()
 
             loss.backward(retain_graph=True)
@@ -255,10 +272,10 @@ def main(args):
             if batch_idx == 0:
                 ppm_img, ppm_target_img = get_first_ppm_render_from_batch(prediction.clone().detach().cpu(),
                     batch['parameters_target_full'].clone().detach().cpu(),
-                    ppm_params_location=ppm_params_location if PARAMETERS_TO_ESTIMATE in ['all', 'all_local', 'location'] else None,
-                    ppm_params_rotation=ppm_params_rotation if PARAMETERS_TO_ESTIMATE in ['all', 'all_local', 'rotation'] else None,
-                    ppm_params_scale=ppm_params_scale if PARAMETERS_TO_ESTIMATE in ['all', 'all_local', 'scale'] else None,
-                    ppm_params_shape_keys=ppm_params_shape_keys if PARAMETERS_TO_ESTIMATE in ['all', 'all_local', 'shape_keys'] else None,
+                    ppm_params_location=ppm_params_location,
+                    ppm_params_rotation=ppm_params_rotation,
+                    ppm_params_scale=ppm_params_scale,
+                    ppm_params_shape_keys=ppm_params_shape_keys,
                     ppm_params_labels_full=ppm_full,
                 )
 
@@ -266,10 +283,8 @@ def main(args):
                 writer.add_image('Train/PPM_target', ppm_target_img, epoch, dataformats='HW')
 
 
-        if PARAMETERS_TO_ESTIMATE in ['all', 'all_local']:
-            # renormalize
-            normalize_coeff = 4 / torch.sum(model.weights.data, dim = 0)
-            model.weights.data = model.weights.data * normalize_coeff
+        normalize_coeff = 4 / torch.sum(model.weights.data, dim = 0)
+        model.weights.data = model.weights.data * normalize_coeff
 
         if epoch % VAL_FREQ == 0:
             model.eval()
@@ -280,21 +295,24 @@ def main(args):
                     target = batch['parameters_target'].to(DEVICE)
                     prediction = model(data)
 
-                    val_loss, location_val_loss, shape_keys_val_loss, scale_val_loss, rotation_val_loss = loss_fn(target, prediction, model.weights)
+                    val_loss, location_val_loss, shape_keys_val_loss, scale_val_loss, rotation_val_loss, location_global_val_loss, scale_global_val_loss, rotation_global_val_loss = loss_fn(target, prediction, model.weights)
 
+                    location_val_loss_global_overall += location_global_val_loss.item() if location_global_val_loss is not torch.nan else 0
                     location_val_loss_overall += location_val_loss.item() if location_val_loss is not torch.nan else 0
                     shape_keys_val_loss_overall += shape_keys_val_loss.item() if shape_keys_val_loss is not torch.nan else 0
+                    scale_val_loss_global_overall += scale_global_val_loss.item() if scale_global_val_loss is not torch.nan else 0
                     scale_val_loss_overall += scale_val_loss.item() if scale_val_loss is not torch.nan else 0
+                    rotation_val_loss_global_overall += rotation_global_val_loss.item() if rotation_global_val_loss is not torch.nan else 0
                     rotation_val_loss_overall += rotation_val_loss.item() if rotation_val_loss is not torch.nan else 0
                     val_loss_overall += val_loss.item()
 
                     if batch_idx == 0:
                         ppm_img, ppm_target_img = get_first_ppm_render_from_batch(prediction.clone().detach().cpu(),
                             batch['parameters_target_full'].clone().detach().cpu(),
-                            ppm_params_location=ppm_params_location if PARAMETERS_TO_ESTIMATE in ['all', 'all_local', 'location'] else None,
-                            ppm_params_rotation=ppm_params_rotation if PARAMETERS_TO_ESTIMATE in ['all', 'all_local', 'rotation'] else None,
-                            ppm_params_scale=ppm_params_scale if PARAMETERS_TO_ESTIMATE in ['all', 'all_local', 'scale'] else None,
-                            ppm_params_shape_keys=ppm_params_shape_keys if PARAMETERS_TO_ESTIMATE in ['all', 'all_local', 'shape_keys'] else None,
+                            ppm_params_location=ppm_params_location,
+                            ppm_params_rotation=ppm_params_rotation,
+                            ppm_params_scale=ppm_params_scale,
+                            ppm_params_shape_keys=ppm_params_shape_keys,
                             ppm_params_labels_full=ppm_full,
                         )
 
@@ -312,65 +330,108 @@ def main(args):
             (f'\n\tVal Loss: {val_loss_overall / len(val_loader)}' if epoch % VAL_FREQ == 0 else ''))
 
         if WAY_TO_COMBINE_LOSS == "GradNorm":
-            weights_correct_tensorboard = model.weights
+            if PARAMETERS_TO_ESTIMATE == 'all':
+                weights_correct_tensorboard = model.weights
+            else:
+                weights_correct_tensorboard = np.ones(8)
+                weights_correct_tensorboard[0] = model.weights[0]
+                weights_correct_tensorboard[1] = model.weights[1]
+                weights_correct_tensorboard[2] = model.weights[2]
+                weights_correct_tensorboard[3] = model.weights[3]
         else:
-            weights_correct_tensorboard = [1,1,1,1]
+            weights_correct_tensorboard = [1,1,1,1,1,1,1,1]
 
         if epoch % VAL_FREQ == 0:
             writer.add_scalars('Loss', {
                 'train': loss_overall / len(train_loader),
                 'val': val_loss_overall / len(val_loader),
             }, epoch)
-            if PARAMETERS_TO_ESTIMATE in ['all', 'all_local']:
-                writer.add_scalars('Location Loss', {
-                    'train': (1/weights_correct_tensorboard[0])*location_loss_overall / len(train_loader),
-                    'val': (1/weights_correct_tensorboard[0])*location_val_loss_overall / len(val_loader),
-                }, epoch)
+            writer.add_scalars('Location Loss', {
+                'train': (1/weights_correct_tensorboard[0])*location_loss_overall / len(train_loader),
+                'val': (1/weights_correct_tensorboard[0])*location_val_loss_overall / len(val_loader),
+            }, epoch)
 
-                writer.add_scalars('Shape Keys Loss', {
-                    'train': (1/weights_correct_tensorboard[1])*shape_keys_loss_overall / len(train_loader),
-                    'val': (1/weights_correct_tensorboard[1])*shape_keys_val_loss_overall / len(val_loader),
-                }, epoch)
+            writer.add_scalars('Shape Keys Loss', {
+                'train': (1/weights_correct_tensorboard[1])*shape_keys_loss_overall / len(train_loader),
+                'val': (1/weights_correct_tensorboard[1])*shape_keys_val_loss_overall / len(val_loader),
+            }, epoch)
 
-                writer.add_scalars('Scale Loss', {
-                    'train': (1/weights_correct_tensorboard[2])*scale_loss_overall / len(train_loader),
-                    'val': (1/weights_correct_tensorboard[2])*scale_val_loss_overall / len(val_loader),
-                }, epoch)
+            writer.add_scalars('Scale Loss', {
+                'train': (1/weights_correct_tensorboard[2])*scale_loss_overall / len(train_loader),
+                'val': (1/weights_correct_tensorboard[2])*scale_val_loss_overall / len(val_loader),
+            }, epoch)
 
-                writer.add_scalars('Rotation Loss', {
-                    'train': (1/weights_correct_tensorboard[3])*rotation_loss_overall / len(train_loader),
-                    'val': (1/weights_correct_tensorboard[3])*rotation_val_loss_overall / len(val_loader),
-                }, epoch)
+            writer.add_scalars('Rotation Loss', {
+                'train': (1/weights_correct_tensorboard[3])*rotation_loss_overall / len(train_loader),
+                'val': (1/weights_correct_tensorboard[3])*rotation_val_loss_overall / len(val_loader),
+            }, epoch)
+
+            writer.add_scalars('Location Loss Global', {
+                'train': (1/weights_correct_tensorboard[4])*location_loss_global_overall / len(train_loader),
+                'val': (1/weights_correct_tensorboard[4])*location_val_loss_global_overall / len(val_loader),
+            }, epoch)
+
+            writer.add_scalars('Scale Loss Global', {
+                'train': (1/weights_correct_tensorboard[5])*scale_loss_global_overall / len(train_loader),
+                'val': (1/weights_correct_tensorboard[5])*scale_val_loss_global_overall / len(val_loader),
+            }, epoch)
+
+            writer.add_scalars('Rotation Loss Global', {
+                'train': (1/weights_correct_tensorboard[6])*rotation_loss_global_overall / len(train_loader),
+                'val': (1/weights_correct_tensorboard[6])*rotation_val_loss_global_overall / len(val_loader),
+            }, epoch)
 
         else:
             writer.add_scalars('Loss', {
                 'train': loss_overall / len(train_loader),
             }, epoch)
-            if PARAMETERS_TO_ESTIMATE in ['all', 'all_local']:
-                writer.add_scalars('Location Loss', {
-                    'train': (1/weights_correct_tensorboard[0])*location_loss_overall / len(train_loader),
-                }, epoch)
+            writer.add_scalars('Location Loss', {
+                'train': (1/weights_correct_tensorboard[0])*location_loss_overall / len(train_loader),
+            }, epoch)
 
-                writer.add_scalars('Shape Keys Loss', {
-                    'train': (1/weights_correct_tensorboard[1])*shape_keys_loss_overall / len(train_loader),
-                }, epoch)
+            writer.add_scalars('Shape Keys Loss', {
+                'train': (1/weights_correct_tensorboard[1])*shape_keys_loss_overall / len(train_loader),
+            }, epoch)
 
-                writer.add_scalars('Scale Loss', {
-                    'train': (1/weights_correct_tensorboard[2])*scale_loss_overall / len(train_loader),
-                }, epoch)
+            writer.add_scalars('Scale Loss', {
+                'train': (1/weights_correct_tensorboard[2])*scale_loss_overall / len(train_loader),
+            }, epoch)
 
-                writer.add_scalars('Rotation Loss', {
-                    'train': (1/weights_correct_tensorboard[3])*rotation_loss_overall / len(train_loader),
-                }, epoch)
+            writer.add_scalars('Rotation Loss', {
+                'train': (1/weights_correct_tensorboard[3])*rotation_loss_overall / len(train_loader),
+            }, epoch)
+
+            writer.add_scalars('Location Loss Global', {
+                'train': (1/weights_correct_tensorboard[4])*location_loss_global_overall / len(train_loader),
+            }, epoch)
+
+            writer.add_scalars('Scale Loss Global', {
+                'train': (1/weights_correct_tensorboard[5])*scale_loss_global_overall / len(train_loader),
+            }, epoch)
+
+            writer.add_scalars('Rotation Loss Global', {
+                'train': (1/weights_correct_tensorboard[6])*rotation_loss_global_overall / len(train_loader),
+            }, epoch)
 
         # learned weights from GradNorm
         if WAY_TO_COMBINE_LOSS == "GradNorm":
-            writer.add_scalars("weights GradNorm", {
-                "location": model.weights[0],
-                "shape key": model.weights[1],
-                "scale": model.weights[2],
-                "rotation": model.weights[3],
-            }, epoch)
+            if PARAMETERS_TO_ESTIMATE == 'all':
+                writer.add_scalars("weights GradNorm", {
+                    "location": model.weights[0],
+                    "shape key": model.weights[1],
+                    "scale": model.weights[2],
+                    "rotation": model.weights[3],
+                    "location global": model.weights[4],
+                    "scale global": model.weights[5],
+                    "rotation global": model.weights[6],
+                }, epoch)
+            else:
+                writer.add_scalars("weights GradNorm", {
+                    "location": model.weights[0],
+                    "shape key": model.weights[1],
+                    "scale": model.weights[2],
+                    "rotation": model.weights[3],
+                }, epoch)
 
         if scheduler is not None:
             scheduler.step()
