@@ -66,22 +66,10 @@ class CombinedLoss(torch.nn.Module):
         # possible parameters for way_to_combine:
         # sum, sum_divided_by_max, sum_divided_by_max_geol_squared, sum_divided_by_goal
 
-        try:
-            self.location_parameters_index = [parameters_to_estimate.index(item) for item in location_parameters]
-        except:
-            self.location_parameters_index = []
-        try:
-            self.rotation_parameters_index = [parameters_to_estimate.index(item) for item in rotation_parameters]
-        except:
-            self.rotation_parameters_index = []
-        try:
-            self.shape_keys_parameters_index = [parameters_to_estimate.index(item) for item in shape_keys_parameters]
-        except:
-            self.shape_keys_parameters_index = []
-        try:
-            self.scale_parameters_index = [parameters_to_estimate.index(item) for item in scale_parameters]
-        except:
-            self.scale_parameters_index = []
+        self.location_parameters_index = [parameters_to_estimate.index(item) for item in location_parameters]
+        self.rotation_parameters_index = [parameters_to_estimate.index(item) for item in rotation_parameters]
+        self.shape_keys_parameters_index = [parameters_to_estimate.index(item) for item in shape_keys_parameters]
+        self.scale_parameters_index = [parameters_to_estimate.index(item) for item in scale_parameters]
 
         self.rotation_loss = GeodesicLoss6D()
         self.location_loss = LocationLoss()
@@ -104,7 +92,9 @@ class CombinedLoss(torch.nn.Module):
             # divided by 5 percent quantile from the distribution of the losses on the generated data
             # did not work well
             self.weights = [1/0.01, 1/0.0009, 1/0.0016, 1/0.5]  # [location,  shape key, scale, rotation]
-
+        elif self.way_to_combine == "GradNorm":
+            # weights will be updated in every epoch in train.py
+            self.weights = np.nan
         else:
             raise ValueError("not valid way_to_combine_loss method")
 
@@ -112,10 +102,7 @@ class CombinedLoss(torch.nn.Module):
 
         loss = 0
 
-        if self.way_to_combine == "GradNorm":
-            # weights will be updated in every epoch in train.py
-            weights = weights
-        else:
+        if self.way_to_combine != "GradNorm":
             weights = self.weights
 
         location_prediction = prediction[:, :len(self.location_parameters_index)]
