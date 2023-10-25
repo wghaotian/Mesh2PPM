@@ -127,14 +127,30 @@ class CombinedLoss(torch.nn.Module):
             if self.way_to_combine != "GradNorm":
                 weights = self.weights
 
-            # global location
             location_global_prediction = prediction[:, :len(self.location_parameters_global_index)]
             location_global_target = target[:, self.location_parameters_global_index]
             location_global_loss = weights[0] * self.location_loss(location_global_target, location_global_prediction)
 
             loss += location_global_loss
 
-            # global scale
+            start = len(self.location_parameters_global_index)
+            end = len(self.location_parameters_global_index)+len(self.location_parameters_index)
+
+            location_prediction = prediction[:, start:end]
+            location_target = target[:, self.location_parameters_index]
+            location_loss = weights[3] * self.location_loss(location_target, location_prediction)
+
+            loss += location_loss
+
+            start = end
+            end = start + len(self.shape_keys_parameters_index)
+
+            shape_keys_prediction = prediction[:, start:end]
+            shape_keys_target = target[:, self.shape_keys_parameters_index]
+            shape_keys_loss = weights[4] * self.shape_keys_loss(shape_keys_target, shape_keys_prediction)
+
+            loss += shape_keys_loss
+
             start = end
             end = start + len(self.scale_parameters_global_index)
 
@@ -144,7 +160,15 @@ class CombinedLoss(torch.nn.Module):
 
             loss += scale_global_loss
 
-            # global rotation
+            start = end
+            end = start + len(self.scale_parameters_index)
+
+            scale_prediction = prediction[:, start:end]
+            scale_target = target[:, self.scale_parameters_index]
+            scale_loss = weights[5] * self.scale_loss(scale_target, scale_prediction)
+
+            loss += scale_loss
+
             start = end
             end = start + len(self.rotation_parameters_global_index)//4 * 6
 
@@ -158,39 +182,8 @@ class CombinedLoss(torch.nn.Module):
 
             loss += rotation_global_loss
 
-            # local location
-            start = len(self.location_parameters_global_index)
-            end = len(self.location_parameters_global_index)+len(self.location_parameters_index)
-
-            location_prediction = prediction[:, start:end]
-            location_target = target[:, self.location_parameters_index]
-            location_loss = weights[3] * self.location_loss(location_target, location_prediction)
-
-            loss += location_loss
-
-            # shape keys
-            start = end
-            end = start + len(self.shape_keys_parameters_index)
-
-            shape_keys_prediction = prediction[:, start:end]
-            shape_keys_target = target[:, self.shape_keys_parameters_index]
-            shape_keys_loss = weights[4] * self.shape_keys_loss(shape_keys_target, shape_keys_prediction)
-
-            loss += shape_keys_loss
-
-            # local scale
-            start = end
-            end = start + len(self.scale_parameters_index)
-
-            scale_prediction = prediction[:, start:end]
-            scale_target = target[:, self.scale_parameters_index]
-            scale_loss = weights[5] * self.scale_loss(scale_target, scale_prediction)
-
-            loss += scale_loss
-
             start = end
 
-            # local rotation
             rotation_prediction = prediction[:, start:]
             rotation_target = target[:, self.rotation_parameters_index]
 
@@ -206,14 +199,12 @@ class CombinedLoss(torch.nn.Module):
             if self.way_to_combine != "GradNorm":
                 weights = self.weights
 
-            # local location
             location_prediction = prediction[:, :len(self.location_parameters_index)]
             location_target = target[:, self.location_parameters_index]
             location_loss = weights[0] * self.location_loss(location_target, location_prediction)
 
             loss += location_loss
 
-            # shape keys
             shape_keys_prediction = prediction[:,
                                     len(self.location_parameters_index):len(self.location_parameters_index) + len(
                                         self.shape_keys_parameters_index)]
@@ -222,7 +213,6 @@ class CombinedLoss(torch.nn.Module):
 
             loss += shape_keys_loss
 
-            # local scale
             scale_prediction = prediction[:,
                                 len(self.location_parameters_index) + len(self.shape_keys_parameters_index):len(
                                     self.location_parameters_index) + len(self.shape_keys_parameters_index) + len(
@@ -232,7 +222,6 @@ class CombinedLoss(torch.nn.Module):
 
             loss += scale_loss
 
-            # local rotation
             rotation_prediction = prediction[:,
                                     len(self.location_parameters_index) + len(self.shape_keys_parameters_index) + len(
                                         self.scale_parameters_index):]
