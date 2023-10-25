@@ -282,7 +282,7 @@ def main(args):
                 writer.add_image('Train/PPM_target', ppm_target_img, epoch, dataformats='HW')
 
 
-        normalize_coeff = 4 / torch.sum(model.weights.data, dim = 0)
+        normalize_coeff = len(task_loss) / torch.sum(model.weights.data, dim = 0)
         model.weights.data = model.weights.data * normalize_coeff
 
         if epoch % VAL_FREQ == 0:
