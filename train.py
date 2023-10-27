@@ -276,6 +276,7 @@ def main(args):
                     ppm_params_scale=ppm_params_scale,
                     ppm_params_shape_keys=ppm_params_shape_keys,
                     ppm_params_labels_full=ppm_full,
+                    ppm_params_to_estimate=PARAMETERS_TO_ESTIMATE
                 )
 
                 writer.add_image('Train/PPM', ppm_img, epoch, dataformats='HW')
@@ -313,6 +314,7 @@ def main(args):
                             ppm_params_scale=ppm_params_scale,
                             ppm_params_shape_keys=ppm_params_shape_keys,
                             ppm_params_labels_full=ppm_full,
+                            ppm_params_to_estimate=PARAMETERS_TO_ESTIMATE
                         )
 
                         writer.add_image('Val/PPM', ppm_img, epoch, dataformats='HW')
@@ -463,15 +465,12 @@ if __name__ == '__main__':
     parser.add_argument('--way_to_combine_loss', type=str, default="sum", help='choose from: sum, sum_divided_by_max, sum_divided_by_max_geol_squared, sum_divided_by_goal, GradNorm')
     parser.add_argument("--alpha_GradNorm", type=float, default=1.5, help="asymmetry parameter used in GradNorm; higher alpha pushes weights further apart")
 
-
-    #Early Stopping
+    # early stopping
     parser.add_argument("--early_stop_method", type=str, default="", help="Method based on which ealy stopping is evaluated (if not specified early stopping isn't active)")
     parser.add_argument("--early_stop_max_epochs", type=int, default=500, help="Number of epochs")
     parser.add_argument("--patience", type=int, default=4, help="Number of evaluations with no improvement after which training will be stopped")
     parser.add_argument("--min_slope", type=float, default=0, help="Minimal slope to quailfiy as improvement")
     parser.add_argument("--min_delta", type=float, default=-0.01, help="Minimal change in consecutive values to quailfiy as improvement")
-    #parser.add_argument("--", type=, default=, help="")
-
 
     args = parser.parse_args()
 
