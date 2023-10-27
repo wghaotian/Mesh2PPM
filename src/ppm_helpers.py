@@ -85,7 +85,8 @@ def get_first_ppm_render_from_batch(
       ppm_params_shape_keys:np.ndarray,
       ppm_params_scale:np.ndarray,
       ppm_params_location:np.ndarray,
-      ppm_params_labels_full:list[str]
+      ppm_params_labels_full:list[str],
+      ppm_params_to_estimate:list[str]
     ) -> np.ndarray:
 
     ppm_params_rotation_index = [ppm_params_labels_full.index(x) for x in ppm_params_rotation] if ppm_params_rotation is not None else None
@@ -95,12 +96,33 @@ def get_first_ppm_render_from_batch(
 
     tempdir = tempfile.TemporaryDirectory().name
 
+    # camera settings
+    radius = 0.2
+    phi    = np.deg2rad(90)
+    theta  = np.deg2rad(0)
+
+    camera_location = np.array([
+        radius * np.cos(theta) * np.sin(phi),
+        radius * np.sin(theta) * np.sin(phi),
+        radius * np.cos(phi)
+    ])
+
+    if ppm_params_to_estimate == 'all':
+        camera_location += np.array([0.002491701, 0.066803074, 0.002296861])
+        camera_location_reference = np.array([0.002491701, 0.066803074, 0.002296861])
+    else: 
+        camera_location_reference = np.array([0.0, 0.0, 0.0])
+
     ppm = BezierPPM(from_dict=map_output_to_ppm_dict(prediction[0], ppm_params_rotation_index, ppm_params_shape_keys_index, ppm_params_scale_index, ppm_params_location_index, ppm_params_labels_full))
     ppm.render(
         resolution=256,
         file_path=tempdir,
         file_name='img',
-        depth=False,)
+        depth=False,
+        camera_location=camera_location,
+        camera_location_reference=camera_location_reference,
+    )
+    
     ppm_img = cv2.imread(tempdir+'/img.png', 0)
 
     ground_truth_export = dict(zip(list(BezierPPM().get_parameter_dict().keys()), [float(i) for i in list(ground_truth[0])]))
