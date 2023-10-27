@@ -29,9 +29,11 @@ def get_camera_position(camera_jitter=False, camera_offset=False, cam_radius=0.1
         theta_m[:,0] * np.sin(theta_m[:,2])#
 
     if camera_offset:
-        average_head_radius = 0.066803074
-        loc_cam = np.array([x, y + average_head_radius, z])
-        loc_cam_ref = np.array([0., average_head_radius, 0.])
+        x_offset = 0.002491701
+        y_offset = 0.066803074
+        z_offset = 0.002296861
+        loc_cam = np.array([x + x_offset, y + y_offset, z + z_offset])
+        loc_cam_ref = np.array([x_offset, y_offset, z_offset])
     else:
         loc_cam = np.array([x, y, z])
         loc_cam_ref = np.array([0., 0., 0.])
