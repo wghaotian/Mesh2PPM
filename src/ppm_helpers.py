@@ -143,6 +143,19 @@ def get_first_ppm_render_from_batch(
     for parameter in ppm_params_location:
         ground_truth_export[parameter] /= 1000
     ppm_ground_truth = BezierPPM(from_dict=ground_truth_export)
+
+    # light settings
+    # set position and energy of light source
+    light = bpy.data.objects['Area']
+    light.location = np.array([-0.01, 0.15, 0.1]) * 1000
+    light.data.energy = 200000
+
+    if ppm_params_to_estimate == 'all':
+        # shift light source in global as done for Parent-Bendy
+        light.location[0] += camera_offset[0] * 1000
+        light.location[1] += camera_offset[1] * 1000
+        light.location[2] += camera_offset[2] * 1000   
+
     ppm_ground_truth.render(
         resolution=256,
         file_path=tempdir,
