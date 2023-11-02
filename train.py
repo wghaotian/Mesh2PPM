@@ -115,7 +115,7 @@ def main(args):
         window_size=8,
         depths = [2, 3, 2],
         num_heads = [32, 64, 128],
-    )
+    ).to(DEVICE)
 
     if MODEL_PATH is not None:
         model.load_state_dict(torch.load(MODEL_PATH, map_location=torch.device(DEVICE))['model_state_dict'])
@@ -123,7 +123,6 @@ def main(args):
     if PARAMETERS_TO_ESTIMATE == 'all':
         model.weights = torch.nn.Parameter(torch.tensor([1,1,1,1,1,1,1]).float())
 
-    model.to(DEVICE)
 
     # MARK: - Loss function
     loss_fn = CombinedLoss(
@@ -334,14 +333,13 @@ def main(args):
             if PARAMETERS_TO_ESTIMATE == 'all':
                 weights_correct_tensorboard = model.weights
             else:
-                weights_correct_tensorboard = np.ones(8)
+                weights_correct_tensorboard = np.ones(7)
                 weights_correct_tensorboard[0] = model.weights[0]
                 weights_correct_tensorboard[1] = model.weights[1]
                 weights_correct_tensorboard[2] = model.weights[2]
                 weights_correct_tensorboard[3] = model.weights[3]
         else:
-            weights_correct_tensorboard = [1,1,1,1,1,1,1,1]
-
+            weights_correct_tensorboard = [1,1,1,1,1,1,1]
         if epoch % VAL_FREQ == 0:
             writer.add_scalars('Loss', {
                 'train': loss_overall / len(train_loader),
