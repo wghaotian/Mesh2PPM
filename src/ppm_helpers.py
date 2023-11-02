@@ -119,7 +119,7 @@ def get_first_ppm_render_from_batch(
         file_name='img',
         depth=False,
         camera_location=camera_location,
-        camera_location_reference=camera_location_reference,
+        camera_location_reference=camera_location_reference
     )
     
     ppm_img = cv2.imread(tempdir+'/img.png', 0)
@@ -132,7 +132,10 @@ def get_first_ppm_render_from_batch(
         resolution=256,
         file_path=tempdir,
         file_name='img',
-        depth=False,)
+        depth=False,
+        camera_location=camera_location,
+        camera_location_reference=camera_location_reference
+    )
     ppm_img_ground_truth = cv2.imread(tempdir+'/img.png', 0)
 
 
