@@ -38,7 +38,7 @@ def get_camera_position(camera_jitter=False, camera_offset=False, cam_radius=0.1
         loc_cam = np.array([x, y, z])
         loc_cam_ref = np.array([0., 0., 0.])
 
-    return loc_cam + loc_cam_ref[:,np.newaxis], loc_cam_ref
+    return loc_cam, loc_cam_ref
 
 def create_parameter_csv(path, ppm_id, all_parameters, parameters_to_vary):
     rng = default_rng()
