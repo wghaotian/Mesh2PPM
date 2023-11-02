@@ -1,6 +1,7 @@
 import numpy as np
 import tempfile
 import cv2
+import bpy
 
 from bezierppm import BezierPPM
 from bezierppm.math_helpers import minimal_distances
@@ -100,6 +101,7 @@ def get_first_ppm_render_from_batch(
     radius = 0.2
     phi    = np.deg2rad(90)
     theta  = np.deg2rad(0)
+    camera_offset = np.array([0.002491701, 0.066803074, 0.002296861])
 
     x, y, z = radius * np.cos(theta) * np.cos(phi), \
         radius * np.cos(theta) * np.sin(phi), \
@@ -107,12 +109,25 @@ def get_first_ppm_render_from_batch(
     camera_location = np.array([x, y, z])
 
     if ppm_params_to_estimate == 'all':
-        camera_location += np.array([0.002491701, 0.066803074, 0.002296861])
-        camera_location_reference = np.array([0.002491701, 0.066803074, 0.002296861])
+        camera_location += camera_offset
+        camera_location_reference = camera_offset
     else: 
         camera_location_reference = np.array([0.0, 0.0, 0.0])
 
     ppm = BezierPPM(from_dict=map_output_to_ppm_dict(prediction[0], ppm_params_rotation_index, ppm_params_shape_keys_index, ppm_params_scale_index, ppm_params_location_index, ppm_params_labels_full))
+
+    # light settings
+    # set position and energy of light source
+    light = bpy.data.objects['Area']
+    light.location = np.array([-0.01, 0.15, 0.1]) * 1000
+    light.data.energy = 200000
+
+    if ppm_params_to_estimate == 'all':
+        # shift light source in global as done for Parent-Bendy
+        light.location[0] += camera_offset[0] * 1000
+        light.location[1] += camera_offset[1] * 1000
+        light.location[2] += camera_offset[2] * 1000    
+
     ppm.render(
         resolution=256,
         file_path=tempdir,
