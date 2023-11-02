@@ -101,11 +101,10 @@ def get_first_ppm_render_from_batch(
     phi    = np.deg2rad(90)
     theta  = np.deg2rad(0)
 
-    camera_location = np.array([
-        radius * np.cos(theta) * np.sin(phi),
-        radius * np.sin(theta) * np.sin(phi),
-        radius * np.cos(phi)
-    ])
+    x, y, z = radius * np.cos(theta) * np.cos(phi), \
+        radius * np.cos(theta) * np.sin(phi), \
+        radius * np.sin(theta)#
+    camera_location = np.array([x, y, z])
 
     if ppm_params_to_estimate == 'all':
         camera_location += np.array([0.002491701, 0.066803074, 0.002296861])
