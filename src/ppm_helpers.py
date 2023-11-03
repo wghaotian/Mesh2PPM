@@ -4,7 +4,6 @@ import cv2
 import bpy
 
 from bezierppm import BezierPPM
-from bezierppm.math_helpers import minimal_distances
 from .math_helpers import get_quaternion_from_rotation_matrix, compute_rotation_matrix_from_ortho6d
 
 def map_output_to_ppm_dict(
@@ -50,7 +49,7 @@ def get_first_ppm_render_from_batch(
       ppm_params_location:np.ndarray,
       ppm_params_labels_full:list[str],
       ppm_params_to_estimate:list[str]
-    ) -> np.ndarray:
+    ) -> tuple[np.ndarray, np.ndarray]:
 
     ppm_params_rotation_index = [ppm_params_labels_full.index(x) for x in ppm_params_rotation]
     ppm_params_shape_keys_index = [ppm_params_labels_full.index(x) for x in ppm_params_shape_keys]
