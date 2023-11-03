@@ -166,10 +166,7 @@ models
 logs/
 dataset/
 dataset_all/
-dataset_location/
-dataset_rotation/
-location_data/
-rotation_data/
+dataset_local/
 
 
 .vscode
