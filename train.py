@@ -62,16 +62,10 @@ def main(args):
     else:
         raise Exception('Invalid parameter type. Must be one of: all, all_local')
 
-    if PARAMETERS_TO_ESTIMATE == 'all':
-        ppm_params_location = [item for item in ppm_params_to_estimate if 'Location' in item]
-        ppm_params_rotation = [item for item in ppm_params_to_estimate if 'Rotation' in item]
-        ppm_params_scale = [item for item in ppm_params_to_estimate if 'Scale' in item]
-        ppm_params_shape_keys = [item for item in ppm_params_to_estimate if 'Shape_key' in item]
-    else:
-        ppm_params_location = [item for item in ppm_full if 'Location' in item and 'Parent' not in item]
-        ppm_params_rotation = [item for item in ppm_full if 'Rotation' in item and 'Parent' not in item]
-        ppm_params_scale = [item for item in ppm_full if 'Scale' in item and 'Parent' not in item]
-        ppm_params_shape_keys = [item for item in ppm_full if 'Shape_key' in item and 'Parent' not in item]
+    ppm_params_location = [item for item in ppm_params_to_estimate if 'Location' in item]
+    ppm_params_rotation = [item for item in ppm_params_to_estimate if 'Rotation' in item]
+    ppm_params_scale = [item for item in ppm_params_to_estimate if 'Scale' in item]
+    ppm_params_shape_keys = [item for item in ppm_params_to_estimate if 'Shape_key' in item]
 
     # MARK: - Dataset
     train_dataset = Mesh2PPMDataset(
@@ -106,7 +100,8 @@ def main(args):
         )
 
     # MARK: - Model
-    len_model_prediction = len(ppm_params_to_estimate) + len(ppm_params_rotation)//2 if 'rotation' in PARAMETERS_TO_ESTIMATE or 'all' in PARAMETERS_TO_ESTIMATE else len(ppm_params_to_estimate)
+    len_model_prediction = \
+        len(ppm_params_location) + (len(ppm_params_rotation)*6)//4 + len(ppm_params_scale) + len(ppm_params_shape_keys)
 
     model = SwinTransformerV2(
         img_size=256,
@@ -121,7 +116,7 @@ def main(args):
         model.load_state_dict(torch.load(MODEL_PATH, map_location=torch.device(DEVICE))['model_state_dict'])
 
     if PARAMETERS_TO_ESTIMATE == 'all':
-        model.weights = torch.nn.Parameter(torch.tensor([1,1,1,1,1,1,1]).float())
+        model.weights = torch.nn.Parameter(torch.Tensor([1,1,1,1,1,1,1]).float())
 
 
     # MARK: - Loss function
@@ -205,8 +200,8 @@ def main(args):
 
         for batch_idx, batch in enumerate(train_loader):
             data = batch['input'].to(DEVICE)
-
             target = batch['parameters_target'].to(DEVICE)
+
             prediction = model(data)
 
             loss, location_loss, shape_keys_loss, scale_loss, rotation_loss, location_global_loss, scale_global_loss, rotation_global_loss = loss_fn(target, prediction, model.weights)
@@ -438,6 +433,7 @@ def main(args):
         torch.save({
             'epoch': epoch,
             'model_state_dict': model.state_dict(),
+            'optimizer_state_dict': optimizer.state_dict(),
             'scheduler_state_dict': scheduler.state_dict() if scheduler is not None else None,
             'loss': loss_overall / len(train_loader),
             'val_loss': val_loss_overall / len(val_loader) if epoch % VAL_FREQ == 0 else None,
