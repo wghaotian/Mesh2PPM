@@ -26,8 +26,6 @@ class ScaleLoss(torch.nn.Module):
         self.loss = torch.nn.MSELoss()
 
     def forward(self, target, prediction):
-        # prediction = (prediction - torch.mean(prediction)) / torch.std(prediction)
-        # target = (target - torch.mean(target)) / torch.std(target)
 
         return self.loss(target, prediction)
 
@@ -38,8 +36,6 @@ class ShapeKeysLoss(torch.nn.Module):
         self.loss = torch.nn.MSELoss()
 
     def forward(self, target, prediction):
-        # prediction = (prediction - torch.mean(prediction)) / torch.std(prediction)
-        # target = (target - torch.mean(target)) / torch.std(target)
 
         return self.loss(target, prediction)
 
@@ -50,8 +46,6 @@ class LocationLoss(torch.nn.Module):
         self.loss = torch.nn.MSELoss()
 
     def forward(self, target, prediction):
-        # prediction = (prediction - torch.mean(prediction)) / torch.std(prediction)
-        # target = (target - torch.mean(target)) / torch.std(target)
 
         return self.loss(target, prediction)
 
@@ -124,7 +118,7 @@ class CombinedLoss(torch.nn.Module):
 
         loss = 0
         if self.parameters_to_estimate_type == "all":
-            if self.way_to_combine != "GradNorm":
+            if self.way_to_combine is not "GradNorm":
                 weights = self.weights
 
             location_global_prediction = prediction[:, :len(self.location_parameters_global_index)]
