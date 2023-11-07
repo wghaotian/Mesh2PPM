@@ -98,7 +98,7 @@ def get_first_ppm_render_from_batch(
     tempdir = tempfile.TemporaryDirectory().name
 
     # camera settings
-    radius = 0.2
+    radius = 0.3
     phi    = np.deg2rad(90)
     theta  = np.deg2rad(0)
     camera_offset = np.array([0.002491701, 0.066803074, 0.002296861])
