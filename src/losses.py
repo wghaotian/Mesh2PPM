@@ -118,7 +118,7 @@ class CombinedLoss(torch.nn.Module):
 
         loss = 0
         if self.parameters_to_estimate_type == "all":
-            if self.way_to_combine is not "GradNorm":
+            if self.way_to_combine != "GradNorm":
                 weights = self.weights
 
             location_global_prediction = prediction[:, :len(self.location_parameters_global_index)]
