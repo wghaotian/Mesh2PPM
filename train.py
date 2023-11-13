@@ -222,7 +222,9 @@ def main(args):
             rotation_loss_overall += rotation_loss.item() if rotation_loss is not torch.nan else 0
 
             loss_overall += loss.item()
-
+            
+            optimizer.zero_grad()
+            
             loss.backward(retain_graph=True)
 
             if WAY_TO_COMBINE_LOSS == "GradNorm":
