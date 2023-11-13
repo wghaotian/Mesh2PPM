@@ -341,38 +341,38 @@ def main(args):
                 'val': val_loss_overall / len(val_loader),
             }, epoch)
             writer.add_scalars('Location Loss', {
-                'train': (1/weights_correct_tensorboard[0])*location_loss_overall / len(train_loader),
-                'val': (1/weights_correct_tensorboard[0])*location_val_loss_overall / len(val_loader),
+                'train': (1/weights_correct_tensorboard[3])*location_loss_overall / len(train_loader),
+                'val': (1/weights_correct_tensorboard[3])*location_val_loss_overall / len(val_loader),
             }, epoch)
 
             writer.add_scalars('Shape Keys Loss', {
-                'train': (1/weights_correct_tensorboard[1])*shape_keys_loss_overall / len(train_loader),
-                'val': (1/weights_correct_tensorboard[1])*shape_keys_val_loss_overall / len(val_loader),
+                'train': (1/weights_correct_tensorboard[4])*shape_keys_loss_overall / len(train_loader),
+                'val': (1/weights_correct_tensorboard[4])*shape_keys_val_loss_overall / len(val_loader),
             }, epoch)
 
             writer.add_scalars('Scale Loss', {
-                'train': (1/weights_correct_tensorboard[2])*scale_loss_overall / len(train_loader),
-                'val': (1/weights_correct_tensorboard[2])*scale_val_loss_overall / len(val_loader),
+                'train': (1/weights_correct_tensorboard[5])*scale_loss_overall / len(train_loader),
+                'val': (1/weights_correct_tensorboard[5])*scale_val_loss_overall / len(val_loader),
             }, epoch)
 
             writer.add_scalars('Rotation Loss', {
-                'train': (1/weights_correct_tensorboard[3])*rotation_loss_overall / len(train_loader),
-                'val': (1/weights_correct_tensorboard[3])*rotation_val_loss_overall / len(val_loader),
+                'train': (1/weights_correct_tensorboard[6])*rotation_loss_overall / len(train_loader),
+                'val': (1/weights_correct_tensorboard[6])*rotation_val_loss_overall / len(val_loader),
             }, epoch)
 
             writer.add_scalars('Location Loss Global', {
-                'train': (1/weights_correct_tensorboard[4])*location_loss_global_overall / len(train_loader),
-                'val': (1/weights_correct_tensorboard[4])*location_val_loss_global_overall / len(val_loader),
+                'train': (1/weights_correct_tensorboard[0])*location_loss_global_overall / len(train_loader),
+                'val': (1/weights_correct_tensorboard[0])*location_val_loss_global_overall / len(val_loader),
             }, epoch)
 
             writer.add_scalars('Scale Loss Global', {
-                'train': (1/weights_correct_tensorboard[5])*scale_loss_global_overall / len(train_loader),
-                'val': (1/weights_correct_tensorboard[5])*scale_val_loss_global_overall / len(val_loader),
+                'train': (1/weights_correct_tensorboard[1])*scale_loss_global_overall / len(train_loader),
+                'val': (1/weights_correct_tensorboard[1])*scale_val_loss_global_overall / len(val_loader),
             }, epoch)
 
             writer.add_scalars('Rotation Loss Global', {
-                'train': (1/weights_correct_tensorboard[6])*rotation_loss_global_overall / len(train_loader),
-                'val': (1/weights_correct_tensorboard[6])*rotation_val_loss_global_overall / len(val_loader),
+                'train': (1/weights_correct_tensorboard[2])*rotation_loss_global_overall / len(train_loader),
+                'val': (1/weights_correct_tensorboard[2])*rotation_val_loss_global_overall / len(val_loader),
             }, epoch)
 
         else:
@@ -380,44 +380,44 @@ def main(args):
                 'train': loss_overall / len(train_loader),
             }, epoch)
             writer.add_scalars('Location Loss', {
-                'train': (1/weights_correct_tensorboard[0])*location_loss_overall / len(train_loader),
+                'train': (1/weights_correct_tensorboard[3])*location_loss_overall / len(train_loader),
             }, epoch)
 
             writer.add_scalars('Shape Keys Loss', {
-                'train': (1/weights_correct_tensorboard[1])*shape_keys_loss_overall / len(train_loader),
+                'train': (1/weights_correct_tensorboard[4])*shape_keys_loss_overall / len(train_loader),
             }, epoch)
 
             writer.add_scalars('Scale Loss', {
-                'train': (1/weights_correct_tensorboard[2])*scale_loss_overall / len(train_loader),
+                'train': (1/weights_correct_tensorboard[5])*scale_loss_overall / len(train_loader),
             }, epoch)
 
             writer.add_scalars('Rotation Loss', {
-                'train': (1/weights_correct_tensorboard[3])*rotation_loss_overall / len(train_loader),
+                'train': (1/weights_correct_tensorboard[6])*rotation_loss_overall / len(train_loader),
             }, epoch)
 
             writer.add_scalars('Location Loss Global', {
-                'train': (1/weights_correct_tensorboard[4])*location_loss_global_overall / len(train_loader),
+                'train': (1/weights_correct_tensorboard[0])*location_loss_global_overall / len(train_loader),
             }, epoch)
 
             writer.add_scalars('Scale Loss Global', {
-                'train': (1/weights_correct_tensorboard[5])*scale_loss_global_overall / len(train_loader),
+                'train': (1/weights_correct_tensorboard[1])*scale_loss_global_overall / len(train_loader),
             }, epoch)
 
             writer.add_scalars('Rotation Loss Global', {
-                'train': (1/weights_correct_tensorboard[6])*rotation_loss_global_overall / len(train_loader),
+                'train': (1/weights_correct_tensorboard[2])*rotation_loss_global_overall / len(train_loader),
             }, epoch)
 
         # learned weights from GradNorm
         if WAY_TO_COMBINE_LOSS == "GradNorm":
             if PARAMETERS_TO_ESTIMATE == 'all':
                 writer.add_scalars("weights GradNorm", {
-                    "location": model.weights[0],
-                    "shape key": model.weights[1],
-                    "scale": model.weights[2],
-                    "rotation": model.weights[3],
-                    "location global": model.weights[4],
-                    "scale global": model.weights[5],
-                    "rotation global": model.weights[6],
+                    "location global": model.weights[0],
+                    "scale global": model.weights[1],
+                    "rotation global": model.weights[2],
+                    "location": model.weights[3],
+                    "shape key": model.weights[4],
+                    "scale": model.weights[5],
+                    "rotation": model.weights[6],
                 }, epoch)
             else:
                 writer.add_scalars("weights GradNorm", {
