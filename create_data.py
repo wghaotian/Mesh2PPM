@@ -41,6 +41,7 @@ def get_camera_position(camera_jitter=False, camera_offset=False, cam_radius=0.1
     return loc_cam, loc_cam_ref
 
 def create_parameter_csv(path, ppm_id, all_parameters, parameters_to_vary):
+    conversion_factor = 0.1923 # 1 unit corresponds 0.1923 m in Blender
     rng = default_rng()
     for parameter in parameters_to_vary:
         if parameter in ['Crus_helicis-Upper_dent', \
@@ -52,7 +53,7 @@ def create_parameter_csv(path, ppm_id, all_parameters, parameters_to_vary):
 
         elif 'Location_Parent-Bendy' in parameter:
             # draw random point from a Cartesian-coordinate distribution inside a spherical volume of radius r
-            r = 0.01
+            r = conversion_factor * 0.01
             while True:
                 x, y, z = rng.uniform(-r, r, 3)
                 if x**2 + y**2 + z**2 <= r**2:
@@ -66,7 +67,7 @@ def create_parameter_csv(path, ppm_id, all_parameters, parameters_to_vary):
                 all_parameters[parameter] = z + 0.012394
 
         elif 'Location' in parameter:
-            all_parameters[parameter] = rng.uniform(-0.001, 0.001)
+            all_parameters[parameter] = conversion_factor * rng.uniform(-0.005, 0.005)
 
         elif 'Scale_Parent-Bendy' in parameter:
             all_parameters[parameter] = rng.uniform(0.9, 1.1)
