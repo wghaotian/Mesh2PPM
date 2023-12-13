@@ -82,12 +82,6 @@ def get_first_ppm_render_from_batch(
                                                      ppm_params_location_index,
                                                      ppm_params_labels_full))
 
-    # light settings
-    # set position and energy of light source
-    light = bpy.data.objects['Area']
-    light.location = np.array([-0.01, 0.15, 0.1]) * 1000
-    light.data.energy = 200000
-
     if ppm_params_to_estimate == 'all':
         # shift light source in global as done for Parent-Bendy
         light.location[0] += camera_offset[0] * 1000
