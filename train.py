@@ -25,6 +25,8 @@ np.random.seed(0)
 def main(args):
 
     # MARK: - Parameters
+    MODEL_CONFIGURATION = args.model_configuration
+    MODEL_HEAD_CONFIGURATION = args.model_head_configuration
     EPOCHS = args.epochs
     BATCH_SIZE = args.batch_size
     PARAMETERS_TO_ESTIMATE = args.parameters_to_estimate
@@ -103,14 +105,44 @@ def main(args):
     len_model_prediction = \
         len(ppm_params_location) + (len(ppm_params_rotation)*6)//4 + len(ppm_params_scale) + len(ppm_params_shape_keys)
 
-    model = SwinTransformerV2(
-        img_size=256,
-        in_chans=2*NUM_CAM_VIEWS if DEPTH else NUM_CAM_VIEWS,
-        num_classes=len_model_prediction,
-        window_size=8,
-        depths = [2, 3, 2],
-        num_heads = [32, 64, 128],
-    ).to(DEVICE)
+    if MODEL_CONFIGURATION == 'Swin-XT':
+        if MODEL_HEAD_CONFIGURATION == 'default':
+            model = SwinTransformerV2(
+                img_size=256,
+                in_chans=2*NUM_CAM_VIEWS if DEPTH else NUM_CAM_VIEWS,
+                num_classes=len_model_prediction,
+                window_size=8,
+                depths = [2, 3, 2],
+                num_heads = [4, 8, 16],
+            ).to(DEVICE)
+        else:
+            model = SwinTransformerV2(
+                img_size=256,
+                in_chans=2*NUM_CAM_VIEWS if DEPTH else NUM_CAM_VIEWS,
+                num_classes=len_model_prediction,
+                window_size=8,
+                depths = [2, 3, 2],
+                num_heads = [32, 64, 128],
+            ).to(DEVICE)
+    elif MODEL_CONFIGURATION == 'Swin-T':
+        if MODEL_HEAD_CONFIGURATION == 'default':
+            model = SwinTransformerV2(
+                img_size=256,
+                in_chans=2*NUM_CAM_VIEWS if DEPTH else NUM_CAM_VIEWS,
+                num_classes=len_model_prediction,
+                window_size=8,
+                depths = [2, 2, 6, 2],
+                num_heads = [4, 8, 16, 32],
+            ).to(DEVICE)
+        elif MODEL_HEAD_CONFIGURATION == 'increased':
+            model = SwinTransformerV2(
+                img_size=256,
+                in_chans=2*NUM_CAM_VIEWS if DEPTH else NUM_CAM_VIEWS,
+                num_classes=len_model_prediction,
+                window_size=8,
+                depths = [2, 2, 6, 2],
+                num_heads = [16, 32, 64, 128],
+            ).to(DEVICE)
 
     if MODEL_PATH is not None:
         model.load_state_dict(torch.load(MODEL_PATH, map_location=torch.device(DEVICE))['model_state_dict'])
@@ -155,7 +187,8 @@ def main(args):
         epoch = 0
 
     print('Starting training...')
-    print(f'\tfor {EPOCHS} epochs' + (f' starting from epoch {epoch} using weights {MODEL_PATH}' if MODEL_PATH is not None else ''))
+    print(f'\twith {MODEL_CONFIGURATION} model configuration')
+    print(f'\twith {MODEL_HEAD_CONFIGURATION} number of heads in the model')
     print(f'\twith learning rate {LEARNING_RATE}')
     print(f'\twith weight decay {WEIGHT_DECAY}')
     print(f'\twith scheduler {SCHEDULER}')
@@ -244,6 +277,7 @@ def main(args):
 
                     # compute the norm
                     norms.append(torch.norm(torch.mul(model.weights[i], gygw[0])))
+
                 norms = torch.stack(norms)
 
                 # compute the inverse training rate
@@ -447,6 +481,8 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--train_data', type=str, required=True, help='Path to training dataset')
     parser.add_argument('--val_data', type=str, required=True, help='Path to validation dataset')
+    parser.add_argument('--model_configuration', type=str, default='Swin-XT', required=False)
+    parser.add_argument('--model_head_configuration', type=str, default='default', required=False)
     parser.add_argument('--depth', action=argparse.BooleanOptionalAction, help='Whether to use depth images')
     parser.add_argument('--batch_size', type=int, default=24, help='Batch size')
     parser.add_argument('--epochs', type=int, default=500, help='Number of epochs')
