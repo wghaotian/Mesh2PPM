@@ -43,6 +43,8 @@ def main(args):
 
     TEST_DATASET = args.dataset
     MODEL_PATH = args.model
+    MODEL_CONFIGURATION = args.model_configuration
+    MODEL_HEAD_CONFIGURATION = args.model_head_configuration
     VALIDATION_EXPORT_PATH = args.validation_export_path
     DEPTH = args.depth
     PARAMETERS_TO_ESTIMATE = args.parameters_to_estimate
@@ -70,14 +72,44 @@ def main(args):
 
     len_model_prediction = len(ppm_params_to_estimate) + len(ppm_params_rotation)//2 if 'rotation' in PARAMETERS_TO_ESTIMATE or 'all' in PARAMETERS_TO_ESTIMATE else len(ppm_params_to_estimate)
 
-    model = SwinTransformerV2(
-        img_size=256,
-        in_chans=2*NUM_CAM_VIEWS if DEPTH else NUM_CAM_VIEWS,
-        num_classes=len_model_prediction,
-        window_size=8,
-        depths = [2, 3, 2],
-        num_heads = [32, 64, 128],
-    )
+    if MODEL_CONFIGURATION == 'Swin-XT':
+        if MODEL_HEAD_CONFIGURATION == 'default':
+            model = SwinTransformerV2(
+                img_size=256,
+                in_chans=2*NUM_CAM_VIEWS if DEPTH else NUM_CAM_VIEWS,
+                num_classes=len_model_prediction,
+                window_size=8,
+                depths = [2, 3, 2],
+                num_heads = [4, 8, 16],
+            )
+        else:
+            model = SwinTransformerV2(
+                img_size=256,
+                in_chans=2*NUM_CAM_VIEWS if DEPTH else NUM_CAM_VIEWS,
+                num_classes=len_model_prediction,
+                window_size=8,
+                depths = [2, 3, 2],
+                num_heads = [32, 64, 128],
+            )
+    elif MODEL_CONFIGURATION == 'Swin-T':
+        if MODEL_HEAD_CONFIGURATION == 'default':
+            model = SwinTransformerV2(
+                img_size=256,
+                in_chans=2*NUM_CAM_VIEWS if DEPTH else NUM_CAM_VIEWS,
+                num_classes=len_model_prediction,
+                window_size=8,
+                depths = [2, 2, 6, 2],
+                num_heads = [4, 8, 16, 32],
+            )
+        elif MODEL_HEAD_CONFIGURATION == 'increased':
+            model = SwinTransformerV2(
+                img_size=256,
+                in_chans=2*NUM_CAM_VIEWS if DEPTH else NUM_CAM_VIEWS,
+                num_classes=len_model_prediction,
+                window_size=8,
+                depths = [2, 2, 6, 2],
+                num_heads = [16, 32, 64, 128],
+            )
 
     loss_fn = CombinedLoss(
         parameters_to_estimate=ppm_params_to_estimate,
@@ -213,6 +245,8 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--dataset', type=str, required=True)
     parser.add_argument('--model', type=str, required=True)
+    parser.add_argument('--model_configuration', type=str, default='Swin-XT', required=False, help='Model configuration (Swin-XT, Swin-T)')
+    parser.add_argument('--model_head_configuration', type=str, default='default', required=False, help='Model head configuration (default, increased)')
     parser.add_argument('--validation_export_path', type=str, required=True)
     parser.add_argument('--depth', action=argparse.BooleanOptionalAction, help='Whether to use depth images')
     parser.add_argument('--parameters_to_estimate', type=str, default='all', help='Parameters to estimate')
