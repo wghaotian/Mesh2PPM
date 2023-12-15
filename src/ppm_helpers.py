@@ -59,7 +59,7 @@ def get_first_ppm_render_from_batch(
     tempdir = tempfile.TemporaryDirectory().name
 
     # camera settings
-    radius = 0.3
+    radius = 0.2
     phi    = np.deg2rad(90)
     theta  = np.deg2rad(0)
     camera_offset = np.array([0.002491701, 0.066803074, 0.002296861])
@@ -84,9 +84,13 @@ def get_first_ppm_render_from_batch(
 
     if ppm_params_to_estimate == 'all':
         # shift light source in global as done for Parent-Bendy
+        try:
+            light = bpy.data.objects['Light']
+        except:
+            light = bpy.data.objects['Area']
         light.location[0] += camera_offset[0] * 1000
         light.location[1] += camera_offset[1] * 1000
-        light.location[2] += camera_offset[2] * 1000    
+        light.location[2] += camera_offset[2] * 1000
 
     ppm.render(
         resolution=256,
@@ -105,14 +109,12 @@ def get_first_ppm_render_from_batch(
         ground_truth_export[parameter] /= 1000
     ppm_ground_truth = BezierPPM(from_dict=ground_truth_export)
 
-    # light settings
-    # set position and energy of light source
-    light = bpy.data.objects['Area']
-    light.location = np.array([-0.01, 0.15, 0.1]) * 1000
-    light.data.energy = 200000
-
     if ppm_params_to_estimate == 'all':
         # shift light source in global as done for Parent-Bendy
+        try :
+            light = bpy.data.objects['Light']
+        except:
+            light = bpy.data.objects['Area']
         light.location[0] += camera_offset[0] * 1000
         light.location[1] += camera_offset[1] * 1000
         light.location[2] += camera_offset[2] * 1000
