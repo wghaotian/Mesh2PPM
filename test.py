@@ -206,7 +206,12 @@ def main(args):
     print('Starting evaluation loop')
     def test_loop(ground_truth_point_cloud, prediction_point_cloud, file_id, path):
 
-        d = distances(prediction_point_cloud, ground_truth_point_cloud)
+        if ground_truth_point_cloud.shape[0] != prediction_point_cloud.shape[0]:
+            d = np.zeros(ground_truth_point_cloud.shape[0], dtype=np.float32)
+            for idx_pred in range(ground_truth_point_cloud.shape[0]):
+                d[idx_pred] = np.min(np.sum((ground_truth_point_cloud[idx_pred, :] - prediction_point_cloud)**2, axis=1))
+        else:
+            d = distances(prediction_point_cloud, ground_truth_point_cloud)
 
         dmin1 = minimal_distances(prediction_point_cloud, ground_truth_point_cloud)
         dmin2 = minimal_distances(ground_truth_point_cloud, prediction_point_cloud)
