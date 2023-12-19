@@ -211,7 +211,7 @@ def main(args):
             for idx_pred in range(ground_truth_point_cloud.shape[0]):
                 d[idx_pred] = np.min(np.sum((ground_truth_point_cloud[idx_pred, :] - prediction_point_cloud)**2, axis=1))
         else:
-            d = distances(prediction_point_cloud, ground_truth_point_cloud)
+            d = distances(ground_truth_point_cloud, prediction_point_cloud)
 
         dmin1 = minimal_distances(prediction_point_cloud, ground_truth_point_cloud)
         dmin2 = minimal_distances(ground_truth_point_cloud, prediction_point_cloud)
