@@ -258,7 +258,10 @@ def main(args):
         else:
             d = distances(ground_truth_point_cloud, prediction_point_cloud)
 
-        dmin1 = minimal_distances(ground_truth_point_cloud, prediction_point_cloud)
+        if ground_truth_point_cloud.shape[0] == prediction_point_cloud.shape[0]:
+            dmin1 = minimal_distances(ground_truth_point_cloud, prediction_point_cloud)
+        else:
+            dmin1 = d
         dmin2 = minimal_distances(prediction_point_cloud, ground_truth_point_cloud)
 
         signed_distances = calculate_signed_distance_map(ground_truth_point_cloud, prediction_point_cloud)
