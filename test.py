@@ -7,6 +7,7 @@ import argparse
 from joblib import Parallel, delayed
 import tqdm
 import shutil
+from scipy.spatial import KDTree
 
 from bezierppm import BezierPPM
 
@@ -15,10 +16,10 @@ from src.ppm_helpers import map_output_to_ppm_dict
 from src.dataset import Mesh2PPMDataset
 from src.losses import CombinedLoss, LocationLoss, ShapeKeysLoss, ScaleLoss, GeodesicLoss6D
 
-def distances(P_points, Q_points) -> np.array:
-    return np.sqrt(np.sum((P_points-Q_points)**2, axis=1))
+def distances(P, Q) -> np.array:
+    return np.sqrt(np.sum((P-Q)**2, axis=1))
 
-def minimal_distances(P_points, Q_points) -> np.ndarray:
+def minimal_distances(P, Q) -> np.ndarray:
     """ Computes the minimal distances between two point clouds P and Q.
     P and Q can be of type PPM or np.ndarray.
 
@@ -33,11 +34,57 @@ def minimal_distances(P_points, Q_points) -> np.ndarray:
         Minimal distances between P and Q.
     """
 
-    min_distances = np.zeros(P_points.shape[0], dtype=np.float32)
+    min_distances = np.zeros(P.shape[0], dtype=np.float32)
     for idx_pred in range(min_distances.shape[0]):
-        min_distances[idx_pred] = np.min(np.sum((P_points[idx_pred, :] - Q_points)**2, axis=1))        
+        min_distances[idx_pred] = np.min(np.sum((P[idx_pred, :] - Q)**2, axis=1))        
 
     return np.sqrt(min_distances)
+
+def calculate_signed_distance_map(P, Q):
+    """ Calculates the signed distance map between two point clouds P and Q.
+
+    Parameters
+    ----------
+    P : PPM or np.ndarray
+    Q : PPM or np.ndarray.
+
+    Returns
+    -------
+    np.ndarray
+        Signed distance map between P and Q.
+    """
+    
+    tree = KDTree(Q)
+
+    signed_distances = np.zeros(P.shape[0])
+    for i, point in enumerate(P):
+        dist, idx = tree.query(point)
+        signed_distances[i] = np.dot(Q[idx] - point, point)
+
+    return signed_distances
+
+def calculate_completeness(signed_distances, threshold=1):
+    """ Calculates the completeness of a point cloud.
+
+    Parameters
+    ----------
+    signed_distances : np.ndarray
+        Signed distances between two point clouds.
+    threshold : int, optional
+        Threshold for the completeness calculation. The default is 1.
+
+    Returns
+    -------
+    completeness : float
+        Completeness of the point cloud.
+    """
+    
+    hist, bin_edges = np.histogram(signed_distances, bins=1000, density=True)
+    cumulative_distance_histogram = np.cumsum(hist * np.diff(bin_edges))
+
+    completeness = cumulative_distance_histogram[bin_edges[:-1] <= threshold][-1]
+
+    return completeness
 
 def main(args):
 
@@ -213,15 +260,17 @@ def main(args):
         else:
             d = distances(ground_truth_point_cloud, prediction_point_cloud)
 
-        dmin1 = minimal_distances(prediction_point_cloud, ground_truth_point_cloud)
-        dmin2 = minimal_distances(ground_truth_point_cloud, prediction_point_cloud)
+        dmin1 = minimal_distances(ground_truth_point_cloud, prediction_point_cloud)
+        dmin2 = minimal_distances(prediction_point_cloud, ground_truth_point_cloud)
+
+        signed_distances = calculate_signed_distance_map(ground_truth_point_cloud, prediction_point_cloud)
 
         distances_list_of_dict = {
             'id': file_id,
             'path': path,
             'rmse': np.sqrt(np.mean(d**2)),
-            'completeness_1mm': 1 - d[d>1].shape[0]/d.shape[0],
-            'completeness_2mm': 1 - d[d>2].shape[0]/d.shape[0],
+            'completeness_1mm': calculate_completeness(signed_distances, threshold=1),
+            'completeness_2mm': calculate_completeness(signed_distances, threshold=2),
             'pompeiu_hausdorff': np.max([np.max(dmin1), np.max(dmin2)]),
             'chamfer_mean': np.mean(dmin1) + np.mean(dmin2)
         }
