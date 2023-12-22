@@ -6,6 +6,10 @@
 #
 # Adapted by Felix Perfler 05/06/2023:
 # line 160: put all tensors to device so training on all backends is possible
+# line 161: added a print statement to see the device
+#
+# Adapted by Florian Pausch 22/12/2023:
+# line 557: added kwarg for weights
 #
 # --------------------------------------------------------
 
@@ -530,7 +534,8 @@ class SwinTransformerV2(nn.Module):
         ape (bool): If True, add absolute position embedding to the patch embedding. Default: False
         patch_norm (bool): If True, add normalization after patch embedding. Default: True
         use_checkpoint (bool): Whether to use checkpointing to save memory. Default: False
-        pretrained_window_sizes (tuple(int)): Pretrained window sizes of each layer.
+        pretrained_window_sizes (tuple(int)): Pretrained window sizes of each layer
+        weights (torch.tensor): Weights for each task. Default: torch.tensor(np.ones(4)).float()
     """
 
     def __init__(self, img_size=224, patch_size=4, in_chans=3, num_classes=1000,
@@ -549,7 +554,7 @@ class SwinTransformerV2(nn.Module):
         self.num_features = int(embed_dim * 2 ** (self.num_layers - 1))
         self.mlp_ratio = mlp_ratio
         # assign the weights for each task
-        self.weights = torch.nn.Parameter(torch.tensor([1,1,1,1]).float())
+        self.weights = torch.nn.Parameter(torch.tensor(np.ones(4)).float()) if 'weights' not in kwargs else torch.nn.Parameter(kwargs['weights'])
 
         # split image into non-overlapping patches
         self.patch_embed = PatchEmbed(
