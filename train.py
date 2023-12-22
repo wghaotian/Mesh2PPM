@@ -102,8 +102,8 @@ def main(args):
         )
 
     # MARK: - Model
-    len_model_prediction = \
-        len(ppm_params_location) + (len(ppm_params_rotation)*6)//4 + len(ppm_params_scale) + len(ppm_params_shape_keys)
+    len_model_prediction = len(ppm_params_to_estimate) + len(ppm_params_rotation)//2 \
+        if 'rotation' in PARAMETERS_TO_ESTIMATE or 'all' in PARAMETERS_TO_ESTIMATE else len(ppm_params_to_estimate)
 
     if MODEL_CONFIGURATION == 'Swin-XT':
         if MODEL_HEAD_CONFIGURATION == 'default':
@@ -114,8 +114,9 @@ def main(args):
                 window_size=8,
                 depths = [2, 3, 2],
                 num_heads = [4, 8, 16],
+                weights = torch.tensor(np.ones(7)) if PARAMETERS_TO_ESTIMATE == 'all' else torch.tensor(np.ones(4))
             ).to(DEVICE)
-        else:
+        elif MODEL_HEAD_CONFIGURATION == 'increased':
             model = SwinTransformerV2(
                 img_size=256,
                 in_chans=2*NUM_CAM_VIEWS if DEPTH else NUM_CAM_VIEWS,
@@ -123,6 +124,7 @@ def main(args):
                 window_size=8,
                 depths = [2, 3, 2],
                 num_heads = [32, 64, 128],
+                weights = torch.tensor(np.ones(7)) if PARAMETERS_TO_ESTIMATE == 'all' else torch.tensor(np.ones(4))
             ).to(DEVICE)
     elif MODEL_CONFIGURATION == 'Swin-T':
         if MODEL_HEAD_CONFIGURATION == 'default':
@@ -133,6 +135,7 @@ def main(args):
                 window_size=8,
                 depths = [2, 2, 6, 2],
                 num_heads = [4, 8, 16, 32],
+                weights = torch.tensor(np.ones(7)) if PARAMETERS_TO_ESTIMATE == 'all' else torch.tensor(np.ones(4))
             ).to(DEVICE)
         elif MODEL_HEAD_CONFIGURATION == 'increased':
             model = SwinTransformerV2(
@@ -142,13 +145,35 @@ def main(args):
                 window_size=8,
                 depths = [2, 2, 6, 2],
                 num_heads = [16, 32, 64, 128],
+                weights = torch.tensor(np.ones(7)) if PARAMETERS_TO_ESTIMATE == 'all' else torch.tensor(np.ones(4))
+            ).to(DEVICE)
+    elif MODEL_CONFIGURATION == 'Swin-XXT':
+        if MODEL_HEAD_CONFIGURATION == 'default':
+            model = SwinTransformerV2(
+                img_size=256,
+                in_chans=2*NUM_CAM_VIEWS if DEPTH else NUM_CAM_VIEWS,
+                num_classes=len_model_prediction,
+                window_size=8,
+                depths = [2, 3],
+                num_heads = [4, 8],
+                weights = torch.tensor(np.ones(7)) if PARAMETERS_TO_ESTIMATE == 'all' else torch.tensor(np.ones(4))
+            ).to(DEVICE)
+        elif MODEL_HEAD_CONFIGURATION == 'increased':
+            model = SwinTransformerV2(
+                img_size=256,
+                in_chans=2*NUM_CAM_VIEWS if DEPTH else NUM_CAM_VIEWS,
+                num_classes=len_model_prediction,
+                window_size=8,
+                depths = [2, 3],
+                num_heads = [64, 128],
+                weights = torch.tensor(np.ones(7)) if PARAMETERS_TO_ESTIMATE == 'all' else torch.tensor(np.ones(4))
             ).to(DEVICE)
 
     if MODEL_PATH is not None:
         model.load_state_dict(torch.load(MODEL_PATH, map_location=torch.device(DEVICE))['model_state_dict'])
 
     if PARAMETERS_TO_ESTIMATE == 'all':
-        model.weights = torch.nn.Parameter(torch.Tensor([1,1,1,1,1,1,1]).float())
+        model.weights = torch.nn.Parameter(torch.Tensor(np.ones(7)).float())
 
 
     # MARK: - Loss function
@@ -474,7 +499,7 @@ def main(args):
             'loss': loss_overall / len(train_loader),
             'val_loss': val_loss_overall / len(val_loader) if epoch % VAL_FREQ == 0 else None,
             }, f'{LOGGER_PATH}/model_{epoch}.pth')
-
+        
         epoch += 1
 
 if __name__ == '__main__':

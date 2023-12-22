@@ -128,8 +128,9 @@ def main(args):
                 window_size=8,
                 depths = [2, 3, 2],
                 num_heads = [4, 8, 16],
+                weights = torch.tensor(np.ones(7)) if PARAMETERS_TO_ESTIMATE == 'all' else torch.tensor(np.ones(4))
             )
-        else:
+        elif MODEL_HEAD_CONFIGURATION == 'increased':
             model = SwinTransformerV2(
                 img_size=256,
                 in_chans=2*NUM_CAM_VIEWS if DEPTH else NUM_CAM_VIEWS,
@@ -137,6 +138,7 @@ def main(args):
                 window_size=8,
                 depths = [2, 3, 2],
                 num_heads = [32, 64, 128],
+                weights = torch.tensor(np.ones(7)) if PARAMETERS_TO_ESTIMATE == 'all' else torch.tensor(np.ones(4))
             )
     elif MODEL_CONFIGURATION == 'Swin-T':
         if MODEL_HEAD_CONFIGURATION == 'default':
@@ -147,6 +149,7 @@ def main(args):
                 window_size=8,
                 depths = [2, 2, 6, 2],
                 num_heads = [4, 8, 16, 32],
+                weights = torch.tensor(np.ones(7)) if PARAMETERS_TO_ESTIMATE == 'all' else torch.tensor(np.ones(4))
             )
         elif MODEL_HEAD_CONFIGURATION == 'increased':
             model = SwinTransformerV2(
@@ -156,6 +159,7 @@ def main(args):
                 window_size=8,
                 depths = [2, 2, 6, 2],
                 num_heads = [16, 32, 64, 128],
+                weights = torch.tensor(np.ones(7)) if PARAMETERS_TO_ESTIMATE == 'all' else torch.tensor(np.ones(4))
             )
 
     loss_fn = CombinedLoss(
