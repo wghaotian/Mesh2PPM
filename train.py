@@ -165,7 +165,7 @@ def main(args):
                 num_classes=len_model_prediction,
                 window_size=8,
                 depths = [2, 3],
-                num_heads = [64, 128],
+                num_heads = [32, 64],
                 weights = torch.tensor(np.ones(7)) if PARAMETERS_TO_ESTIMATE == 'all' else torch.tensor(np.ones(4))
             ).to(DEVICE)
 
