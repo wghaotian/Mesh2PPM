@@ -70,7 +70,7 @@ def create_parameter_csv(path, ppm_id, all_parameters, parameters_to_vary):
             all_parameters[parameter] = conversion_factor * rng.uniform(-0.005, 0.005)
 
         elif 'Scale_Parent-Bendy' in parameter:
-            all_parameters[parameter] = rng.uniform(0.9, 1.1)
+            all_parameters[parameter] = rng.uniform(0.8, 1.2)
 
         elif 'Scale' in parameter:
             all_parameters[parameter] = rng.uniform(0.25, 1.75)
