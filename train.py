@@ -147,27 +147,8 @@ def main(args):
                 num_heads = [16, 32, 64, 128],
                 weights = torch.tensor(np.ones(7)) if PARAMETERS_TO_ESTIMATE == 'all' else torch.tensor(np.ones(4))
             ).to(DEVICE)
-    elif MODEL_CONFIGURATION == 'Swin-XXT':
-        if MODEL_HEAD_CONFIGURATION == 'default':
-            model = SwinTransformerV2(
-                img_size=256,
-                in_chans=2*NUM_CAM_VIEWS if DEPTH else NUM_CAM_VIEWS,
-                num_classes=len_model_prediction,
-                window_size=8,
-                depths = [2, 3],
-                num_heads = [4, 8],
-                weights = torch.tensor(np.ones(7)) if PARAMETERS_TO_ESTIMATE == 'all' else torch.tensor(np.ones(4))
-            ).to(DEVICE)
-        elif MODEL_HEAD_CONFIGURATION == 'increased':
-            model = SwinTransformerV2(
-                img_size=256,
-                in_chans=2*NUM_CAM_VIEWS if DEPTH else NUM_CAM_VIEWS,
-                num_classes=len_model_prediction,
-                window_size=8,
-                depths = [2, 3],
-                num_heads = [32, 64],
-                weights = torch.tensor(np.ones(7)) if PARAMETERS_TO_ESTIMATE == 'all' else torch.tensor(np.ones(4))
-            ).to(DEVICE)
+    else:
+        raise Exception('Invalid model configuration. Must be one of: Swin-XT, Swin-T')
 
     if MODEL_PATH is not None:
         model.load_state_dict(torch.load(MODEL_PATH, map_location=torch.device(DEVICE))['model_state_dict'])
