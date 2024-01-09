@@ -257,6 +257,11 @@ def main(args):
             ppm_params_labels_full=ppm_full,
         )
 
+        conversion_factor = 0.1923
+        # multiply with conversion factor for all lo9cation params
+        for parameter in ppm_params_location:
+            prediction_export[parameter] *= conversion_factor
+
         ppm_prediction = BezierPPM(from_dict=prediction_export)
         ppm_prediction_point_cloud = ppm_prediction.points
 
