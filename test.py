@@ -8,6 +8,7 @@ from joblib import Parallel, delayed
 import tqdm
 import shutil
 from scipy.spatial import KDTree
+from tensorboard.backend.event_processing.event_accumulator import EventAccumulator
 
 from bezierppm import BezierPPM
 
@@ -89,7 +90,8 @@ def calculate_completeness(signed_distances, threshold=1):
 def main(args):
 
     TEST_DATASET = args.dataset
-    MODEL_PATH = args.model
+    MODEL_PATH = args.model_path
+    MODEL_EPOCH = args.model_epoch
     MODEL_CONFIGURATION = args.model_configuration
     MODEL_HEAD_CONFIGURATION = args.model_head_configuration
     VALIDATION_EXPORT_PATH = args.validation_export_path
@@ -97,6 +99,7 @@ def main(args):
     PARAMETERS_TO_ESTIMATE = args.parameters_to_estimate
     NUM_CAM_VIEWS = args.num_cam_views
     WAY_TO_COMBINE_LOSS = args.way_to_combine_loss
+    VAL_FREQ = args.val_freq
 
     ppm_full = list(BezierPPM().get_parameter_dict().keys())
     if PARAMETERS_TO_ESTIMATE.lower() == 'all':
@@ -171,13 +174,35 @@ def main(args):
         scale_parameters=ppm_params_scale,
         way_to_combine_loss=WAY_TO_COMBINE_LOSS)
 
-    checkpoint = torch.load(MODEL_PATH, map_location=torch.device('cpu'))
+    if MODEL_EPOCH == 'best':
+        event_file_val = os.path.join(MODEL_PATH, 'Loss_val', os.listdir(os.path.join(MODEL_PATH, 'Loss_val'))[0])
+        event_acc_val = EventAccumulator(event_file_val)
+        event_acc_val.Reload()
+
+        loss_data_val = event_acc_val.Scalars('Loss')
+        loss_data_val = [loss.value for loss in loss_data_val]
+
+        epoch = np.argmin(loss_data_val) * VAL_FREQ
+
+    elif MODEL_EPOCH == 'last':
+        epoch = len([file for file in os.listdir(MODEL_PATH) if file.endswith('.pth')]) - 1
+
+    else:
+        try:
+            epoch = int(MODEL_EPOCH)
+        except:          
+            raise ValueError('Invalid epoch choice. Choose from: best, last, or integer epoch at MODEL_PATH.')
+        
+        if epoch < 0 or epoch > len([file for file in os.listdir(MODEL_PATH) if file.endswith('.pth')]) - 1:
+            raise ValueError('Invalid epoch number.')
+
+    checkpoint = torch.load(os.path.join(MODEL_PATH, 'model_' + str(epoch) + '.pth'), map_location=torch.device('cpu'))
     model.load_state_dict(checkpoint['model_state_dict'])
     epoch = checkpoint['epoch']
 
     model.eval()
 
-    print(f'Starting eval on epoch {epoch} for model found at {MODEL_PATH}')
+    print(f'Starting eval on epoch {epoch} for model found at {os.path.join(MODEL_PATH, "model_" + str(epoch) + ".pth")}')
 
     ppm_params_rotation_index = [ppm_full.index(x) for x in ppm_params_rotation] if ppm_params_rotation is not None else None
     ppm_params_shape_keys_index = [ppm_full.index(x) for x in ppm_params_shape_keys] if ppm_params_shape_keys is not None else None
@@ -303,7 +328,8 @@ def main(args):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--dataset', type=str, required=True)
-    parser.add_argument('--model', type=str, required=True)
+    parser.add_argument('--model_path', type=str, required=True)
+    parser.add_argument('--model_epoch', type=str, default='best', required=False, help='Model epoch choice. Choose from: best (i.e., validation epoch with lowest overall loss), last (i.e., last trained epoch), or integer (i.e., epoch number)')
     parser.add_argument('--model_configuration', type=str, default='Swin-XT', required=False, help='Model configuration (Swin-XT, Swin-T)')
     parser.add_argument('--model_head_configuration', type=str, default='default', required=False, help='Model head configuration (default, increased)')
     parser.add_argument('--validation_export_path', type=str, required=True)
@@ -311,5 +337,6 @@ if __name__ == '__main__':
     parser.add_argument('--parameters_to_estimate', type=str, default='all', help='Parameters to estimate')
     parser.add_argument('--num_cam_views', type=int, default=25, required=False, help='Number of camera views per PPM sample')
     parser.add_argument('--way_to_combine_loss', type=str, default='sum', required=False, help='Loss-weighting strategy. choose from: sum, sum_divided_by_max, sum_divided_by_max_geol_squared, sum_divided_by_goal, GradNorm')
+    parser.add_argument('--val_freq', type=int, default=3, help='Validation frequency')
 
     main(parser.parse_args())
