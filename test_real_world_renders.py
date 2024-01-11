@@ -1,17 +1,18 @@
 import torch
 import os
 import numpy as np
+import pandas as pd
 import cv2
 # enable OPENCV_IO_ENABLE_OPENEXR
 os.environ['OPENCV_IO_ENABLE_OPENEXR'] = '1'
-
+from tqdm import tqdm
+import trimesh
 
 from bezierppm import BezierPPM
-import trimesh
-from bezierppm.plotting_helpers import plot_distances
 
 from src.swin_transformer_v2 import SwinTransformerV2
 from src.ppm_helpers import map_output_to_ppm_dict
+from src.validation_metrics import signed_distances, minimal_distances, _completeness, _hausdorff, _rmse, _chamfer_distance
 
 data_dir = 'Real World Data/'
 path_to_weights = "model_249.pth"
@@ -46,7 +47,14 @@ model.load_state_dict(checkpoint['model_state_dict'])
 
 model.eval()
 
-for id in os.listdir(data_dir+'Export/images'):
+ids: list['str'] = []
+hausdorff: list[float] = []
+rmse: list[float] = []
+completeness_score_1mm: list[float] = []
+completeness_score_2mm: list[float] = []
+chamfer_distance: list[float] = []
+
+for id in tqdm(os.listdir(data_dir+'Export/images')):
     if id == '.DS_Store':
         continue
 
@@ -80,8 +88,29 @@ for id in os.listdir(data_dir+'Export/images'):
     ppm_prediction = BezierPPM(from_dict=prediction_export)
     ppm_prediction_point_cloud = np.array(ppm_prediction.points)
 
-
     mesh = trimesh.load(f'{data_dir}Meshes/{id}.ply')
     points = np.array(mesh.vertices)
 
-    plot_distances(ppm_prediction_point_cloud, points)
+    distances_direction1 = minimal_distances(points, ppm_prediction_point_cloud)
+    distances_direction2 = minimal_distances(ppm_prediction_point_cloud, points)
+    sign_distances = signed_distances(points, ppm_prediction_point_cloud)
+
+    hausdorff.append(_hausdorff(distances_direction1, distances_direction2))
+    rmse.append(_rmse(sign_distances))
+    completeness_score_1mm.append(_completeness(sign_distances, 1))
+    completeness_score_2mm.append(_completeness(sign_distances, 2))
+    chamfer_distance.append(_chamfer_distance(distances_direction1, distances_direction2))
+    ids.append(id)
+
+print(f"Hausdorff: {np.mean(hausdorff)}, RMSE: {np.mean(rmse)}, Completeness 1mm: {np.mean(completeness_score_1mm)}, Completeness 2mm: {np.mean(completeness_score_2mm)}, Chamfer Distance: {np.mean(chamfer_distance)}")
+
+pd.DataFrame(
+    {
+        'id': ids,
+        'hausdorff': hausdorff,
+        'rmse': rmse,
+        'completeness_score_1mm': completeness_score_1mm,
+        'completeness_score_2mm': completeness_score_2mm,
+        'chamfer_distance': chamfer_distance,
+    }
+).to_csv('real_world_data_metrics.csv', index=False)
