@@ -41,7 +41,7 @@ def get_camera_position(camera_jitter=False, camera_offset=False, cam_radius=0.1
     return loc_cam, loc_cam_ref
 
 def create_parameter_csv(path, ppm_id, all_parameters, parameters_to_vary):
-    conversion_factor = 0.1923 # 1 unit corresponds 0.1923 m in Blender
+    conversion_factor = 0.1923 # 1 unit corresponds to 0.1923 m in Blender
     rng = default_rng()
     for parameter in parameters_to_vary:
         if parameter in ['Crus_helicis-Upper_dent', \
@@ -117,16 +117,15 @@ def export_ppm(path, ppm_id, camera_jitter, camera_offset, cam_radius, depth_clo
 
     p.export_ply(path+f'/geometry/{ppm_id}.ply')
 
-    # set position and energy of light source
     light = bpy.data.objects['Area']
-    light.location = np.array([-0.01, 0.15, 0.1]) * 1000
-    light.data.energy = 200000
-
+    light.location = np.array([-0.01, 0.15, 0.1])
     if camera_offset:
         # shift light source in global  as done for Parent-Bendy
-        light.location[0] += 0.002491701 * 1000
-        light.location[1] += 0.066803074 * 1000
-        light.location[2] += 0.002296861 * 1000
+        light.location[0] += 0.002491701
+        light.location[1] += 0.066803074
+        light.location[2] += 0.002296861
+
+    light_location = list(light.location)
 
     os.mkdir(path+f'/images/{ppm_id}')
     os.mkdir(path+f'/depth/{ppm_id}')
@@ -138,6 +137,7 @@ def export_ppm(path, ppm_id, camera_jitter, camera_offset, cam_radius, depth_clo
             camera_location_reference=camera_position_reference,
             depth_closest=depth_closest,#0.15
             depth_farthest=depth_farthest,#0.45
+            light_location=light_location,
             file_path=path+f'/images/{ppm_id}',
             file_name=f'{i}',
             depth=True
