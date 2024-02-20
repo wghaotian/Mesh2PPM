@@ -27,6 +27,7 @@ def main(args):
     # MARK: - Parameters
     MODEL_CONFIGURATION = args.model_configuration
     MODEL_HEAD_CONFIGURATION = args.model_head_configuration
+    MODEL_WINDOW_SIZE = args.model_window_size
     EPOCHS = args.epochs
     BATCH_SIZE = args.batch_size
     PARAMETERS_TO_ESTIMATE = args.parameters_to_estimate
@@ -111,7 +112,7 @@ def main(args):
                 img_size=256,
                 in_chans=2*NUM_CAM_VIEWS if DEPTH else NUM_CAM_VIEWS,
                 num_classes=len_model_prediction,
-                window_size=8,
+                window_size=MODEL_WINDOW_SIZE,
                 depths = [2, 3, 2],
                 num_heads = [4, 8, 16],
                 weights = torch.tensor(np.ones(7)) if PARAMETERS_TO_ESTIMATE == 'all' else torch.tensor(np.ones(4))
@@ -121,7 +122,7 @@ def main(args):
                 img_size=256,
                 in_chans=2*NUM_CAM_VIEWS if DEPTH else NUM_CAM_VIEWS,
                 num_classes=len_model_prediction,
-                window_size=8,
+                window_size=MODEL_WINDOW_SIZE,
                 depths = [2, 3, 2],
                 num_heads = [32, 64, 128],
                 weights = torch.tensor(np.ones(7)) if PARAMETERS_TO_ESTIMATE == 'all' else torch.tensor(np.ones(4))
@@ -132,7 +133,7 @@ def main(args):
                 img_size=256,
                 in_chans=2*NUM_CAM_VIEWS if DEPTH else NUM_CAM_VIEWS,
                 num_classes=len_model_prediction,
-                window_size=8,
+                window_size=MODEL_WINDOW_SIZE,
                 depths = [2, 2, 6, 2],
                 num_heads = [4, 8, 16, 32],
                 weights = torch.tensor(np.ones(7)) if PARAMETERS_TO_ESTIMATE == 'all' else torch.tensor(np.ones(4))
@@ -142,7 +143,7 @@ def main(args):
                 img_size=256,
                 in_chans=2*NUM_CAM_VIEWS if DEPTH else NUM_CAM_VIEWS,
                 num_classes=len_model_prediction,
-                window_size=8,
+                window_size=MODEL_WINDOW_SIZE,
                 depths = [2, 2, 6, 2],
                 num_heads = [16, 32, 64, 128],
                 weights = torch.tensor(np.ones(7)) if PARAMETERS_TO_ESTIMATE == 'all' else torch.tensor(np.ones(4))
@@ -489,6 +490,7 @@ if __name__ == '__main__':
     parser.add_argument('--val_data', type=str, required=True, help='Path to validation dataset')
     parser.add_argument('--model_configuration', type=str, default='Swin-XT', required=False, help='Model configuration (Swin-XT, Swin-T)')
     parser.add_argument('--model_head_configuration', type=str, default='default', required=False, help='Model head configuration (default, increased)')
+    parser.add_argument('--model_window_size', type=int, default=8, required=False, help='Model window size')
     parser.add_argument('--depth', action=argparse.BooleanOptionalAction, help='Whether to use depth images')
     parser.add_argument('--batch_size', type=int, default=24, help='Batch size')
     parser.add_argument('--epochs', type=int, default=500, help='Number of epochs')
