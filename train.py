@@ -250,7 +250,7 @@ def main(args):
             if PARAMETERS_TO_ESTIMATE == 'all':
                 task_loss += [location_global_loss, scale_global_loss, rotation_global_loss]
             task_loss = torch.stack(task_loss)
-            if epoch == 0:
+            if epoch == 0 or epoch == torch.load(MODEL_PATH)['epoch']:
                 initial_task_loss = task_loss.data.cpu().numpy()
 
             location_loss_global_overall += location_global_loss.item() if location_global_loss is not torch.nan else 0
