@@ -176,7 +176,7 @@ def main(args):
         optimizer.load_state_dict(torch.load(MODEL_PATH, map_location=torch.device(DEVICE))['optimizer_state_dict'])
 
     # MARK: - Scheduler
-    if SCHEDULER is None:
+    if SCHEDULER == 'None':
         scheduler = None
     elif SCHEDULER.lower() == 'cosineannealinglr':
         scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=EPOCHS)
@@ -250,7 +250,7 @@ def main(args):
             if PARAMETERS_TO_ESTIMATE == 'all':
                 task_loss += [location_global_loss, scale_global_loss, rotation_global_loss]
             task_loss = torch.stack(task_loss)
-            if epoch == 0 or epoch == torch.load(MODEL_PATH)['epoch']:
+            if epoch == 0 or (epoch == torch.load(MODEL_PATH)['epoch'] if MODEL_PATH is not None else False):
                 initial_task_loss = task_loss.data.cpu().numpy()
 
             location_loss_global_overall += location_global_loss.item() if location_global_loss is not torch.nan else 0
