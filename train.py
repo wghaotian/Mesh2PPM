@@ -39,6 +39,7 @@ def main(args):
     VAL_FREQ = args.val_freq
     SCHEDULER = args.scheduler
     LEARNING_RATE = args.learning_rate
+    LEARNING_RATE_ROTATION = args.learning_rate_rotation
     WEIGHT_DECAY = args.weight_decay
     MODEL_PATH = args.model_path
     WAY_TO_COMBINE_LOSS = args.way_to_combine_loss
@@ -153,10 +154,10 @@ def main(args):
 
     if MODEL_PATH is not None:
         model.load_state_dict(torch.load(MODEL_PATH, map_location=torch.device(DEVICE))['model_state_dict'])
+        print(f'Loaded model from {MODEL_PATH} to restart training...')
 
     if PARAMETERS_TO_ESTIMATE == 'all':
         model.weights = torch.nn.Parameter(torch.Tensor(np.ones(7)).float())
-
 
     # MARK: - Loss function
     loss_fn = CombinedLoss(
@@ -171,18 +172,25 @@ def main(args):
     optimizer = torch.optim.AdamW(model.parameters(),
                                 lr=LEARNING_RATE,
                                 weight_decay=WEIGHT_DECAY)
+    
+    optimizer_rotation = torch.optim.AdamW(model.parameters(),
+                                lr=LEARNING_RATE_ROTATION,
+                                weight_decay=WEIGHT_DECAY)
 
     if MODEL_PATH is not None:
         optimizer.load_state_dict(torch.load(MODEL_PATH, map_location=torch.device(DEVICE))['optimizer_state_dict'])
+        optimizer_rotation.load_state_dict(torch.load(MODEL_PATH, map_location=torch.device(DEVICE))['optimizer_rotation_state_dict'])
 
     # MARK: - Scheduler
     if SCHEDULER == 'None':
         scheduler = None
     elif SCHEDULER.lower() == 'cosineannealinglr':
         scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=EPOCHS)
+        scheduler_rotation = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer_rotation, T_max=EPOCHS)
 
         if MODEL_PATH is not None:
             scheduler.load_state_dict(torch.load(MODEL_PATH, map_location=torch.device(DEVICE))['scheduler_state_dict'])
+            scheduler_rotation.load_state_dict(torch.load(MODEL_PATH, map_location=torch.device(DEVICE))['scheduler_rotation_state_dict'])
 
     # MARK: - Tensorboard
     writer = SummaryWriter(LOGGER_PATH)
@@ -190,13 +198,15 @@ def main(args):
     # MARK: - Training
     if MODEL_PATH is not None:
         epoch = torch.load(MODEL_PATH)['epoch']
+        print(f'Continuing training from epoch {torch.load(MODEL_PATH)["epoch"]} for {EPOCHS - epoch} epochs...')
     else:
         epoch = 0
+        print(f'Starting training for {EPOCHS} epochs...')
 
-    print('Starting training...')
     print(f'\twith {MODEL_CONFIGURATION} model configuration')
     print(f'\twith {MODEL_HEAD_CONFIGURATION} number of heads in the model')
     print(f'\twith learning rate {LEARNING_RATE}')
+    print(f'\twith learning rate for rotation {LEARNING_RATE_ROTATION}')
     print(f'\twith weight decay {WEIGHT_DECAY}')
     print(f'\twith scheduler {SCHEDULER}')
     print(f'\twith batch size {BATCH_SIZE}')
@@ -264,6 +274,7 @@ def main(args):
             loss_overall += loss.item()
             
             optimizer.zero_grad()
+            optimizer_rotation.zero_grad()
             
             loss.backward(retain_graph=True)
 
@@ -304,6 +315,7 @@ def main(args):
                 model.weights.grad = torch.autograd.grad(grad_norm_loss, model.weights)[0]
 
             optimizer.step()
+            optimizer_rotation.step()
 
             if batch_idx == 0:
                 ppm_img, ppm_target_img = get_first_ppm_render_from_batch(prediction.clone().detach().cpu(),
@@ -477,7 +489,9 @@ def main(args):
             'epoch': epoch,
             'model_state_dict': model.state_dict(),
             'optimizer_state_dict': optimizer.state_dict(),
+            'optimizer_rotation_state_dict': optimizer_rotation.state_dict(),
             'scheduler_state_dict': scheduler.state_dict() if scheduler is not None else None,
+            'scheduler_rotation_state_dict': scheduler_rotation.state_dict() if scheduler is not None else None,
             'loss': loss_overall / len(train_loader),
             'val_loss': val_loss_overall / len(val_loader) if epoch % VAL_FREQ == 0 else None,
             }, f'{LOGGER_PATH}/model_{epoch}.pth')
@@ -500,6 +514,7 @@ if __name__ == '__main__':
     parser.add_argument('--val_freq', type=int, default=3, help='Validation frequency')
     parser.add_argument('--scheduler', type=str, help='Scheduler (CosineAnnealingLR, None)')
     parser.add_argument('--learning_rate', type=float, default=1e-3, help='Learning rate')
+    parser.add_argument('--learning_rate_rotation', type=float, default=1e-5, help='Learning rate for rotation parameters')
     parser.add_argument('--weight_decay', type=float, default=1e-2, help='Weight decay')
     parser.add_argument('--model_path', type=str, required=False, help='Path to model to continue training')
     parser.add_argument('--way_to_combine_loss', type=str, default="sum", help='choose from: sum, sum_divided_by_max, sum_divided_by_max_geol_squared, sum_divided_by_goal, GradNorm')
