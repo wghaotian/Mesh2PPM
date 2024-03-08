@@ -48,12 +48,7 @@ def create_parameter_csv(path, ppm_id, all_parameters, parameters_to_vary):
             all_parameters[parameter] = rng.uniform(-1, 1)
 
         elif 'Location_Parent-Bendy' in parameter:
-            # draw random point from a Cartesian-coordinate distribution inside a spherical volume of radius r
-            r = conversion_factor * 0.01
-            while True:
-                x, y, z = rng.uniform(-r, r, 3)
-                if x**2 + y**2 + z**2 <= r**2:
-                    break
+            x, y, z = rng.uniform(-0.015, 0.015, 3) * conversion_factor
           
             if 'X' in parameter:
                 all_parameters[parameter] = x - 0.003408 
