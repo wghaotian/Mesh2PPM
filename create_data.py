@@ -8,10 +8,6 @@ from pyquaternion import Quaternion
 from tqdm import tqdm
 import bpy
 
-# set seed
-random.seed(0)
-np.random.seed(0)
-
 from numpy.random import default_rng
 
 def get_camera_position(camera_jitter=False, camera_offset=False, cam_radius=0.18):
@@ -157,6 +153,18 @@ def main(args):
     CAM_RADIUS = args.cam_radius
     DEPTH_CLOSEST = args.depth_closest
     DEPTH_FARTHEST = args.depth_farthest
+
+    if not CAMERA_JITTER and PARAMETERS_TO_VARY=='all_local':
+        seed = 0
+    elif not CAMERA_JITTER and PARAMETERS_TO_VARY=='all':
+        seed = 1
+    elif CAMERA_JITTER and PARAMETERS_TO_VARY=='all_local':
+        seed = 2
+    elif CAMERA_JITTER and PARAMETERS_TO_VARY=='all':
+        seed = 3
+
+    np.random.seed(seed)
+    random.seed(seed)
 
     TRAIN_DATA_PATH = OUTPUT_PATH + 'train' if OUTPUT_PATH[-1] == '/' else OUTPUT_PATH + '/train'
     if not os.path.exists(TRAIN_DATA_PATH):
