@@ -63,6 +63,8 @@ def main(args):
         ppm_params_to_estimate = [item for item in ppm_full]
     elif PARAMETERS_TO_ESTIMATE.lower() == 'all_local':
         ppm_params_to_estimate = [item for item in ppm_full if 'Parent' not in item]
+    elif PARAMETERS_TO_ESTIMATE.lower() == 'all_global':
+        ppm_params_to_estimate = [item for item in ppm_full if 'Parent' in item]
     else:
         raise Exception('Invalid parameter type. Must be one of: all, all_local')
 
@@ -116,7 +118,7 @@ def main(args):
                 window_size=MODEL_WINDOW_SIZE,
                 depths = [2, 3, 2],
                 num_heads = [4, 8, 16],
-                weights = torch.tensor(np.ones(7)) if PARAMETERS_TO_ESTIMATE == 'all' else torch.tensor(np.ones(4))
+                weights = torch.tensor(np.ones(7)) if PARAMETERS_TO_ESTIMATE == 'all' else torch.tensor(np.ones(4)) if PARAMETERS_TO_ESTIMATE == 'all_local' else torch.tensor(np.ones(3))
             ).to(DEVICE)
         elif MODEL_HEAD_CONFIGURATION == 'increased':
             model = SwinTransformerV2(
@@ -126,7 +128,7 @@ def main(args):
                 window_size=MODEL_WINDOW_SIZE,
                 depths = [2, 3, 2],
                 num_heads = [32, 64, 128],
-                weights = torch.tensor(np.ones(7)) if PARAMETERS_TO_ESTIMATE == 'all' else torch.tensor(np.ones(4))
+                weights = torch.tensor(np.ones(7)) if PARAMETERS_TO_ESTIMATE == 'all' else torch.tensor(np.ones(4)) if PARAMETERS_TO_ESTIMATE == 'all_local' else torch.tensor(np.ones(3))
             ).to(DEVICE)
     elif MODEL_CONFIGURATION == 'Swin-T':
         if MODEL_HEAD_CONFIGURATION == 'default':
@@ -137,7 +139,7 @@ def main(args):
                 window_size=MODEL_WINDOW_SIZE,
                 depths = [2, 2, 6, 2],
                 num_heads = [4, 8, 16, 32],
-                weights = torch.tensor(np.ones(7)) if PARAMETERS_TO_ESTIMATE == 'all' else torch.tensor(np.ones(4))
+                weights = torch.tensor(np.ones(7)) if PARAMETERS_TO_ESTIMATE == 'all' else torch.tensor(np.ones(4)) if PARAMETERS_TO_ESTIMATE == 'all_local' else torch.tensor(np.ones(3))
             ).to(DEVICE)
         elif MODEL_HEAD_CONFIGURATION == 'increased':
             model = SwinTransformerV2(
@@ -147,7 +149,7 @@ def main(args):
                 window_size=MODEL_WINDOW_SIZE,
                 depths = [2, 2, 6, 2],
                 num_heads = [16, 32, 64, 128],
-                weights = torch.tensor(np.ones(7)) if PARAMETERS_TO_ESTIMATE == 'all' else torch.tensor(np.ones(4))
+                weights = torch.tensor(np.ones(7)) if PARAMETERS_TO_ESTIMATE == 'all' else torch.tensor(np.ones(4)) if PARAMETERS_TO_ESTIMATE == 'all_local' else torch.tensor(np.ones(3))
             ).to(DEVICE)
     else:
         raise Exception('Invalid model configuration. Must be one of: Swin-XT, Swin-T')
@@ -155,9 +157,6 @@ def main(args):
     if MODEL_PATH is not None:
         model.load_state_dict(torch.load(MODEL_PATH, map_location=torch.device(DEVICE))['model_state_dict'])
         print(f'Loaded model from {MODEL_PATH} to restart training...')
-
-    if PARAMETERS_TO_ESTIMATE == 'all':
-        model.weights = torch.nn.Parameter(torch.Tensor(np.ones(7)).float())
 
     # MARK: - Loss function
     loss_fn = CombinedLoss(
@@ -222,7 +221,7 @@ def main(args):
     if loss_fn.__class__.__name__ == 'CombinedLoss':
         print(f"\tway to combine loss is {WAY_TO_COMBINE_LOSS}")
     if WAY_TO_COMBINE_LOSS == "GradNorm":
-        print(f"\talpha for GradNorm is {ALPHA}")
+        print(f"\talpha for GradNorm is {ALPHA}\n")
 
 
     while epoch < EPOCHS:
@@ -255,11 +254,12 @@ def main(args):
             prediction = model(data)
 
             loss, location_loss, shape_keys_loss, scale_loss, rotation_loss, location_global_loss, scale_global_loss, rotation_global_loss = loss_fn(target, prediction, model.weights)
-
-            task_loss = [location_loss, shape_keys_loss, scale_loss, rotation_loss]
-            if PARAMETERS_TO_ESTIMATE == 'all':
+            
+            task_loss = [location_loss, shape_keys_loss, scale_loss, rotation_loss] if PARAMETERS_TO_ESTIMATE in ['all_local', 'all'] else []
+            if PARAMETERS_TO_ESTIMATE in ['all_global', 'all']:
                 task_loss += [location_global_loss, scale_global_loss, rotation_global_loss]
             task_loss = torch.stack(task_loss)
+            
             if epoch == 0 or (epoch == torch.load(MODEL_PATH)['epoch'] if MODEL_PATH is not None else False):
                 initial_task_loss = task_loss.data.cpu().numpy()
 
@@ -304,7 +304,6 @@ def main(args):
 
                 # compute the mean norm
                 mean_norm = np.mean(norms.data.cpu().numpy())
-
 
                 # compute the GradNorm loss
                 constant_term = torch.tensor(mean_norm * (inverse_train_rate ** ALPHA), requires_grad=False)
@@ -382,52 +381,58 @@ def main(args):
         if WAY_TO_COMBINE_LOSS == "GradNorm":
             if PARAMETERS_TO_ESTIMATE == 'all':
                 weights_correct_tensorboard = model.weights
-            else:
+            elif PARAMETERS_TO_ESTIMATE == 'all_local':
                 weights_correct_tensorboard = np.ones(7)
                 weights_correct_tensorboard[0] = model.weights[0]
                 weights_correct_tensorboard[1] = model.weights[1]
                 weights_correct_tensorboard[2] = model.weights[2]
                 weights_correct_tensorboard[3] = model.weights[3]
+            elif PARAMETERS_TO_ESTIMATE == 'all_global':
+                weights_correct_tensorboard = np.ones(7)
+                weights_correct_tensorboard[4] = model.weights[0]
+                weights_correct_tensorboard[5] = model.weights[1]
+                weights_correct_tensorboard[6] = model.weights[2]
         else:
-            weights_correct_tensorboard = [1,1,1,1,1,1,1]
+            weights_correct_tensorboard = np.ones(7)
+
         if epoch % VAL_FREQ == 0:
             writer.add_scalars('Loss', {
                 'train': loss_overall / len(train_loader),
                 'val': val_loss_overall / len(val_loader),
             }, epoch)
             writer.add_scalars('Location Loss', {
-                'train': (1/weights_correct_tensorboard[3])*location_loss_overall / len(train_loader),
-                'val': (1/weights_correct_tensorboard[3])*location_val_loss_overall / len(val_loader),
+                'train': (1/weights_correct_tensorboard[0])*location_loss_overall / len(train_loader),
+                'val': (1/weights_correct_tensorboard[0])*location_val_loss_overall / len(val_loader),
             }, epoch)
 
             writer.add_scalars('Shape Keys Loss', {
-                'train': (1/weights_correct_tensorboard[4])*shape_keys_loss_overall / len(train_loader),
-                'val': (1/weights_correct_tensorboard[4])*shape_keys_val_loss_overall / len(val_loader),
+                'train': (1/weights_correct_tensorboard[1])*shape_keys_loss_overall / len(train_loader),
+                'val': (1/weights_correct_tensorboard[1])*shape_keys_val_loss_overall / len(val_loader),
             }, epoch)
 
             writer.add_scalars('Scale Loss', {
-                'train': (1/weights_correct_tensorboard[5])*scale_loss_overall / len(train_loader),
-                'val': (1/weights_correct_tensorboard[5])*scale_val_loss_overall / len(val_loader),
+                'train': (1/weights_correct_tensorboard[2])*scale_loss_overall / len(train_loader),
+                'val': (1/weights_correct_tensorboard[2])*scale_val_loss_overall / len(val_loader),
             }, epoch)
 
             writer.add_scalars('Rotation Loss', {
-                'train': (1/weights_correct_tensorboard[6])*rotation_loss_overall / len(train_loader),
-                'val': (1/weights_correct_tensorboard[6])*rotation_val_loss_overall / len(val_loader),
+                'train': (1/weights_correct_tensorboard[3])*rotation_loss_overall / len(train_loader),
+                'val': (1/weights_correct_tensorboard[3])*rotation_val_loss_overall / len(val_loader),
             }, epoch)
 
             writer.add_scalars('Location Loss Global', {
-                'train': (1/weights_correct_tensorboard[0])*location_loss_global_overall / len(train_loader),
-                'val': (1/weights_correct_tensorboard[0])*location_val_loss_global_overall / len(val_loader),
+                'train': (1/weights_correct_tensorboard[4])*location_loss_global_overall / len(train_loader),
+                'val': (1/weights_correct_tensorboard[4])*location_val_loss_global_overall / len(val_loader),
             }, epoch)
 
             writer.add_scalars('Scale Loss Global', {
-                'train': (1/weights_correct_tensorboard[1])*scale_loss_global_overall / len(train_loader),
-                'val': (1/weights_correct_tensorboard[1])*scale_val_loss_global_overall / len(val_loader),
+                'train': (1/weights_correct_tensorboard[5])*scale_loss_global_overall / len(train_loader),
+                'val': (1/weights_correct_tensorboard[5])*scale_val_loss_global_overall / len(val_loader),
             }, epoch)
 
             writer.add_scalars('Rotation Loss Global', {
-                'train': (1/weights_correct_tensorboard[2])*rotation_loss_global_overall / len(train_loader),
-                'val': (1/weights_correct_tensorboard[2])*rotation_val_loss_global_overall / len(val_loader),
+                'train': (1/weights_correct_tensorboard[6])*rotation_loss_global_overall / len(train_loader),
+                'val': (1/weights_correct_tensorboard[6])*rotation_val_loss_global_overall / len(val_loader),
             }, epoch)
 
         else:
@@ -435,51 +440,57 @@ def main(args):
                 'train': loss_overall / len(train_loader),
             }, epoch)
             writer.add_scalars('Location Loss', {
-                'train': (1/weights_correct_tensorboard[3])*location_loss_overall / len(train_loader),
+                'train': (1/weights_correct_tensorboard[0])*location_loss_overall / len(train_loader),
             }, epoch)
 
             writer.add_scalars('Shape Keys Loss', {
-                'train': (1/weights_correct_tensorboard[4])*shape_keys_loss_overall / len(train_loader),
+                'train': (1/weights_correct_tensorboard[1])*shape_keys_loss_overall / len(train_loader),
             }, epoch)
 
             writer.add_scalars('Scale Loss', {
-                'train': (1/weights_correct_tensorboard[5])*scale_loss_overall / len(train_loader),
+                'train': (1/weights_correct_tensorboard[2])*scale_loss_overall / len(train_loader),
             }, epoch)
 
             writer.add_scalars('Rotation Loss', {
-                'train': (1/weights_correct_tensorboard[6])*rotation_loss_overall / len(train_loader),
+                'train': (1/weights_correct_tensorboard[3])*rotation_loss_overall / len(train_loader),
             }, epoch)
 
             writer.add_scalars('Location Loss Global', {
-                'train': (1/weights_correct_tensorboard[0])*location_loss_global_overall / len(train_loader),
+                'train': (1/weights_correct_tensorboard[4])*location_loss_global_overall / len(train_loader),
             }, epoch)
 
             writer.add_scalars('Scale Loss Global', {
-                'train': (1/weights_correct_tensorboard[1])*scale_loss_global_overall / len(train_loader),
+                'train': (1/weights_correct_tensorboard[5])*scale_loss_global_overall / len(train_loader),
             }, epoch)
 
             writer.add_scalars('Rotation Loss Global', {
-                'train': (1/weights_correct_tensorboard[2])*rotation_loss_global_overall / len(train_loader),
+                'train': (1/weights_correct_tensorboard[6])*rotation_loss_global_overall / len(train_loader),
             }, epoch)
 
         # learned weights from GradNorm
         if WAY_TO_COMBINE_LOSS == "GradNorm":
             if PARAMETERS_TO_ESTIMATE == 'all':
                 writer.add_scalars("weights GradNorm", {
-                    "location global": model.weights[0],
-                    "scale global": model.weights[1],
-                    "rotation global": model.weights[2],
-                    "location": model.weights[3],
-                    "shape key": model.weights[4],
-                    "scale": model.weights[5],
-                    "rotation": model.weights[6],
+                    "location": model.weights[0],
+                    "shape key": model.weights[1],
+                    "scale": model.weights[2],
+                    "rotation": model.weights[3],
+                    "location global": model.weights[4],
+                    "scale global": model.weights[5],
+                    "rotation global": model.weights[6],
                 }, epoch)
-            else:
+            elif PARAMETERS_TO_ESTIMATE == 'all_local':
                 writer.add_scalars("weights GradNorm", {
                     "location": model.weights[0],
                     "shape key": model.weights[1],
                     "scale": model.weights[2],
                     "rotation": model.weights[3],
+                }, epoch)
+            elif PARAMETERS_TO_ESTIMATE == 'all_global':
+                writer.add_scalars("weights GradNorm", {
+                    "location global": model.weights[0],
+                    "scale global": model.weights[1],
+                    "rotation global": model.weights[2],
                 }, epoch)
 
         if scheduler is not None:
@@ -508,7 +519,7 @@ if __name__ == '__main__':
     parser.add_argument('--depth', action=argparse.BooleanOptionalAction, help='Whether to use depth images')
     parser.add_argument('--batch_size', type=int, default=24, help='Batch size')
     parser.add_argument('--epochs', type=int, default=500, help='Number of epochs')
-    parser.add_argument('--parameters_to_estimate', type=str, default='all', help='Parameters to estimate')
+    parser.add_argument('--parameters_to_estimate', type=str, default='all', help='Parameters to estimate. Choose from: all, all_local, all_global')
     parser.add_argument('--num_cam_views', type=int, default=25, required=False, help='Number of camera views per PPM sample')
     parser.add_argument('--logdir', type=str, required=True, help='Path to log directory')
     parser.add_argument('--val_freq', type=int, default=3, help='Validation frequency')
