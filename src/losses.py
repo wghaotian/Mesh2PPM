@@ -71,7 +71,7 @@ class CombinedLoss(torch.nn.Module):
         self.shape_keys_loss = ShapeKeysLoss()
         self.scale_loss = ScaleLoss()
 
-        if self.parameters_to_estimate_type == "all":
+        if self.parameters_to_estimate_type == "all" or self.parameters_to_estimate_type == "all_global":
             self.location_parameters_global_index = [parameters_to_estimate.index(item) for item in location_parameters if 'Parent'  in item]
             self.rotation_parameters_global_index = [parameters_to_estimate.index(item) for item in rotation_parameters if 'Parent' in item]
             self.scale_parameters_global_index = [parameters_to_estimate.index(item) for item in scale_parameters if 'Parent' in item]
@@ -129,7 +129,7 @@ class CombinedLoss(torch.nn.Module):
 
             start = len(self.location_parameters_global_index)
             end = len(self.location_parameters_global_index)+len(self.location_parameters_index)
-
+            
             location_prediction = prediction[:, start:end]
             location_target = target[:, self.location_parameters_index]
             location_loss = weights[3] * self.location_loss(location_target, location_prediction)
@@ -189,6 +189,38 @@ class CombinedLoss(torch.nn.Module):
             loss += rotation_loss
 
             return loss, location_loss, shape_keys_loss, scale_loss, rotation_loss, location_global_loss, scale_global_loss, rotation_global_loss
+        
+        elif self.parameters_to_estimate_type == "all_global":
+            if self.way_to_combine != "GradNorm":
+                weights = self.weights
+
+            location_global_prediction = prediction[:, :len(self.location_parameters_global_index)]
+            location_global_target = target[:, self.location_parameters_global_index]
+            location_global_loss = weights[0] * self.location_loss(location_global_target, location_global_prediction)
+
+            loss += location_global_loss
+
+            scale_global_prediction = prediction[:,
+                                len(self.location_parameters_global_index):len(self.location_parameters_global_index) + len(
+                                    self.scale_parameters_global_index)]
+            scale_global_target = target[:, self.scale_parameters_global_index]
+            scale_global_loss = weights[1] * self.scale_loss(scale_global_target, scale_global_prediction)
+
+            loss += scale_global_loss
+
+            rotation_global_prediction = prediction[:,
+                                    len(self.location_parameters_global_index) + len(self.scale_parameters_global_index):]
+            rotation_global_target = target[:, self.rotation_parameters_global_index]
+
+            if self.way_to_combine == "sum_divided_by_max_geol_squared":
+                rotation_global_loss = weights[2] * ((self.rotation_loss(rotation_global_target, rotation_global_prediction))**2)
+            else:
+                rotation_global_loss = weights[2] * (self.rotation_loss(rotation_global_target, rotation_global_prediction))
+
+            loss += rotation_global_loss
+
+            return loss, torch.nan, torch.nan, torch.nan, torch.nan, location_global_loss, scale_global_loss, rotation_global_loss
+
         else:
             if self.way_to_combine != "GradNorm":
                 weights = self.weights
