@@ -66,7 +66,7 @@ def main(args):
     elif PARAMETERS_TO_ESTIMATE.lower() == 'all_global':
         ppm_params_to_estimate = [item for item in ppm_full if 'Parent' in item]
     else:
-        raise Exception('Invalid parameter type. Must be one of: all, all_local')
+        raise Exception('Invalid parameter type. Must be one of: all, all_local, all_global')
 
     ppm_params_location = [item for item in ppm_params_to_estimate if 'Location' in item]
     ppm_params_rotation = [item for item in ppm_params_to_estimate if 'Rotation' in item]
@@ -513,30 +513,30 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--train_data', type=str, required=True, help='Path to training dataset')
     parser.add_argument('--val_data', type=str, required=True, help='Path to validation dataset')
-    parser.add_argument('--model_configuration', type=str, default='Swin-XT', required=False, help='Model configuration (Swin-XT, Swin-T)')
-    parser.add_argument('--model_head_configuration', type=str, default='default', required=False, help='Model head configuration (default, increased)')
-    parser.add_argument('--model_window_size', type=int, default=8, required=False, help='Model window size')
+    parser.add_argument('--model_configuration', type=str, default='Swin-XT', required=False, help='Model configuration: Swin-XT (default), Swin-T')
+    parser.add_argument('--model_head_configuration', type=str, default='default', required=False, help='Model head configuration: default (default), increased')
+    parser.add_argument('--model_window_size', type=int, default=8, required=False, help='Model window size: 8 (default), 4')
     parser.add_argument('--depth', action=argparse.BooleanOptionalAction, help='Whether to use depth images')
-    parser.add_argument('--batch_size', type=int, default=24, help='Batch size')
-    parser.add_argument('--epochs', type=int, default=500, help='Number of epochs')
-    parser.add_argument('--parameters_to_estimate', type=str, default='all', help='Parameters to estimate. Choose from: all, all_local, all_global')
-    parser.add_argument('--num_cam_views', type=int, default=25, required=False, help='Number of camera views per PPM sample')
+    parser.add_argument('--batch_size', type=int, default=24, help='Batch size: 24 (default)')
+    parser.add_argument('--epochs', type=int, default=500, help='Number of epochs: 500 (default)')
+    parser.add_argument('--parameters_to_estimate', type=str, default='all', help='Parameters to estimate (all, all_local, all_global)')
+    parser.add_argument('--num_cam_views', type=int, default=25, required=False, help='Number of camera views per PPM sample: 25 (default), 9, 3, 1)')
     parser.add_argument('--logdir', type=str, required=True, help='Path to log directory')
-    parser.add_argument('--val_freq', type=int, default=3, help='Validation frequency')
-    parser.add_argument('--scheduler', type=str, help='Scheduler (CosineAnnealingLR, None)')
-    parser.add_argument('--learning_rate', type=float, default=1e-3, help='Learning rate')
-    parser.add_argument('--learning_rate_rotation', type=float, default=1e-5, help='Learning rate for rotation parameters')
-    parser.add_argument('--weight_decay', type=float, default=1e-2, help='Weight decay')
+    parser.add_argument('--val_freq', type=int, default=3, help='Validation frequency: 3 (default)')
+    parser.add_argument('--scheduler', default=None, type=str, help='Scheduler: None (default), CosineAnnealingLR')
+    parser.add_argument('--learning_rate', type=float, default=1e-3, help='Learning rate: 1e-3 (default)')
+    parser.add_argument('--learning_rate_rotation', type=float, default=1e-5, help='Learning rate for rotation parameters: 1e-5 (default)')
+    parser.add_argument('--weight_decay', type=float, default=1e-2, help='Weight decay: 1e-2 (default)')
     parser.add_argument('--model_path', type=str, required=False, help='Path to model to continue training')
-    parser.add_argument('--way_to_combine_loss', type=str, default="sum", help='choose from: sum, sum_divided_by_max, sum_divided_by_max_geol_squared, sum_divided_by_goal, GradNorm')
-    parser.add_argument("--alpha_GradNorm", type=float, default=1.5, help="asymmetry parameter used in GradNorm; higher alpha pushes weights further apart")
+    parser.add_argument('--way_to_combine_loss', type=str, default="sum", help='Way to combine loss: sum (default), sum_divided_by_max, sum_divided_by_max_geol_squared, sum_divided_by_goal, GradNorm')
+    parser.add_argument("--alpha_GradNorm", type=float, default=1.5, help="Asymmetry parameter used in GradNorm: 1.5 (default)")
 
     # early stopping
-    parser.add_argument("--early_stop_method", type=str, default="", help="Method based on which ealy stopping is evaluated (if not specified early stopping isn't active)")
-    parser.add_argument("--early_stop_max_epochs", type=int, default=500, help="Number of epochs")
-    parser.add_argument("--patience", type=int, default=4, help="Number of evaluations with no improvement after which training will be stopped")
-    parser.add_argument("--min_slope", type=float, default=0, help="Minimal slope to quailfiy as improvement")
-    parser.add_argument("--min_delta", type=float, default=-0.01, help="Minimal change in consecutive values to quailfiy as improvement")
+    parser.add_argument("--early_stop_method", type=str, default="", help="Method based on which early stopping is evaluated (if not specified, early stopping is not active)")
+    parser.add_argument("--early_stop_max_epochs", type=int, default=500, help="Number of epochs: 500 (default)")
+    parser.add_argument("--patience", type=int, default=4, help="Number of evaluations with no improvement after which training will be stopped: 4 (default)")
+    parser.add_argument("--min_slope", type=float, default=0, help="Minimal slope to quailfiy as improvement: 0 (default)")
+    parser.add_argument("--min_delta", type=float, default=-0.01, help="Minimal change in consecutive values to qualify as improvement: -0.01 (default)")
 
     args = parser.parse_args()
 
