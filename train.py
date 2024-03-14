@@ -525,7 +525,7 @@ if __name__ == '__main__':
     parser.add_argument('--val_freq', type=int, default=3, help='Validation frequency: 3 (default)')
     parser.add_argument('--scheduler', default=None, type=str, help='Scheduler: None (default), CosineAnnealingLR')
     parser.add_argument('--learning_rate', type=float, default=1e-3, help='Learning rate: 1e-3 (default)')
-    parser.add_argument('--learning_rate_rotation', type=float, default=1e-5, help='Learning rate for rotation parameters: 1e-5 (default)')
+    parser.add_argument('--learning_rate_rotation', type=float, default=1e-3, help='Learning rate for rotation parameters: 1e-3 (default)')
     parser.add_argument('--weight_decay', type=float, default=1e-2, help='Weight decay: 1e-2 (default)')
     parser.add_argument('--model_path', type=str, required=False, help='Path to model to continue training')
     parser.add_argument('--way_to_combine_loss', type=str, default="sum", help='Way to combine loss: sum (default), sum_divided_by_max, sum_divided_by_max_geol_squared, sum_divided_by_goal, GradNorm')
