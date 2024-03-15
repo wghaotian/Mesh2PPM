@@ -20,25 +20,25 @@ def map_output_to_ppm_dict(
     len_scale_parameters = len(ppm_params_scale_index)
 
     # init prediction export with copy of ground truth
-    predicition_export = np.array(list(BezierPPM().get_parameter_dict().values()), dtype=np.float32)
+    prediction_export = np.array(list(BezierPPM().get_parameter_dict().values()), dtype=np.float32)
 
     stop = len_location_parameters
-    predicition_export[ppm_params_location_index] = 1/1000*prediction[...,:stop]
+    prediction_export[ppm_params_location_index] = 1/1000*prediction[...,:stop]
 
     start = stop
     stop += len_shape_keys_parameters
-    predicition_export[ppm_params_shape_keys_index] = prediction[...,start:stop]
+    prediction_export[ppm_params_shape_keys_index] = prediction[...,start:stop]
 
     start = stop
     stop += len_scale_parameters
-    predicition_export[ppm_params_scale_index] = prediction[...,start:stop]
+    prediction_export[ppm_params_scale_index] = prediction[...,start:stop]
 
     start = stop
-    predicition_export[ppm_params_rotation_index] = get_quaternion_from_rotation_matrix(
+    prediction_export[ppm_params_rotation_index] = get_quaternion_from_rotation_matrix(
         compute_rotation_matrix_from_ortho6d(prediction[...,start:].view(-1,6)[np.newaxis,...])
         )[0].view(-1)
 
-    return dict(zip(ppm_params_labels_full, predicition_export))
+    return dict(zip(ppm_params_labels_full, prediction_export))
 
 def get_first_ppm_render_from_batch(
       prediction:np.ndarray,
