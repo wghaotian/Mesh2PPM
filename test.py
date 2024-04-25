@@ -7,7 +7,7 @@ import argparse
 from joblib import Parallel, delayed
 import tqdm
 import shutil
-from scipy.spatial import KDTree
+from scipy.spatial import cKDTree
 from tensorboard.backend.event_processing.event_accumulator import EventAccumulator
 
 from bezierppm import BezierPPM
@@ -18,6 +18,19 @@ from src.dataset import Mesh2PPMDataset
 from src.losses import CombinedLoss, LocationLoss, ShapeKeysLoss, ScaleLoss, GeodesicLoss6D
 
 def distances(P, Q) -> np.array:
+    """ Computes the distances between the paired points of two point clouds P and Q with same cardinality.
+
+    Parameters
+    ----------
+    P : np.ndarray
+    Q : np.ndarray
+
+    Returns
+    -------
+    np.ndarray
+        Distances between P and Q.
+    """
+
     return np.sqrt(np.sum((P-Q)**2, axis=1))
 
 def minimal_distances(P, Q) -> np.ndarray:
@@ -35,41 +48,15 @@ def minimal_distances(P, Q) -> np.ndarray:
         Minimal distances between P and Q.
     """
 
-    min_distances = np.zeros(P.shape[0], dtype=np.float32)
-    for idx_pred in range(min_distances.shape[0]):
-        min_distances[idx_pred] = np.min(np.sum((P[idx_pred, :] - Q)**2, axis=1))        
-
+    min_distances, _ = cKDTree(Q).query(P, k=2, workers=-1)
     return np.sqrt(min_distances)
 
-def calculate_signed_distance_map(P, Q):
-    """ Calculates the signed distance map between two point clouds P and Q.
-
-    Parameters
-    ----------
-    P : PPM or np.ndarray
-    Q : PPM or np.ndarray.
-
-    Returns
-    -------
-    np.ndarray
-        Signed distance map between P and Q.
-    """
-    
-    tree = KDTree(Q)
-
-    signed_distances = np.zeros(P.shape[0])
-    for i, point in enumerate(P):
-        dist, idx = tree.query(point)
-        signed_distances[i] = np.dot(Q[idx] - point, point)
-
-    return signed_distances
-
-def calculate_completeness(signed_distances, threshold=1):
+def calculate_completeness(minimal_distances, threshold=1):
     """ Calculates the completeness of a point cloud.
 
     Parameters
     ----------
-    signed_distances : np.ndarray
+    minimal_distances : np.ndarray
         Signed distances between two point clouds.
     threshold : int, optional
         Threshold for the completeness calculation. The default is 1.
@@ -77,13 +64,10 @@ def calculate_completeness(signed_distances, threshold=1):
     Returns
     -------
     completeness : float
-        Completeness of the point cloud.
+        Completeness of the point cloud within threshold.
     """
-    
-    hist, bin_edges = np.histogram(signed_distances, bins=1000, density=True)
-    cumulative_distance_histogram = np.cumsum(hist * np.diff(bin_edges))
 
-    completeness = cumulative_distance_histogram[bin_edges[:-1] <= threshold][-1]
+    completeness = np.sum(minimal_distances < threshold) / distances.shape[0]
 
     return completeness
 
@@ -94,6 +78,7 @@ def main(args):
     MODEL_EPOCH = args.model_epoch
     MODEL_CONFIGURATION = args.model_configuration
     MODEL_HEAD_CONFIGURATION = args.model_head_configuration
+    MODEL_WINDOW_SIZE = args.model_window_size
     VALIDATION_EXPORT_PATH = args.validation_export_path
     DEPTH = args.depth
     PARAMETERS_TO_ESTIMATE = args.parameters_to_estimate
@@ -128,7 +113,7 @@ def main(args):
                 img_size=256,
                 in_chans=2*NUM_CAM_VIEWS if DEPTH else NUM_CAM_VIEWS,
                 num_classes=len_model_prediction,
-                window_size=8,
+                window_size=MODEL_WINDOW_SIZE,
                 depths = [2, 3, 2],
                 num_heads = [4, 8, 16],
                 weights = torch.tensor(np.ones(7)) if PARAMETERS_TO_ESTIMATE == 'all' else torch.tensor(np.ones(4))
@@ -138,7 +123,7 @@ def main(args):
                 img_size=256,
                 in_chans=2*NUM_CAM_VIEWS if DEPTH else NUM_CAM_VIEWS,
                 num_classes=len_model_prediction,
-                window_size=8,
+                window_size=MODEL_WINDOW_SIZE,
                 depths = [2, 3, 2],
                 num_heads = [32, 64, 128],
                 weights = torch.tensor(np.ones(7)) if PARAMETERS_TO_ESTIMATE == 'all' else torch.tensor(np.ones(4))
@@ -149,7 +134,7 @@ def main(args):
                 img_size=256,
                 in_chans=2*NUM_CAM_VIEWS if DEPTH else NUM_CAM_VIEWS,
                 num_classes=len_model_prediction,
-                window_size=8,
+                window_size=MODEL_WINDOW_SIZE,
                 depths = [2, 2, 6, 2],
                 num_heads = [4, 8, 16, 32],
                 weights = torch.tensor(np.ones(7)) if PARAMETERS_TO_ESTIMATE == 'all' else torch.tensor(np.ones(4))
@@ -159,7 +144,7 @@ def main(args):
                 img_size=256,
                 in_chans=2*NUM_CAM_VIEWS if DEPTH else NUM_CAM_VIEWS,
                 num_classes=len_model_prediction,
-                window_size=8,
+                window_size=MODEL_WINDOW_SIZE,
                 depths = [2, 2, 6, 2],
                 num_heads = [16, 32, 64, 128],
                 weights = torch.tensor(np.ones(7)) if PARAMETERS_TO_ESTIMATE == 'all' else torch.tensor(np.ones(4))
@@ -293,14 +278,12 @@ def main(args):
             dmin1 = d
         dmin2 = minimal_distances(prediction_point_cloud, ground_truth_point_cloud)
 
-        signed_distances = calculate_signed_distance_map(ground_truth_point_cloud, prediction_point_cloud)
-
         distances_list_of_dict = {
             'id': file_id,
             'path': path,
             'rmse': np.sqrt(np.mean(d**2)),
-            'completeness_1mm': calculate_completeness(signed_distances, threshold=1),
-            'completeness_2mm': calculate_completeness(signed_distances, threshold=2),
+            'completeness_1mm': calculate_completeness(dmin1, threshold=1),
+            'completeness_2mm': calculate_completeness(dmin1, threshold=2),
             'pompeiu_hausdorff': np.max([np.max(dmin1), np.max(dmin2)]),
             'chamfer_mean': np.mean(dmin1) + np.mean(dmin2)
         }
@@ -332,6 +315,7 @@ if __name__ == '__main__':
     parser.add_argument('--model_epoch', type=str, default='best', required=False, help='Model epoch choice. Choose from: best (i.e., validation epoch with lowest overall loss), last (i.e., last trained epoch), or integer (i.e., epoch number)')
     parser.add_argument('--model_configuration', type=str, default='Swin-XT', required=False, help='Model configuration (Swin-XT, Swin-T)')
     parser.add_argument('--model_head_configuration', type=str, default='default', required=False, help='Model head configuration (default, increased)')
+    parser.add_argument('--model_window_size', type=int, default=8, required=False, help='Model window size')
     parser.add_argument('--validation_export_path', type=str, required=True)
     parser.add_argument('--depth', action=argparse.BooleanOptionalAction, help='Whether to use depth images')
     parser.add_argument('--parameters_to_estimate', type=str, default='all', help='Parameters to estimate')
