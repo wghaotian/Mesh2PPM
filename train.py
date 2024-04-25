@@ -204,6 +204,7 @@ def main(args):
 
     print(f'\twith {MODEL_CONFIGURATION} model configuration')
     print(f'\twith {MODEL_HEAD_CONFIGURATION} number of heads in the model')
+    print(f'\twith window size {MODEL_WINDOW_SIZE}')
     print(f'\twith learning rate {LEARNING_RATE}')
     print(f'\twith learning rate for rotation {LEARNING_RATE_ROTATION}')
     print(f'\twith weight decay {WEIGHT_DECAY}')
