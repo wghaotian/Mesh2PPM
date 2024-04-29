@@ -67,7 +67,7 @@ def calculate_completeness(minimal_distances, threshold=1):
         Completeness of the point cloud within threshold.
     """
 
-    completeness = np.sum(minimal_distances < threshold) / distances.shape[0]
+    completeness = np.sum(minimal_distances < threshold) / minimal_distances.shape[0]
 
     return completeness
 
