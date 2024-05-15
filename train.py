@@ -307,7 +307,8 @@ def main(args):
                 mean_norm = np.mean(norms.data.cpu().numpy())
 
                 # compute the GradNorm loss
-                constant_term = torch.tensor(mean_norm * (inverse_train_rate ** ALPHA), requires_grad=False)
+                EPSILON = 1e-7
+                constant_term = torch.tensor(mean_norm * ((inverse_train_rate + EPSILON) ** ALPHA), requires_grad=False)
                 constant_term = constant_term.to(DEVICE)
                 grad_norm_loss = torch.sum(torch.abs(norms - constant_term))
 
