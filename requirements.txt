@@ -1,0 +1,16 @@
+bpy==4.1.0
+joblib
+matplotlib
+numpy
+opencv-python
+pandas
+pyquaternion
+PyYAML
+scipy
+tensorboard
+timm
+torch
+torchaudio
+torchvision
+tqdm
+trimesh
