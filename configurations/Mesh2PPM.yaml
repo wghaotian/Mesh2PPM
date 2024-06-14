@@ -1,6 +1,7 @@
 dataset:
     root_train: "dataset/train"
     root_val: "dataset/val"
+    root_test: "dataset/test"
     train_batch_size: 2
     val_batch_size: 2
 scheduler:
@@ -17,10 +18,10 @@ model:
     num_heads: [32, 64, 128]
     depths: [2, 3, 2]
     number_of_camera_views: 25
-    model_checkpoint: "logs/test/model/epoch_9.pth"
+    checkpoints_dir: "logs/test/"
 stats:
     logdir: "logs/test"
     val_freq: 10
+    csv_export_path: "logs/test_csv"
 training:
     epochs: 500
-    
