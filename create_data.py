@@ -106,7 +106,7 @@ def export_ppm(path, ppm_id, camera_jitter, camera_offset, cam_radius, depth_clo
 
     p=BezierPPM(from_csv_file=path+f'/parameters/{ppm_id}.csv')
 
-    p.export_ply(path+f'/geometry/{ppm_id}.ply')
+    p.export_stl(path+f'/geometry/{ppm_id}.stl')
 
     light = bpy.data.objects['Area']
     light_power = 350000
@@ -124,6 +124,7 @@ def export_ppm(path, ppm_id, camera_jitter, camera_offset, cam_radius, depth_clo
 
     for i in range(camera_positions.shape[1]):
         p.render(
+            file=path+f'/images/{ppm_id}/{i}',
             resolution=256,
             camera_location=camera_positions[:,i],
             camera_location_reference=camera_position_reference,
@@ -131,8 +132,6 @@ def export_ppm(path, ppm_id, camera_jitter, camera_offset, cam_radius, depth_clo
             depth_farthest=depth_farthest,#0.45
             light_location=light_location,
             light_power=light_power,
-            file_path=path+f'/images/{ppm_id}',
-            file_name=f'{i}',
             depth=True
             )
         os.rename(path+f'/images/{ppm_id}/{i}.exr', path+f'/depth/{ppm_id}/{i}.exr')
