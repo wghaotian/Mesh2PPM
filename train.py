@@ -44,18 +44,6 @@ def main(args):
     MODEL_PATH = args.model_path
     WAY_TO_COMBINE_LOSS = args.way_to_combine_loss
     ALPHA = args.alpha_GradNorm
-
-
-    #Early Stopping
-    val_loss_history = np.array([])
-
-    EarlyStop = EarlyStopping(args.early_stop_method,
-                              args.early_stop_max_epochs,
-                              args.patience,
-                              args.min_slope,
-                              args.min_delta)
-
-
     DEVICE = 'cuda' if torch.cuda.is_available() else 'mps' if torch.backends.mps.is_available() else 'cpu'
 
     ppm_full = list(BezierPPM().get_parameter_dict().keys())
@@ -531,13 +519,6 @@ if __name__ == '__main__':
     parser.add_argument('--model_path', type=str, required=False, help='Path to model to continue training')
     parser.add_argument('--way_to_combine_loss', type=str, default="sum", help='Way to combine loss: sum (default), sum_divided_by_max, sum_divided_by_max_geol_squared, sum_divided_by_goal, GradNorm')
     parser.add_argument("--alpha_GradNorm", type=float, default=1.5, help="Asymmetry parameter used in GradNorm: 1.5 (default)")
-
-    # early stopping
-    parser.add_argument("--early_stop_method", type=str, default="", help="Method based on which early stopping is evaluated (if not specified, early stopping is not active)")
-    parser.add_argument("--early_stop_max_epochs", type=int, default=500, help="Number of epochs: 500 (default)")
-    parser.add_argument("--patience", type=int, default=4, help="Number of evaluations with no improvement after which training will be stopped: 4 (default)")
-    parser.add_argument("--min_slope", type=float, default=0, help="Minimal slope to quailfiy as improvement: 0 (default)")
-    parser.add_argument("--min_delta", type=float, default=-0.01, help="Minimal change in consecutive values to qualify as improvement: -0.01 (default)")
 
     args = parser.parse_args()
 
