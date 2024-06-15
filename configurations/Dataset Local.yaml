@@ -1,5 +1,5 @@
 dataset:
-    output_path: "dataset"
+    output_path: "/scratch-cbe/users/felix.perfler/dataset_local"
     num_train: 16000
     num_test: 2000
     num_val: 2000
