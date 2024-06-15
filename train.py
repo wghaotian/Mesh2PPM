@@ -23,7 +23,6 @@ np.random.seed(0)
 
 
 def main(args):
-
     # MARK: - Parameters
     with open(args.configuration, 'r') as file:
         CONFIGURATION = yaml.safe_load(file)
@@ -50,14 +49,14 @@ def main(args):
         batch_size=CONFIGURATION['dataset']['train_batch_size'],
         generator=g,
         shuffle=True,
-        num_workers=0,
+        num_workers=CONFIGURATION['dataset']['num_workers'],
         )
 
     val_loader = torch.utils.data.DataLoader(
         val_dataset,
         batch_size=CONFIGURATION['dataset']['val_batch_size'],
         shuffle=False,
-        num_workers=0,
+        num_workers=CONFIGURATION['dataset']['num_workers'],
         )
 
     # MARK: - Model

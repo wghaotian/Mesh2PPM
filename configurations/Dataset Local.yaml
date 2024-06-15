@@ -1,0 +1,9 @@
+dataset:
+    output_path: "dataset"
+    num_train: 16000
+    num_test: 2000
+    num_val: 2000
+    camera_jitter: false
+    cam_radius: 0.18
+    depth_closest: 0.0
+    depth_farthest: 0.25
