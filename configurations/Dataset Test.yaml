@@ -1,8 +1,8 @@
 dataset:
     output_path: "dataset"
-    num_train: 160
-    num_test: 20
-    num_val: 20
+    num_train: 10
+    num_test: 2
+    num_val: 2
     camera_jitter: true
     cam_radius: 0.18
     depth_closest: 0.0
