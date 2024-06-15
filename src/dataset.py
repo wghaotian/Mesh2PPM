@@ -4,8 +4,8 @@ import torch
 import cv2
 os.environ["OPENCV_IO_ENABLE_OPENEXR"]="1"
 import trimesh
+import csv
 from pandas import read_csv
-from bezierppm import BezierPPM
 
 class Mesh2PPMDataset(torch.utils.data.Dataset):
     def __init__(self,
@@ -32,7 +32,11 @@ class Mesh2PPMDataset(torch.utils.data.Dataset):
         else:
             raise ValueError('num_cam_views must be 1, 3, 9 or 25')
             
-        self.all_parameters = list(BezierPPM().get_parameter_dict().keys())
+        self.all_parameters = []
+        with open('configurations/PPM Parameters.csv', mode ='r') as file:
+          csvFile = csv.reader(file)
+          for lines in csvFile:
+            self.all_parameters.append(lines[0])
 
         self.location_parameters = [param for param in self.all_parameters if 'Location' in param and 'Parent' not in param]
         self.location_global_parameters = [param for param in self.all_parameters if 'Location' in param and 'Parent' in param]

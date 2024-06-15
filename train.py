@@ -12,7 +12,7 @@ from bezierppm import BezierPPM
 from src.dataset import Mesh2PPMDataset
 from src.losses import LocationLoss, GeodesicLoss6D, ShapeKeysLoss, ScaleLoss
 from src.swin_transformer_v2 import SwinTransformerV2
-from src.ppm_helpers import get_first_ppm_render_from_batch
+# from src.ppm_helpers import get_first_ppm_render_from_batch
 
 # set seed
 torch.manual_seed(0)
@@ -50,12 +50,14 @@ def main(args):
         batch_size=CONFIGURATION['dataset']['train_batch_size'],
         generator=g,
         shuffle=True,
+        num_workers=0,
         )
 
     val_loader = torch.utils.data.DataLoader(
         val_dataset,
         batch_size=CONFIGURATION['dataset']['val_batch_size'],
         shuffle=False,
+        num_workers=0,
         )
 
     # MARK: - Model
@@ -129,20 +131,20 @@ def main(args):
             rotation_loss_i = rotation_loss(rotation_target, prediction[:, location_target.shape[-1]+scale_target.shape[-1]+shape_target.shape[-1]:])
             rotation_loss_overall += rotation_loss_i.item()
             
-            loss_i = model.weights[0]*location_loss_i + model.weights[1]*scale_loss_i + model.weights[2]*shape_loss_i + model.weights[3]*rotation_loss_i
-
-            loss_overall += loss_i.item()
+            task_loss = torch.stack([location_loss_i, scale_loss_i, shape_loss_i, rotation_loss_i])
+            
+            weighted_task_loss = torch.mul(model.weights, task_loss)
+            
+            if batch_idx == 0:
+                initial_task_loss = task_loss.data.cpu().numpy()
+            
+            loss = torch.sum(weighted_task_loss)
+            loss_overall += loss.item()
             
             optimizer.zero_grad()
             
-            loss_i.backward(retain_graph=True)            
+            loss.backward(retain_graph=True)
             
-            task_loss = torch.stack([location_loss_i, scale_loss_i, shape_loss_i, rotation_loss_i])
-            
-            if epoch == 0:
-                initial_task_loss = task_loss.data.cpu().numpy()
-
-
             # set gradients of weights to zero
             model.weights.grad.data = model.weights.grad.data * 0.0
 
@@ -178,24 +180,24 @@ def main(args):
 
             optimizer.step()
 
-            if batch_idx == 0:
-                ppm_img, ppm_target_img = get_first_ppm_render_from_batch(
-                    location_parameters=train_dataset.location_parameters,
-                    rotation_parameters=train_dataset.rotation_parameters,
-                    scale_parameters=train_dataset.scale_parameters,
-                    shape_parameters=train_dataset.shape_parameters,
-                    location_target=location_target[0].detach().cpu(),
-                    rotation_target=rotation_target[0].detach().cpu(),
-                    scale_target=scale_target[0].detach().cpu(),
-                    shape_target=shape_target[0].detach().cpu(),
-                    location_prediction=prediction[:,:location_target.shape[-1]][0].detach().cpu(),
-                    rotation_prediction=prediction[:, location_target.shape[-1]+scale_target.shape[-1]+shape_target.shape[-1]:][0].detach().cpu(),
-                    scale_prediction=prediction[:, location_target.shape[-1]:location_target.shape[-1]+scale_target.shape[-1]][0].detach().cpu(),
-                    shape_prediction=prediction[:, location_target.shape[-1]+scale_target.shape[-1]:location_target.shape[-1]+scale_target.shape[-1]+shape_target.shape[-1]][0].detach().cpu(),
-                )
-
-                writer.add_image('Train/PPM', ppm_img, epoch, dataformats='HW')
-                writer.add_image('Train/PPM_target', ppm_target_img, epoch, dataformats='HW')
+#             if batch_idx == 0:
+#                 ppm_img, ppm_target_img = get_first_ppm_render_from_batch(
+#                     location_parameters=train_dataset.location_parameters,
+#                     rotation_parameters=train_dataset.rotation_parameters,
+#                     scale_parameters=train_dataset.scale_parameters,
+#                     shape_parameters=train_dataset.shape_parameters,
+#                     location_target=location_target[0].detach().cpu(),
+#                     rotation_target=rotation_target[0].detach().cpu(),
+#                     scale_target=scale_target[0].detach().cpu(),
+#                     shape_target=shape_target[0].detach().cpu(),
+#                     location_prediction=prediction[:,:location_target.shape[-1]][0].detach().cpu(),
+#                     rotation_prediction=prediction[:, location_target.shape[-1]+scale_target.shape[-1]+shape_target.shape[-1]:][0].detach().cpu(),
+#                     scale_prediction=prediction[:, location_target.shape[-1]:location_target.shape[-1]+scale_target.shape[-1]][0].detach().cpu(),
+#                     shape_prediction=prediction[:, location_target.shape[-1]+scale_target.shape[-1]:location_target.shape[-1]+scale_target.shape[-1]+shape_target.shape[-1]][0].detach().cpu(),
+#                 )
+# 
+#                 writer.add_image('Train/PPM', ppm_img, epoch, dataformats='HW')
+#                 writer.add_image('Train/PPM_target', ppm_target_img, epoch, dataformats='HW')
 
 
         normalize_coeff = len(task_loss) / torch.sum(model.weights.data, dim = 0)
@@ -224,20 +226,27 @@ def main(args):
                     rotation_loss_i = rotation_loss(rotation_target, prediction[:, location_target.shape[-1]+scale_target.shape[-1]+shape_target.shape[-1]:])
                     rotation_val_loss_overall += rotation_loss_i.item()
                     
-                    loss_i = model.weights[0]*location_loss_i + model.weights[1]*scale_loss_i + model.weights[2]*shape_loss_i + model.weights[3]*rotation_loss_i
+                    task_loss = torch.stack([location_loss_i, scale_loss_i, shape_loss_i, rotation_loss_i])
+                    weighted_task_loss = torch.mul(model.weights, task_loss)
+                    val_loss = torch.sum(weighted_task_loss)
                     
-                    val_loss_overall += loss_i.item()
+                    val_loss_overall += val_loss.item()
 
 
 #                     if batch_idx == 0:
-#                         ppm_img, ppm_target_img = get_first_ppm_render_from_batch(prediction.clone().detach().cpu(),
-#                             batch['parameters_target_full'].clone().detach().cpu(),
-#                             ppm_params_location=ppm_params_location,
-#                             ppm_params_rotation=ppm_params_rotation,
-#                             ppm_params_scale=ppm_params_scale,
-#                             ppm_params_shape_keys=ppm_params_shape_keys,
-#                             ppm_params_labels_full=ppm_full,
-#                             ppm_params_to_estimate=PARAMETERS_TO_ESTIMATE
+#                         ppm_img, ppm_target_img = get_first_ppm_render_from_batch(
+#                             location_parameters=train_dataset.location_parameters,
+#                             rotation_parameters=train_dataset.rotation_parameters,
+#                             scale_parameters=train_dataset.scale_parameters,
+#                             shape_parameters=train_dataset.shape_parameters,
+#                             location_target=location_target[0].detach().cpu(),
+#                             rotation_target=rotation_target[0].detach().cpu(),
+#                             scale_target=scale_target[0].detach().cpu(),
+#                             shape_target=shape_target[0].detach().cpu(),
+#                             location_prediction=prediction[:,:location_target.shape[-1]][0].detach().cpu(),
+#                             rotation_prediction=prediction[:, location_target.shape[-1]+scale_target.shape[-1]+shape_target.shape[-1]:][0].detach().cpu(),
+#                             scale_prediction=prediction[:, location_target.shape[-1]:location_target.shape[-1]+scale_target.shape[-1]][0].detach().cpu(),
+#                             shape_prediction=prediction[:, location_target.shape[-1]+scale_target.shape[-1]:location_target.shape[-1]+scale_target.shape[-1]+shape_target.shape[-1]][0].detach().cpu(),
 #                         )
 # 
 #                         writer.add_image('Val/PPM', ppm_img, epoch, dataformats='HW')
