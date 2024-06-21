@@ -26,7 +26,7 @@ def main(args):
     # MARK: - Parameters
     with open(args.configuration, 'r') as file:
         CONFIGURATION = yaml.safe_load(file)
-    DEVICE = 'cuda' if torch.cuda.is_available() else 'mps' if torch.backends.mps.is_available() else 'cpu'
+    print(DEVICE := 'cuda' if torch.cuda.is_available() else 'mps' if torch.backends.mps.is_available() else 'cpu')
 
     # MARK: - Dataset
     train_dataset = Mesh2PPMDataset(
