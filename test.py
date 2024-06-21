@@ -204,8 +204,6 @@ def main(args):
         file_ids.append(file_identifiers)
         ground_truth_point_clouds.append(ground_truth_point_cloud)
         ppm_prediction_clouds.append(ppm_prediction_point_cloud)
-        
-        breakpoint()
 
 
     print('Starting evaluation loop')
