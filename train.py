@@ -24,6 +24,7 @@ np.random.seed(0)
 
 def main(args):
     # MARK: - Parameters
+    print(f"Configuration used: {args.configuration}")
     with open(args.configuration, 'r') as file:
         CONFIGURATION = yaml.safe_load(file)
     print(DEVICE := 'cuda' if torch.cuda.is_available() else 'mps' if torch.backends.mps.is_available() else 'cpu')
