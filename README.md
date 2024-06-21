@@ -1,0 +1,3 @@
+- requires Python 3.11
+- install dependencies from requirements.txt
+- install PPM module (https://github.com/Any2HRTF/PPM)
