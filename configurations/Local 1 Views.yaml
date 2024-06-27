@@ -1,7 +1,7 @@
 dataset:
     root_train: "/scratch-cbe/users/felix.perfler/dataset/train"
-    root_val: "/scratch-cbe/users/felix.perfler/dataset_local/val"
-    root_test: "/scratch-cbe/users/felix.perfler/dataset_local/test"
+    root_val: "/scratch-cbe/users/felix.perfler/dataset/val"
+    root_test: "/scratch-cbe/users/felix.perfler/dataset/test"
     train_batch_size: 24
     val_batch_size: 24
     num_workers: 4
