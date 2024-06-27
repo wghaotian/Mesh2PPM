@@ -5,5 +5,5 @@ dataset:
     num_val: 1600
     camera_jitter: false
     cam_radius: 0.2
-    depth_closest: -0.1
+    depth_closest: 0.1
     depth_farthest: 0.3
