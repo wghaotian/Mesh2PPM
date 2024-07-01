@@ -118,7 +118,7 @@ with torch.no_grad():
 
 
     print(
-        "Completeness", np.sum(minimal_distances_direction_1 < 1) / minimal_distances_direction_1.shape[0], "\n",
+        "Completeness 1mm", np.sum(minimal_distances_direction_1 < 1) / minimal_distances_direction_1.shape[0], "\n",
         "Hausdorff Distance", np.max([np.max(minimal_distances_direction_1), np.max(minimal_distances_direction_2)]), "\n",
         "Chamfer Distance", np.mean(minimal_distances_direction_1) + np.mean(minimal_distances_direction_2)
     )
