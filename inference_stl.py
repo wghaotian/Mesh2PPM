@@ -117,9 +117,15 @@ def main(args):
 
         prediction_ppm = get_model_prediction(model, data)
 
-        BezierPPM(from_dict=prediction_ppm).export_stl(file=f"{args.stl_dir}/{stl_file[:-4]}_prediction.stl")
-        BezierPPM(from_dict=prediction_ppm).export_blend(file=f"{args.stl_dir}/{stl_file[:-4]}_prediction.blend")
-        predicted_cloud = np.array(trimesh.load_mesh(f"{args.stl_dir}/{stl_file[:-4]}_prediction.stl").vertices)
+        if not os.path.exists(f"{args.stl_dir}/Prediction Local STL/"): 
+            os.makedirs(f"{args.stl_dir}/Prediction Local STL/") 
+        BezierPPM(from_dict=prediction_ppm).export_stl(file=f"{args.stl_dir}/Prediction Local STL/{stl_file[:-4]}.stl")
+        
+        if not os.path.exists(f"{args.stl_dir}/Prediction Local Blender/"): 
+            os.makedirs(f"{args.stl_dir}/Prediction Local Blender") 
+        BezierPPM(from_dict=prediction_ppm).export_blend(file=f"{args.stl_dir}/Prediction Local Blender/{stl_file[:-4]}.blend")
+        
+        predicted_cloud = np.array(trimesh.load_mesh(f"{args.stl_dir}/Prediction Local STL/{stl_file[:-4]}.stl").vertices)
 
         minimal_distances_direction_1 = minimal_distances(predicted_cloud, target_cloud)
         minimal_distances_direction_2 = minimal_distances(target_cloud, predicted_cloud)
