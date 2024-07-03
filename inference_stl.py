@@ -1,11 +1,13 @@
 import tempfile
-
+import argparse
+import os
 import torch
 import numpy as np
 import cv2
 import trimesh
 import csv
-
+import yaml
+import pandas as pd
 import bpy
 from bezierppm import BezierPPM
 from bezierppm.render_helpers import render
@@ -49,83 +51,103 @@ def get_model_input(path_to_mesh=None) -> np.ndarray:
 
     return np.stack(data).astype(np.float32) / 255.0
 
-model = SwinTransformerV2(
-                img_size=256,
-                in_chans=9,
-                num_classes=188,
-                window_size=4,
-                depths = [2, 3, 2],
-                num_heads = [32, 64, 128],
-                weights = torch.ones(4)
-            )
+def get_model_prediction(model, data):
+    all_parameters = []
+    with open(f'./configurations/PPM Parameters.csv', mode ='r') as file:
+        csvFile = csv.reader(file)
+        for lines in csvFile:
+            all_parameters.append(lines[0])
 
-model.load_state_dict(torch.load("/Users/felixperfler/Desktop/model_480.pth", map_location=torch.device('cpu'))["model_state_dict"])
-model.eval()
+    location_parameters = [param for param in all_parameters if 'Location' in param and 'Parent' not in param]
+    rotation_parameters = [param for param in all_parameters if 'Rotation' in param and 'Parent' not in param]
+    scale_parameters = [param for param in all_parameters if 'Scale' in param and 'Parent' not in param]
+    shape_parameters = [param for param in all_parameters if 'Shape' in param]
 
-data = get_model_input(path_to_mesh="/Users/felixperfler/Desktop/Local Real World/target.stl")
-target_cloud = np.array(trimesh.load_mesh("/Users/felixperfler/Desktop/Local Real World/target.stl").vertices)
-# data = get_model_input()
-all_parameters = []
-with open(f'./configurations/PPM Parameters.csv', mode ='r') as file:
-    csvFile = csv.reader(file)
-    for lines in csvFile:
-        all_parameters.append(lines[0])
+    with torch.no_grad():
+        out = model(torch.tensor(data).unsqueeze(0))
 
-location_parameters = [param for param in all_parameters if 'Location' in param and 'Parent' not in param]
-location_global_parameters = [param for param in all_parameters if 'Location' in param and 'Parent' in param]
+        location_prediction=out[:,:len(location_parameters)][0].detach().cpu()
+        rotation_prediction=out[:, len(location_parameters)+len(scale_parameters)+len(shape_parameters):][0].detach().cpu()
+        scale_prediction=out[:, len(location_parameters):len(location_parameters)+len(scale_parameters)][0].detach().cpu()
+        shape_prediction=out[:, len(location_parameters)+len(scale_parameters):len(location_parameters)+len(scale_parameters)+len(shape_parameters)][0].detach().cpu()
 
-rotation_parameters = [param for param in all_parameters if 'Rotation' in param and 'Parent' not in param]
-rotation_global_parameters = [param for param in all_parameters if 'Rotation' in param and 'Parent' in param]
-
-scale_parameters = [param for param in all_parameters if 'Scale' in param and 'Parent' not in param]
-scale_global_parameters = [param for param in all_parameters if 'Scale' in param and 'Parent' in param]
-
-shape_parameters = [param for param in all_parameters if 'Shape' in param]
-
-
-with torch.no_grad():
-    print(out := model(torch.tensor(data).unsqueeze(0)))
-
-    location_parameters=location_parameters
-    rotation_parameters=rotation_parameters
-    scale_parameters=scale_parameters
-    shape_parameters=shape_parameters
-    location_prediction=out[:,:len(location_parameters)][0].detach().cpu()
-    rotation_prediction=out[:, len(location_parameters)+len(scale_parameters)+len(shape_parameters):][0].detach().cpu()
-    scale_prediction=out[:, len(location_parameters):len(location_parameters)+len(scale_parameters)][0].detach().cpu()
-    shape_prediction=out[:, len(location_parameters)+len(scale_parameters):len(location_parameters)+len(scale_parameters)+len(shape_parameters)][0].detach().cpu()
+        prediction_ppm = {}
+        rotation_prediction=get_quaternion_from_rotation_matrix(compute_rotation_matrix_from_ortho6d(rotation_prediction.view(-1,6)[np.newaxis,...]))[0].view(-1)
         
+        for i, parameter in enumerate(location_parameters):
+            prediction_ppm[parameter] = location_prediction[i].item() / 1000
+            
+        for i, parameter in enumerate(rotation_parameters):
+            prediction_ppm[parameter] = rotation_prediction[i].item()
+            
+        for i, parameter in enumerate(scale_parameters):
+            prediction_ppm[parameter] = scale_prediction[i].item()
+            
+        for i, parameter in enumerate(shape_parameters):
+            prediction_ppm[parameter] = shape_prediction[i].item()
+        
+        return prediction_ppm
 
-    prediction_ppm = {}
-    rotation_prediction=get_quaternion_from_rotation_matrix(compute_rotation_matrix_from_ortho6d(rotation_prediction.view(-1,6)[np.newaxis,...]))[0].view(-1)
+def main(args):
+    with open(args.configuration, 'r') as file:
+        CONFIGURATION = yaml.safe_load(file)
+
+    model = SwinTransformerV2(
+                    img_size=CONFIGURATION['model']['img_size'],
+                    in_chans=2*CONFIGURATION['model']['number_of_camera_views'] if CONFIGURATION['model']['depth'] else CONFIGURATION['model']['number_of_camera_views'],
+                    num_classes=188,
+                    window_size=CONFIGURATION['model']['window_size'],
+                    depths=CONFIGURATION['model']['depths'],
+                    num_heads=CONFIGURATION['model']['num_heads'],
+                    weights = torch.ones(4)
+                )
+
+    model.load_state_dict(torch.load(args.model_checkpoint, map_location=torch.device('cpu'))["model_state_dict"])
+    model.eval()
+
+    prediciton_df = []
+
+    for stl_file in os.listdir(args.stl_dir):
+        if stl_file[-4:] != ".stl":
+            continue
+        print(f"{args.stl_dir}/{stl_file}")
+
+        data = get_model_input(path_to_mesh=f"{args.stl_dir}/{stl_file}")
+        target_cloud = np.array(trimesh.load_mesh(f"{args.stl_dir}/{stl_file}").vertices)
+
+        prediction_ppm = get_model_prediction(model, data)
+
+        BezierPPM(from_dict=prediction_ppm).export_stl(file=f"{args.stl_dir}/{stl_file[:-4]}_prediction.stl")
+        BezierPPM(from_dict=prediction_ppm).export_blend(file=f"{args.stl_dir}/{stl_file[:-4]}_prediction.blend")
+        predicted_cloud = np.array(trimesh.load_mesh(f"{args.stl_dir}/{stl_file[:-4]}_prediction.stl").vertices)
+
+        minimal_distances_direction_1 = minimal_distances(predicted_cloud, target_cloud)
+        minimal_distances_direction_2 = minimal_distances(target_cloud, predicted_cloud)
+
+        if predicted_cloud.shape[0] == target_cloud.shape[0]:
+            distances = np.sqrt(np.sum((predicted_cloud-target_cloud)**2, axis=1))
+        else:
+            distances = minimal_distances_direction_1
+
+        prediciton_df.append(
+            {
+                "File Path": f"{args.stl_dir}/{stl_file}",
+                "RMSE": np.sqrt(np.mean(distances**2)),
+                "Completeness 1mm": np.sum(distances < 1) / distances.shape[0],
+                "Completeness 2mm": np.sum(distances < 2) / distances.shape[0],
+                "Hausdorff Distance": np.max([np.max(distances), np.max(distances)]),
+                "Chamfer Distance": np.mean(minimal_distances_direction_1) + np.mean(minimal_distances_direction_2)
+            }
+        )
+
+    pd.DataFrame(prediciton_df).to_csv(f"{args.stl_dir}/results.csv")
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--configuration', required=True, help='Path to configuration file.')
+    parser.add_argument('--stl_dir', required=True, help='Path to directory containg the stl files.')
+    parser.add_argument('--model_checkpoint', required=True, help='Path to model checkpoint file.')
     
-    for i, parameter in enumerate(location_parameters):
-        prediction_ppm[parameter] = location_prediction[i].item() / 1000
-        
-    for i, parameter in enumerate(rotation_parameters):
-        prediction_ppm[parameter] = rotation_prediction[i].item()
-        
-    for i, parameter in enumerate(scale_parameters):
-        prediction_ppm[parameter] = scale_prediction[i].item()
-        
-    for i, parameter in enumerate(shape_parameters):
-        prediction_ppm[parameter] = shape_prediction[i].item()
-        
-    BezierPPM(from_dict=prediction_ppm).export_stl(file="/Users/felixperfler/Desktop/Local Real World/prediction.stl")
-    BezierPPM(from_dict=prediction_ppm).export_blend(file="/Users/felixperfler/Desktop/Local Real World/prediction.blend")
-    predicted_cloud = np.array(trimesh.load_mesh("/Users/felixperfler/Desktop/Local Real World/prediction.stl").vertices)
+    args = parser.parse_args()
 
-    minimal_distances_direction_1 = minimal_distances(predicted_cloud, target_cloud)
-    minimal_distances_direction_2 = minimal_distances(target_cloud, predicted_cloud)
-    
-    if predicted_cloud.shape[0] == target_cloud.shape[0]:
-        distances = np.sqrt(np.sum((predicted_cloud-target_cloud)**2, axis=1))
-    else:
-        distances = minimal_distances_direction_1
-
-    print(
-        " RMSE", np.sqrt(np.mean(distances**2)), "\n",
-        "Completeness 1mm", np.sum(distances < 1) / distances.shape[0], "\n",
-        "Hausdorff Distance", np.max([np.max(distances), np.max(distances)]), "\n",
-        "Chamfer Distance", np.mean(minimal_distances_direction_1) + np.mean(minimal_distances_direction_2)
-    )
+    main(args)
