@@ -62,8 +62,8 @@ model = SwinTransformerV2(
 model.load_state_dict(torch.load("/Users/felixperfler/Desktop/model_480.pth", map_location=torch.device('cpu'))["model_state_dict"])
 model.eval()
 
-data = get_model_input(path_to_mesh="/Users/felixperfler/Desktop/default.stl")
-target_cloud = np.array(trimesh.load_mesh("/Users/felixperfler/Desktop/default.stl").vertices)
+data = get_model_input(path_to_mesh="/Users/felixperfler/Desktop/Local Real World/target.stl")
+target_cloud = np.array(trimesh.load_mesh("/Users/felixperfler/Desktop/Local Real World/target.stl").vertices)
 # data = get_model_input()
 all_parameters = []
 with open(f'./configurations/PPM Parameters.csv', mode ='r') as file:
@@ -111,14 +111,21 @@ with torch.no_grad():
     for i, parameter in enumerate(shape_parameters):
         prediction_ppm[parameter] = shape_prediction[i].item()
         
-    ppm = BezierPPM(from_dict=prediction_ppm)
+    BezierPPM(from_dict=prediction_ppm).export_stl(file="/Users/felixperfler/Desktop/Local Real World/prediction.stl")
+    BezierPPM(from_dict=prediction_ppm).export_blend(file="/Users/felixperfler/Desktop/Local Real World/prediction.blend")
+    predicted_cloud = np.array(trimesh.load_mesh("/Users/felixperfler/Desktop/Local Real World/prediction.stl").vertices)
 
-    minimal_distances_direction_1 = minimal_distances(ppm, target_cloud)
-    minimal_distances_direction_2 = minimal_distances(target_cloud, ppm)
-
+    minimal_distances_direction_1 = minimal_distances(predicted_cloud, target_cloud)
+    minimal_distances_direction_2 = minimal_distances(target_cloud, predicted_cloud)
+    
+    if predicted_cloud.shape[0] == target_cloud.shape[0]:
+        distances = np.sqrt(np.sum((predicted_cloud-target_cloud)**2, axis=1))
+    else:
+        distances = minimal_distances_direction_1
 
     print(
-        "Completeness 1mm", np.sum(minimal_distances_direction_1 < 1) / minimal_distances_direction_1.shape[0], "\n",
-        "Hausdorff Distance", np.max([np.max(minimal_distances_direction_1), np.max(minimal_distances_direction_2)]), "\n",
+        " RMSE", np.sqrt(np.mean(distances**2)), "\n",
+        "Completeness 1mm", np.sum(distances < 1) / distances.shape[0], "\n",
+        "Hausdorff Distance", np.max([np.max(distances), np.max(distances)]), "\n",
         "Chamfer Distance", np.mean(minimal_distances_direction_1) + np.mean(minimal_distances_direction_2)
     )

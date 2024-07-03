@@ -49,8 +49,11 @@ def minimal_distances(P, Q) -> np.ndarray:
         Minimal distances between P and Q.
     """
 
-    min_distances, _ = cKDTree(Q).query(P, k=2, workers=-1)
-    return np.sqrt(min_distances)
+    tree = cKDTree(Q)
+    min_distances = tree.query(P, workers=-1)[0]
+
+    return min_distances
+
 
 def calculate_completeness(minimal_distances, threshold=1):
     """ Calculates the completeness of a point cloud.
@@ -209,15 +212,12 @@ def main(args):
     print('Starting evaluation loop')
     def test_loop(ground_truth_point_cloud, prediction_point_cloud, file_identifiers, path):
 
-        if ground_truth_point_cloud.shape[0] != prediction_point_cloud.shape[0]:
-            d = minimal_distances(ground_truth_point_cloud, prediction_point_cloud)
-        else:
-            d = distances(ground_truth_point_cloud, prediction_point_cloud)
-
         if ground_truth_point_cloud.shape[0] == prediction_point_cloud.shape[0]:
+            d = distances(ground_truth_point_cloud, prediction_point_cloud)
             dmin1 = minimal_distances(ground_truth_point_cloud, prediction_point_cloud)
         else:
-            dmin1 = d
+            d = dmin1 = minimal_distances(ground_truth_point_cloud, prediction_point_cloud)
+
         dmin2 = minimal_distances(prediction_point_cloud, ground_truth_point_cloud)
 
         distances_list_of_dict = {
