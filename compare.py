@@ -1,10 +1,16 @@
-import numpy as np
-import trimesh
-import os
 import argparse
+import os
+
+import numpy as np
+import pandas as pd
+import trimesh
+
 from bezierppm.math_helpers import minimal_distances
 
 def main(args):
+
+    prediciton_df = []
+    prediciton_manual_df = []
 
     for stl_file in os.listdir(args.stl_dir):
         if stl_file[-4:] != ".stl":
@@ -30,6 +36,16 @@ def main(args):
             "Hausdorff Distance", np.max([np.max(distances), np.max(distances)]), "\n",
             "Chamfer Distance", np.mean(minimal_distances_direction_1) + np.mean(minimal_distances_direction_2)
         )
+        prediciton_manual_df.append(
+            {
+                "File Path": f"{args.stl_dir}/Manual STL/{stl_file}",
+                "RMSE": np.sqrt(np.mean(distances**2)),
+                "Completeness 1mm": np.sum(distances < 1) / distances.shape[0],
+                "Completeness 2mm": np.sum(distances < 2) / distances.shape[0],
+                "Hausdorff Distance": np.max([np.max(distances), np.max(distances)]),
+                "Chamfer Distance": np.mean(minimal_distances_direction_1) + np.mean(minimal_distances_direction_2)
+            }
+        )
 
         minimal_distances_direction_1 = minimal_distances(predicted_lala, target_cloud)
         minimal_distances_direction_2 = minimal_distances(target_cloud, predicted_lala)
@@ -46,6 +62,19 @@ def main(args):
             "Hausdorff Distance", np.max([np.max(distances), np.max(distances)]), "\n",
             "Chamfer Distance", np.mean(minimal_distances_direction_1) + np.mean(minimal_distances_direction_2)
         )
+        prediciton_df.append(
+            {
+                "File Path": f"{args.stl_dir}/Prediction STL/{stl_file}",
+                "RMSE": np.sqrt(np.mean(distances**2)),
+                "Completeness 1mm": np.sum(distances < 1) / distances.shape[0],
+                "Completeness 2mm": np.sum(distances < 2) / distances.shape[0],
+                "Hausdorff Distance": np.max([np.max(distances), np.max(distances)]),
+                "Chamfer Distance": np.mean(minimal_distances_direction_1) + np.mean(minimal_distances_direction_2)
+            }
+        )
+
+    pd.DataFrame(prediciton_df).to_csv(f"{args.stl_dir}/results_global.csv")
+    pd.DataFrame(prediciton_manual_df).to_csv(f"{args.stl_dir}/results_manual_global.csv")
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
