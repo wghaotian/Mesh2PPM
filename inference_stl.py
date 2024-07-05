@@ -4,6 +4,7 @@ import os
 import torch
 import numpy as np
 import cv2
+os.environ["OPENCV_IO_ENABLE_OPENEXR"]="1"
 import trimesh
 import csv
 import yaml
@@ -17,7 +18,7 @@ from src.swin_transformer_v2 import SwinTransformerV2
 from src.math_helpers import get_quaternion_from_rotation_matrix, compute_rotation_matrix_from_ortho6d
 from create_data import get_camera_position
 
-def get_model_input(path_to_mesh=None) -> np.ndarray:
+def get_model_input(path_to_mesh, views, depth) -> np.ndarray:
     camera_positions, camera_position_reference = get_camera_position(cam_radius=0.2)
 
     BezierPPM().points
@@ -31,10 +32,20 @@ def get_model_input(path_to_mesh=None) -> np.ndarray:
         
     tempdir = tempfile.TemporaryDirectory().name
     data = []
+    depth_data = []
+
+    if views == 1:
+        views_list = [12]
+    elif views == 3:
+        views_list = [2, 12, 23]
+    elif views == 9:
+        views_list = [0, 2, 4, 10, 12, 14, 20, 22, 24]
+    elif views == 25:
+        views_list = list(range(25))
 
     for i in range(camera_positions.shape[1]):
 
-        if i in [0, 2, 4, 10, 12, 14, 20, 22, 24]:
+        if i in views_list:
             render(
                 dirpath=tempdir,
                 filename="img",
@@ -44,12 +55,22 @@ def get_model_input(path_to_mesh=None) -> np.ndarray:
                 light_power=350000,
                 # light_power=200000,
                 light_location=[-0.01*1000, 0.15*1000, 0.1*1000],
-                depth=False
+                depth=depth
             )
 
             data.append(cv2.imread(tempdir+'/img.png', 0))
+            if depth:
+                depth_data.append(cv2.imread(tempdir+'/img.exr', 0))
+        
+    
+    if depth:
+        for i in depth_data:
+            data.append(i)
+        return np.stack(data).astype(np.float32) / 255.0
+    else:
+        return np.stack(data).astype(np.float32) / 255.0
 
-    return np.stack(data).astype(np.float32) / 255.0
+     
 
 def get_model_prediction(model, data):
     all_parameters = []
@@ -112,7 +133,7 @@ def main(args):
             continue
         print(f"{args.stl_dir}/{stl_file}")
 
-        data = get_model_input(path_to_mesh=f"{args.stl_dir}/{stl_file}")
+        data = get_model_input(path_to_mesh=f"{args.stl_dir}/{stl_file}", views=CONFIGURATION['model']['number_of_camera_views'], depth=CONFIGURATION['model']['depth'])
         target_cloud = np.array(trimesh.load_mesh(f"{args.stl_dir}/{stl_file}").vertices)
 
         prediction_ppm = get_model_prediction(model, data)
