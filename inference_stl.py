@@ -29,7 +29,7 @@ def get_model_input(path_to_mesh, views, depth) -> np.ndarray:
         bpy.ops.import_mesh.stl(filepath=path_to_mesh)
     else:
         BezierPPM().points
-        
+
     tempdir = tempfile.TemporaryDirectory().name
     data = []
     depth_data = []
@@ -61,16 +61,13 @@ def get_model_input(path_to_mesh, views, depth) -> np.ndarray:
             data.append(cv2.imread(tempdir+'/img.png', 0))
             if depth:
                 depth_data.append(cv2.imread(tempdir+'/img.exr', 0))
-        
-    
+
     if depth:
         for i in depth_data:
             data.append(i)
         return np.stack(data).astype(np.float32) / 255.0
     else:
         return np.stack(data).astype(np.float32) / 255.0
-
-     
 
 def get_model_prediction(model, data):
     all_parameters = []
@@ -97,10 +94,10 @@ def get_model_prediction(model, data):
         
         for i, parameter in enumerate(location_parameters):
             prediction_ppm[parameter] = location_prediction[i].item() / 1000
-            
+
         for i, parameter in enumerate(rotation_parameters):
             prediction_ppm[parameter] = rotation_prediction[i].item()
-            
+
         for i, parameter in enumerate(scale_parameters):
             prediction_ppm[parameter] = scale_prediction[i].item()
             
@@ -141,11 +138,11 @@ def main(args):
         if not os.path.exists(f"{args.stl_dir}/Prediction Local STL/"): 
             os.makedirs(f"{args.stl_dir}/Prediction Local STL/") 
         BezierPPM(from_dict=prediction_ppm).export_stl(file=f"{args.stl_dir}/Prediction Local STL/{stl_file[:-4]}.stl")
-        
+
         if not os.path.exists(f"{args.stl_dir}/Prediction Local Blender/"): 
             os.makedirs(f"{args.stl_dir}/Prediction Local Blender") 
         BezierPPM(from_dict=prediction_ppm).export_blend(file=f"{args.stl_dir}/Prediction Local Blender/{stl_file[:-4]}.blend")
-        
+
         predicted_cloud = np.array(trimesh.load_mesh(f"{args.stl_dir}/Prediction Local STL/{stl_file[:-4]}.stl").vertices)
 
         minimal_distances_direction_1 = minimal_distances(predicted_cloud, target_cloud)
@@ -174,7 +171,7 @@ if __name__ == '__main__':
     parser.add_argument('--configuration', required=True, help='Path to configuration file.')
     parser.add_argument('--stl_dir', required=True, help='Path to directory containg the stl files.')
     parser.add_argument('--model_checkpoint', required=True, help='Path to model checkpoint file.')
-    
+
     args = parser.parse_args()
 
     main(args)
