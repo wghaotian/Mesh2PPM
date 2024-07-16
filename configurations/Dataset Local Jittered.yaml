@@ -1,5 +1,5 @@
 dataset:
-    output_path: "/scratch-cbe/users/felix.perfler/dataset_jittered"
+    output_path: "/groups/ari/projects/SONICOM/Datasets/Local Jittered"
     num_train: 14400
     num_test: 4000
     num_val: 1600

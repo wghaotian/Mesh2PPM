@@ -8,11 +8,9 @@ import numpy as np
 import yaml
 from torch.utils.tensorboard import SummaryWriter
 
-
 from src.dataset import Mesh2PPMDataset
 from src.losses import LocationLoss, GeodesicLoss6D, ShapeKeysLoss, ScaleLoss
 from src.swin_transformer_v2 import SwinTransformerV2
-# from src.ppm_helpers import get_first_ppm_render_from_batch
 
 # set seed
 torch.manual_seed(0)
@@ -20,7 +18,6 @@ torch.backends.cudnn.deterministic = True
 torch.backends.cudnn.benchmark = False
 random.seed(0)
 np.random.seed(0)
-
 
 def main(args):
     # MARK: - Parameters
@@ -76,7 +73,7 @@ def main(args):
     rotation_loss = GeodesicLoss6D()
     shape_loss = ShapeKeysLoss()
     scale_loss = ScaleLoss()
-    
+
     # MARK: - Optimizer
     optimizer = torch.optim.AdamW(model.parameters(),
                                 lr=CONFIGURATION['optim']['learning_rate'],
@@ -88,7 +85,6 @@ def main(args):
     else:
         scheduler = None
 
-
     # MARK: - Tensorboard
     writer = SummaryWriter(CONFIGURATION['stats']['logdir'])
 
@@ -96,9 +92,8 @@ def main(args):
     epoch = 0
     while epoch < CONFIGURATION['training']['epochs']:
         print(f'Epoch: {epoch}')
-
         model.train()
-        
+
         location_loss_overall = 0
         shape_keys_loss_overall = 0
         scale_loss_overall = 0
@@ -113,13 +108,13 @@ def main(args):
 
         for batch_idx, batch in enumerate(train_loader):
             model_input, ppm_parameters, point_clouds, file_identifiers = batch
-            
+
             location_target = ppm_parameters['location'].squeeze().to(DEVICE)
             rotation_target = ppm_parameters['rotation'].squeeze().to(DEVICE)
             shape_target = ppm_parameters['shape'].squeeze().to(DEVICE)
             scale_target = ppm_parameters['scale'].squeeze().to(DEVICE)
             model_input = model_input.to(DEVICE)
-            
+
             prediction = model(model_input)
 
             location_loss_i = location_loss(location_target, prediction[:,:location_target.shape[-1]])
@@ -134,15 +129,13 @@ def main(args):
             task_loss = torch.stack([location_loss_i, scale_loss_i, shape_loss_i, rotation_loss_i])
             
             weighted_task_loss = torch.mul(model.weights, task_loss)
-            
+           
             if batch_idx == 0:
                 initial_task_loss = task_loss.data.cpu().numpy()
-            
+
             loss = torch.sum(weighted_task_loss)
             loss_overall += loss.item()
-            
             optimizer.zero_grad()
-            
             loss.backward(retain_graph=True)
             
             # set gradients of weights to zero
@@ -323,13 +316,10 @@ def main(args):
             "rotation": model.weights[3],
         }, epoch)
 
-        
         epoch += 1
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--configuration', required=True, help='Path to configuration file.')
-    
     args = parser.parse_args()
-
     main(args)
