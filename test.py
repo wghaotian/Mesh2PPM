@@ -2,6 +2,7 @@ import torch
 import os
 import numpy as np
 from pandas import read_csv
+import yaml
 import pandas as pd
 import argparse
 from joblib import Parallel, delayed
@@ -13,9 +14,9 @@ from tensorboard.backend.event_processing.event_accumulator import EventAccumula
 from bezierppm import BezierPPM
 
 from src.swin_transformer_v2 import SwinTransformerV2
-from src.ppm_helpers import map_output_to_ppm_dict
 from src.dataset import Mesh2PPMDataset
-from src.losses import CombinedLoss, LocationLoss, ShapeKeysLoss, ScaleLoss, GeodesicLoss6D
+from src.losses import LocationLoss, GeodesicLoss6D, ShapeKeysLoss, ScaleLoss
+from src.math_helpers import get_quaternion_from_rotation_matrix, compute_rotation_matrix_from_ortho6d
 
 def distances(P, Q) -> np.array:
     """ Computes the distances between the paired points of two point clouds P and Q with same cardinality.
@@ -48,8 +49,11 @@ def minimal_distances(P, Q) -> np.ndarray:
         Minimal distances between P and Q.
     """
 
-    min_distances, _ = cKDTree(Q).query(P, k=2, workers=-1)
-    return np.sqrt(min_distances)
+    tree = cKDTree(Q)
+    min_distances = tree.query(P, workers=-1)[0]
+
+    return min_distances
+
 
 def calculate_completeness(minimal_distances, threshold=1):
     """ Calculates the completeness of a point cloud.
@@ -73,141 +77,54 @@ def calculate_completeness(minimal_distances, threshold=1):
 
 def main(args):
 
-    TEST_DATASET = args.dataset
-    MODEL_PATH = args.model_path
-    MODEL_EPOCH = args.model_epoch
-    MODEL_CONFIGURATION = args.model_configuration
-    MODEL_HEAD_CONFIGURATION = args.model_head_configuration
-    MODEL_WINDOW_SIZE = args.model_window_size
-    VALIDATION_EXPORT_PATH = args.validation_export_path
-    DEPTH = args.depth
-    PARAMETERS_TO_ESTIMATE = args.parameters_to_estimate
-    NUM_CAM_VIEWS = args.num_cam_views
-    WAY_TO_COMBINE_LOSS = args.way_to_combine_loss
-    VAL_FREQ = args.val_freq
+    with open(args.configuration, 'r') as file:
+        CONFIGURATION = yaml.safe_load(file)
 
-    ppm_full = list(BezierPPM().get_parameter_dict().keys())
-    if PARAMETERS_TO_ESTIMATE.lower() == 'all':
-        ppm_params_to_estimate = [item for item in ppm_full]
-    elif PARAMETERS_TO_ESTIMATE.lower() == 'all_local':
-        ppm_params_to_estimate = [item for item in ppm_full if 'Parent' not in item]
-    else:
-        raise Exception('Invalid parameter type. Must be one of: all, all_local')
+    model = SwinTransformerV2(
+        img_size=CONFIGURATION['model']['img_size'],
+        in_chans=2*CONFIGURATION['model']['number_of_camera_views'] if CONFIGURATION['model']['depth'] else CONFIGURATION['model']['number_of_camera_views'],
+        num_classes=188,
+        window_size=CONFIGURATION['model']['window_size'],
+        depths=CONFIGURATION['model']['depths'],
+        num_heads=CONFIGURATION['model']['num_heads'],
+        weights=torch.ones(4),
+    )
 
-    if PARAMETERS_TO_ESTIMATE == 'all':
-        ppm_params_location = [item for item in ppm_params_to_estimate if 'Location' in item]
-        ppm_params_rotation = [item for item in ppm_params_to_estimate if 'Rotation' in item]
-        ppm_params_scale = [item for item in ppm_params_to_estimate if 'Scale' in item]
-        ppm_params_shape_keys = [item for item in ppm_params_to_estimate if 'Shape_key' in item]
-    else:
-        ppm_params_location = [item for item in ppm_full if 'Location' in item and 'Parent' not in item]
-        ppm_params_rotation = [item for item in ppm_full if 'Rotation' in item and 'Parent' not in item]
-        ppm_params_scale = [item for item in ppm_full if 'Scale' in item and 'Parent' not in item]
-        ppm_params_shape_keys = [item for item in ppm_full if 'Shape_key' in item and 'Parent' not in item]
+    event_file_val = os.path.join(CONFIGURATION['model']['checkpoints_dir'], 'Loss_val', os.listdir(os.path.join(CONFIGURATION['model']['checkpoints_dir'], 'Loss_val'))[0])
+    event_acc_val = EventAccumulator(event_file_val)
+    event_acc_val.Reload()
 
-    len_model_prediction = len(ppm_params_to_estimate) + len(ppm_params_rotation)//2 if 'rotation' in PARAMETERS_TO_ESTIMATE or 'all' in PARAMETERS_TO_ESTIMATE else len(ppm_params_to_estimate)
+    loss_data_val = event_acc_val.Scalars('Loss')
+    loss_data_val = [loss.value for loss in loss_data_val]
 
-    if MODEL_CONFIGURATION == 'Swin-XT':
-        if MODEL_HEAD_CONFIGURATION == 'default':
-            model = SwinTransformerV2(
-                img_size=256,
-                in_chans=2*NUM_CAM_VIEWS if DEPTH else NUM_CAM_VIEWS,
-                num_classes=len_model_prediction,
-                window_size=MODEL_WINDOW_SIZE,
-                depths = [2, 3, 2],
-                num_heads = [4, 8, 16],
-                weights = torch.tensor(np.ones(7)) if PARAMETERS_TO_ESTIMATE == 'all' else torch.tensor(np.ones(4))
-            )
-        elif MODEL_HEAD_CONFIGURATION == 'increased':
-            model = SwinTransformerV2(
-                img_size=256,
-                in_chans=2*NUM_CAM_VIEWS if DEPTH else NUM_CAM_VIEWS,
-                num_classes=len_model_prediction,
-                window_size=MODEL_WINDOW_SIZE,
-                depths = [2, 3, 2],
-                num_heads = [32, 64, 128],
-                weights = torch.tensor(np.ones(7)) if PARAMETERS_TO_ESTIMATE == 'all' else torch.tensor(np.ones(4))
-            )
-    elif MODEL_CONFIGURATION == 'Swin-T':
-        if MODEL_HEAD_CONFIGURATION == 'default':
-            model = SwinTransformerV2(
-                img_size=256,
-                in_chans=2*NUM_CAM_VIEWS if DEPTH else NUM_CAM_VIEWS,
-                num_classes=len_model_prediction,
-                window_size=MODEL_WINDOW_SIZE,
-                depths = [2, 2, 6, 2],
-                num_heads = [4, 8, 16, 32],
-                weights = torch.tensor(np.ones(7)) if PARAMETERS_TO_ESTIMATE == 'all' else torch.tensor(np.ones(4))
-            )
-        elif MODEL_HEAD_CONFIGURATION == 'increased':
-            model = SwinTransformerV2(
-                img_size=256,
-                in_chans=2*NUM_CAM_VIEWS if DEPTH else NUM_CAM_VIEWS,
-                num_classes=len_model_prediction,
-                window_size=MODEL_WINDOW_SIZE,
-                depths = [2, 2, 6, 2],
-                num_heads = [16, 32, 64, 128],
-                weights = torch.tensor(np.ones(7)) if PARAMETERS_TO_ESTIMATE == 'all' else torch.tensor(np.ones(4))
-            )
+    epoch = np.argmin(loss_data_val) * CONFIGURATION['stats']['val_freq']
 
-    loss_fn = CombinedLoss(
-        parameters_to_estimate=ppm_params_to_estimate,
-        parameters_to_estimate_type=PARAMETERS_TO_ESTIMATE,
-        location_parameters=ppm_params_location,
-        rotation_parameters=ppm_params_rotation,
-        shape_keys_parameters=ppm_params_shape_keys,
-        scale_parameters=ppm_params_scale,
-        way_to_combine_loss=WAY_TO_COMBINE_LOSS)
-
-    if MODEL_EPOCH == 'best':
-        event_file_val = os.path.join(MODEL_PATH, 'Loss_val', os.listdir(os.path.join(MODEL_PATH, 'Loss_val'))[0])
-        event_acc_val = EventAccumulator(event_file_val)
-        event_acc_val.Reload()
-
-        loss_data_val = event_acc_val.Scalars('Loss')
-        loss_data_val = [loss.value for loss in loss_data_val]
-
-        epoch = np.argmin(loss_data_val) * VAL_FREQ
-
-    elif MODEL_EPOCH == 'last':
-        epoch = len([file for file in os.listdir(MODEL_PATH) if file.endswith('.pth')]) - 1
-
-    else:
-        try:
-            epoch = int(MODEL_EPOCH)
-        except:          
-            raise ValueError('Invalid epoch choice. Choose from: best, last, or integer epoch at MODEL_PATH.')
-        
-        if epoch < 0 or epoch > len([file for file in os.listdir(MODEL_PATH) if file.endswith('.pth')]) - 1:
-            raise ValueError('Invalid epoch number.')
-
-    checkpoint = torch.load(os.path.join(MODEL_PATH, 'model_' + str(epoch) + '.pth'), map_location=torch.device('cpu'))
+    checkpoint = torch.load(os.path.join(CONFIGURATION['model']['checkpoints_dir'], 'model_' + str(epoch) + '.pth'), map_location=torch.device('cpu'))
     model.load_state_dict(checkpoint['model_state_dict'])
     epoch = checkpoint['epoch']
 
     model.eval()
 
-    print(f'Starting eval on epoch {epoch} for model found at {os.path.join(MODEL_PATH, "model_" + str(epoch) + ".pth")}')
-
-    ppm_params_rotation_index = [ppm_full.index(x) for x in ppm_params_rotation] if ppm_params_rotation is not None else None
-    ppm_params_shape_keys_index = [ppm_full.index(x) for x in ppm_params_shape_keys] if ppm_params_shape_keys is not None else None
-    ppm_params_scale_index = [ppm_full.index(x) for x in ppm_params_scale] if ppm_params_scale is not None else None
-    ppm_params_location_index = [ppm_full.index(x) for x in ppm_params_location] if ppm_params_location is not None else None
+    print(f'Starting eval on epoch {epoch} for model found at {os.path.join(CONFIGURATION["model"]["checkpoints_dir"], "model_" + str(epoch) + ".pth")}')
 
     ground_truth_list_of_dicts = []
     prediction_list_of_dicts = []
 
+
     test_dataset = Mesh2PPMDataset(
-        dataset_dir=TEST_DATASET,
-        ppm_params_to_estimate=ppm_params_to_estimate,
-        depth=DEPTH,
-        num_cam_views=NUM_CAM_VIEWS,
-        return_id=True)
+        dataset_dir=CONFIGURATION['dataset']['root_test'],
+        depth=CONFIGURATION['model']['depth'],
+        num_cam_views=CONFIGURATION['model']['number_of_camera_views'])
 
     test_loader = torch.utils.data.DataLoader(
         test_dataset,
         batch_size=1,
         shuffle=False)
+        
+    location_loss = LocationLoss()
+    rotation_loss = GeodesicLoss6D()
+    shape_loss = ShapeKeysLoss()
+    scale_loss = ScaleLoss()
 
     file_ids = []
     ground_truth_point_clouds = []
@@ -216,70 +133,95 @@ def main(args):
 
     print('Starting inference loop')
     for batch in tqdm.tqdm(test_loader):
-        ground_truth = batch['parameters_target_full'][0]
-        file_id = batch['id'][0]
+        model_input, ppm_parameters, point_clouds, file_identifiers = batch
+        
+        location_target = ppm_parameters['location'].squeeze(-1)
+        rotation_target = ppm_parameters['rotation'].squeeze(-1)
+        shape_target = ppm_parameters['shape'].squeeze(-1)
+        scale_target = ppm_parameters['scale'].squeeze(-1)
+        file_identifiers = file_identifiers[0]
+        point_cloud = point_clouds[0]
 
         with torch.no_grad():
-            prediction = model(batch['input'])[0]
+            prediction = model(model_input)
 
-            target = batch['parameters_target'][0]
-            loss = loss_fn(target[np.newaxis,...], prediction[np.newaxis,...], model.weights)
-
+            location_parameters=test_dataset.location_parameters
+            rotation_parameters=test_dataset.rotation_parameters
+            scale_parameters=test_dataset.scale_parameters
+            shape_parameters=test_dataset.shape_parameters
+            location_prediction=prediction[:,:location_target.shape[-1]]
+            rotation_prediction=prediction[:, location_target.shape[-1]+scale_target.shape[-1]+shape_target.shape[-1]:]
+            scale_prediction=prediction[:, location_target.shape[-1]:location_target.shape[-1]+scale_target.shape[-1]]
+            shape_prediction=prediction[:, location_target.shape[-1]+scale_target.shape[-1]:location_target.shape[-1]+scale_target.shape[-1]+shape_target.shape[-1]]
+            
+            location_loss_i = location_loss(location_target, location_prediction)
+            scale_loss_i = scale_loss(scale_target, scale_prediction)
+            shape_loss_i = shape_loss(shape_target, shape_prediction)
+            rotation_loss_i = rotation_loss(rotation_target, rotation_prediction)
+            
+            loss = location_loss_i + scale_loss_i + shape_loss_i + rotation_loss_i
+            
         loss_list_of_dicts.append(
             {
-                'id': file_id,
-                'path': TEST_DATASET,
-                'loss': loss[0].item()
+                'id': file_identifiers,
+                'path': CONFIGURATION['dataset']['root_test'],
+                'loss': loss.item()
             }
         )
 
-        prediction_export = map_output_to_ppm_dict(
-            prediction=prediction,
-            ppm_params_rotation_index=ppm_params_rotation_index,
-            ppm_params_shape_keys_index=ppm_params_shape_keys_index,
-            ppm_params_scale_index=ppm_params_scale_index,
-            ppm_params_location_index=ppm_params_location_index,
-            ppm_params_labels_full=ppm_full,
-        )
-
+        
+        ground_truth_export = {}
+        prediction_export = {}
+        rotation_prediction=get_quaternion_from_rotation_matrix(compute_rotation_matrix_from_ortho6d(rotation_prediction.view(-1,6)[np.newaxis,...]))[0].view(-1)
+        
+        for i, parameter in enumerate(location_parameters):
+            ground_truth_export[parameter] = location_target[0,i].item() / 1000
+            prediction_export[parameter] = location_prediction[0,i].item() / 1000
+            
+        for i, parameter in enumerate(rotation_parameters):
+            ground_truth_export[parameter] = rotation_target[0,i].item()
+            prediction_export[parameter] = rotation_prediction[i].item()
+            
+        for i, parameter in enumerate(scale_parameters):
+            ground_truth_export[parameter] = scale_target[0,i].item()
+            prediction_export[parameter] = scale_prediction[0,i].item()
+            
+        for i, parameter in enumerate(shape_parameters):
+            ground_truth_export[parameter] = shape_target[0,i].item()
+            prediction_export[parameter] = shape_prediction[0,i].item()
+        
         ppm_prediction = BezierPPM(from_dict=prediction_export)
         ppm_prediction_point_cloud = ppm_prediction.points
 
-        prediction_export['id'] = file_id
-        prediction_export['path'] = TEST_DATASET
+        prediction_export['id'] = file_identifiers
+        prediction_export['path'] = CONFIGURATION['dataset']['root_test']
         prediction_list_of_dicts.append(prediction_export)
 
-        ground_truth_export = dict(zip(ppm_full, [float(i) for i in list(ground_truth)]))
-        for parameter in test_dataset.location_parameters:
-            ground_truth_export[parameter] = ground_truth_export[parameter] / 1000
         ppm_ground_truth = BezierPPM(from_dict=ground_truth_export)
         ground_truth_point_cloud = ppm_ground_truth.points
 
-        ground_truth_export['id'] = batch['id'][0]
-        ground_truth_export['path'] = TEST_DATASET
+        ground_truth_export['id'] = file_identifiers
+        ground_truth_export['path'] = CONFIGURATION['dataset']['root_test']
         ground_truth_list_of_dicts.append(ground_truth_export)
 
-        file_ids.append(file_id)
+        file_ids.append(file_identifiers)
         ground_truth_point_clouds.append(ground_truth_point_cloud)
         ppm_prediction_clouds.append(ppm_prediction_point_cloud)
 
 
     print('Starting evaluation loop')
-    def test_loop(ground_truth_point_cloud, prediction_point_cloud, file_id, path):
-
-        if ground_truth_point_cloud.shape[0] != prediction_point_cloud.shape[0]:
-            d = minimal_distances(ground_truth_point_cloud, prediction_point_cloud)
-        else:
-            d = distances(ground_truth_point_cloud, prediction_point_cloud)
+    def test_loop(ground_truth_point_cloud, prediction_point_cloud, file_identifiers, path):
 
         if ground_truth_point_cloud.shape[0] == prediction_point_cloud.shape[0]:
+            d = distances(ground_truth_point_cloud, prediction_point_cloud)
             dmin1 = minimal_distances(ground_truth_point_cloud, prediction_point_cloud)
         else:
-            dmin1 = d
+            d = dmin1 = minimal_distances(ground_truth_point_cloud, prediction_point_cloud)
+
         dmin2 = minimal_distances(prediction_point_cloud, ground_truth_point_cloud)
 
         distances_list_of_dict = {
-            'id': file_id,
+            'id': file_identifiers,
             'path': path,
             'rmse': np.sqrt(np.mean(d**2)),
             'completeness_1mm': calculate_completeness(dmin1, threshold=1),
@@ -290,37 +232,28 @@ def main(args):
 
         return distances_list_of_dict
 
-    distances_list_of_dict = Parallel(n_jobs=-1)(delayed(test_loop)(ground_truth_point_clouds[i], ppm_prediction_clouds[i], file_ids[i], TEST_DATASET) for i in range(len(ground_truth_point_clouds)))
+    distances_list_of_dict = Parallel(n_jobs=-1)(delayed(test_loop)(ground_truth_point_clouds[i], ppm_prediction_clouds[i], file_ids[i], CONFIGURATION['dataset']['root_test']) for i in range(len(ground_truth_point_clouds)))
 
     ground_truth_df = pd.DataFrame(ground_truth_list_of_dicts)
     prediction_df = pd.DataFrame(prediction_list_of_dicts)
 
-    if os.path.exists(VALIDATION_EXPORT_PATH):
-        shutil.rmtree(VALIDATION_EXPORT_PATH)
-    os.makedirs(VALIDATION_EXPORT_PATH)
+    if os.path.exists(CONFIGURATION['stats']['csv_export_path']):
+        shutil.rmtree(CONFIGURATION['stats']['csv_export_path'])
+    os.makedirs(CONFIGURATION['stats']['csv_export_path'])
 
-    ground_truth_df.to_csv(os.path.join(VALIDATION_EXPORT_PATH, 'ground_truth.csv'))
-    prediction_df.to_csv(os.path.join(VALIDATION_EXPORT_PATH, 'inference_results.csv'))
+    ground_truth_df.to_csv(os.path.join(CONFIGURATION['stats']['csv_export_path'], 'ground_truth.csv'))
+    prediction_df.to_csv(os.path.join(CONFIGURATION['stats']['csv_export_path'], 'inference_results.csv'))
 
     distances_df = pd.DataFrame(distances_list_of_dict)
-    distances_df.to_csv(os.path.join(VALIDATION_EXPORT_PATH, 'distances.csv'))
+    distances_df.to_csv(os.path.join(CONFIGURATION['stats']['csv_export_path'], 'distances.csv'))
 
     loss_df = pd.DataFrame(loss_list_of_dicts)
-    loss_df.to_csv(os.path.join(VALIDATION_EXPORT_PATH, 'loss.csv'))
+    loss_df.to_csv(os.path.join(CONFIGURATION['stats']['csv_export_path'], 'loss.csv'))
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
-    parser.add_argument('--dataset', type=str, required=True)
-    parser.add_argument('--model_path', type=str, required=True)
-    parser.add_argument('--model_epoch', type=str, default='best', required=False, help='Model epoch choice. Choose from: best (i.e., validation epoch with lowest overall loss), last (i.e., last trained epoch), or integer (i.e., epoch number)')
-    parser.add_argument('--model_configuration', type=str, default='Swin-XT', required=False, help='Model configuration (Swin-XT, Swin-T)')
-    parser.add_argument('--model_head_configuration', type=str, default='default', required=False, help='Model head configuration (default, increased)')
-    parser.add_argument('--model_window_size', type=int, default=8, required=False, help='Model window size')
-    parser.add_argument('--validation_export_path', type=str, required=True)
-    parser.add_argument('--depth', action=argparse.BooleanOptionalAction, help='Whether to use depth images')
-    parser.add_argument('--parameters_to_estimate', type=str, default='all', help='Parameters to estimate')
-    parser.add_argument('--num_cam_views', type=int, default=25, required=False, help='Number of camera views per PPM sample')
-    parser.add_argument('--way_to_combine_loss', type=str, default='sum', required=False, help='Loss-weighting strategy. choose from: sum, sum_divided_by_max, sum_divided_by_max_geol_squared, sum_divided_by_goal, GradNorm')
-    parser.add_argument('--val_freq', type=int, default=3, help='Validation frequency')
+    parser.add_argument('--configuration', required=True, help='Path to configuration file.')
+    
+    args = parser.parse_args()
 
-    main(parser.parse_args())
+    main(args)
