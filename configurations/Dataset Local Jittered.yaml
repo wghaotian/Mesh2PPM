@@ -1,5 +1,5 @@
 dataset:
-    output_path: "//groups/ari/data/SONICOM/Mesh2PPM/Datasets/Local Jittered"
+    output_path: "/groups/ari/data/SONICOM/Mesh2PPM/Datasets/Local Jittered"
     num_train: 14400
     num_test: 4000
     num_val: 1600
