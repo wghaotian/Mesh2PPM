@@ -1,6 +1,3 @@
-#----------------------------------------------------------------------------------------------------
-# code for GradNorm is taken from following GitHub repo: https://github.com/brianlan/pytorch-grad-norm
-#-----------------------------------------------------------------------------------------------------
 import random
 import argparse
 import torch
