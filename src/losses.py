@@ -19,7 +19,6 @@ class GeodesicLoss6D(torch.nn.Module):
 
         return torch.mean(theta)
 
-
 class ScaleLoss(torch.nn.Module):
     def __init__(self):
         super().__init__()

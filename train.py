@@ -99,12 +99,14 @@ def main(args):
         scale_loss_overall = 0
         rotation_loss_overall = 0
         loss_overall = 0
+        loss_overall_unweighted = 0
 
         location_val_loss_overall = 0
         shape_keys_val_loss_overall = 0
         scale_val_loss_overall = 0
         rotation_val_loss_overall = 0
         val_loss_overall = 0
+        val_loss_overall_unweighted = 0
 
         for batch_idx, batch in enumerate(train_loader):
             model_input, ppm_parameters, point_clouds, file_identifiers = batch
@@ -125,11 +127,12 @@ def main(args):
             shape_keys_loss_overall += scale_loss_i.item()
             rotation_loss_i = rotation_loss(rotation_target, prediction[:, location_target.shape[-1]+scale_target.shape[-1]+shape_target.shape[-1]:])
             rotation_loss_overall += rotation_loss_i.item()
-            
+
             task_loss = torch.stack([location_loss_i, scale_loss_i, shape_loss_i, rotation_loss_i])
-            
+            loss_overall_unweighted += torch.sum(task_loss).item()
+
             weighted_task_loss = torch.mul(model.weights, task_loss)
-           
+
             if batch_idx == 0:
                 initial_task_loss = task_loss.data.cpu().numpy()
 
@@ -137,7 +140,7 @@ def main(args):
             loss_overall += loss.item()
             optimizer.zero_grad()
             loss.backward(retain_graph=True)
-            
+
             # set gradients of weights to zero
             model.weights.grad.data = model.weights.grad.data * 0.0
 
@@ -147,7 +150,6 @@ def main(args):
             # get the gradient norm for each task
             norms = []
             for i in range(len(model.weights)):
-
                 # gradient of task loss with respect to the shared parameters
                 gygw = torch.autograd.grad(task_loss[i], W.parameters(), retain_graph=True)
 
@@ -201,15 +203,15 @@ def main(args):
             with torch.no_grad():
                 for batch_idx, batch in enumerate(train_loader):
                     model_input, ppm_parameters, point_clouds, file_identifiers = batch
-                    
+
                     location_target = ppm_parameters['location'].squeeze().to(DEVICE)
                     rotation_target = ppm_parameters['rotation'].squeeze().to(DEVICE)
                     shape_target = ppm_parameters['shape'].squeeze().to(DEVICE)
                     scale_target = ppm_parameters['scale'].squeeze().to(DEVICE)
                     model_input = model_input.to(DEVICE)
-                    
+
                     prediction = model(model_input)
-                    
+
                     location_loss_i = location_loss(location_target, prediction[:,:location_target.shape[-1]])
                     location_val_loss_overall += location_loss_i.item()
                     scale_loss_i = scale_loss(scale_target, prediction[:, location_target.shape[-1]:location_target.shape[-1]+scale_target.shape[-1]])
@@ -218,13 +220,12 @@ def main(args):
                     shape_keys_val_loss_overall += shape_loss_i.item()
                     rotation_loss_i = rotation_loss(rotation_target, prediction[:, location_target.shape[-1]+scale_target.shape[-1]+shape_target.shape[-1]:])
                     rotation_val_loss_overall += rotation_loss_i.item()
-                    
+
                     task_loss = torch.stack([location_loss_i, scale_loss_i, shape_loss_i, rotation_loss_i])
+                    val_loss_overall_unweighted += torch.sum(task_loss).item()
                     weighted_task_loss = torch.mul(model.weights, task_loss)
                     val_loss = torch.sum(weighted_task_loss)
-                    
                     val_loss_overall += val_loss.item()
-
 
                     # if batch_idx == 0:
                     #     ppm_img, ppm_target_img = get_first_ppm_render_from_batch(
@@ -244,7 +245,7 @@ def main(args):
 
                     #     writer.add_image('Val/PPM', ppm_img, epoch, dataformats='HW')
                     #     writer.add_image('Val/PPM_target', ppm_target_img, epoch, dataformats='HW')
-            
+
             torch.save({
                 'epoch': epoch,
                 'model_state_dict': model.state_dict(),
@@ -252,6 +253,8 @@ def main(args):
                 'scheduler_state_dict': scheduler.state_dict() if scheduler is not None else None,
                 'loss': loss_overall / len(train_loader),
                 'val_loss': val_loss_overall / len(val_loader) if epoch % CONFIGURATION['stats']['val_freq'] == 0 else None,
+                'loss_unweighted': loss_overall_unweighted / len(train_loader),
+                'val_loss_unweighted': val_loss_overall_unweighted / len(val_loader) if epoch % CONFIGURATION['stats']['val_freq'] == 0 else None,
                 }, f"{CONFIGURATION['stats']['logdir']}/model_{epoch}.pth")
 
         if scheduler is not None:
@@ -267,24 +270,30 @@ def main(args):
                 'train': loss_overall / len(train_loader),
                 'val': val_loss_overall / len(val_loader),
             }, epoch)
+
+            writer.add_scalars('Unweighted Loss', {
+                'train': loss_overall_unweighted / len(train_loader),
+                'val': val_loss_overall_unweighted / len(val_loader),
+            }, epoch)
+
             writer.add_scalars('Location Loss', {
-                'train': (1/weights_correct_tensorboard[0])*location_loss_overall / len(train_loader),
-                'val': (1/weights_correct_tensorboard[0])*location_val_loss_overall / len(val_loader),
+                'train': location_loss_overall / len(train_loader),
+                'val': location_val_loss_overall / len(val_loader),
             }, epoch)
 
             writer.add_scalars('Scale Loss', {
-                'train': (1/weights_correct_tensorboard[1])*scale_loss_overall / len(train_loader),
-                'val': (1/weights_correct_tensorboard[1])*scale_val_loss_overall / len(val_loader),
+                'train': scale_loss_overall / len(train_loader),
+                'val': scale_val_loss_overall / len(val_loader),
             }, epoch)
-            
+
             writer.add_scalars('Shape Keys Loss', {
-                'train': (1/weights_correct_tensorboard[2])*shape_keys_loss_overall / len(train_loader),
-                'val': (1/weights_correct_tensorboard[2])*shape_keys_val_loss_overall / len(val_loader),
+                'train': shape_keys_loss_overall / len(train_loader),
+                'val': shape_keys_val_loss_overall / len(val_loader),
             }, epoch)
 
             writer.add_scalars('Rotation Loss', {
-                'train': (1/weights_correct_tensorboard[3])*rotation_loss_overall / len(train_loader),
-                'val': (1/weights_correct_tensorboard[3])*rotation_val_loss_overall / len(val_loader),
+                'train': rotation_loss_overall / len(train_loader),
+                'val': rotation_val_loss_overall / len(val_loader),
             }, epoch)
 
 
@@ -292,20 +301,26 @@ def main(args):
             writer.add_scalars('Loss', {
                 'train': loss_overall / len(train_loader),
             }, epoch)
+
+            writer.add_scalars('Unweighted Loss', {
+                'train': loss_overall_unweighted / len(train_loader),
+            }, epoch)
+
+
             writer.add_scalars('Location Loss', {
-                'train': (1/weights_correct_tensorboard[0])*location_loss_overall / len(train_loader),
+                'train': location_loss_overall / len(train_loader),
             }, epoch)
 
             writer.add_scalars('Scale Loss', {
-                'train': (1/weights_correct_tensorboard[1])*scale_loss_overall / len(train_loader),
+                'train': scale_loss_overall / len(train_loader),
             }, epoch)
 
             writer.add_scalars('Shape Keys Loss', {
-                'train': (1/weights_correct_tensorboard[2])*shape_keys_loss_overall / len(train_loader),
+                'train': shape_keys_loss_overall / len(train_loader),
             }, epoch)
 
             writer.add_scalars('Rotation Loss', {
-                'train': (1/weights_correct_tensorboard[3])*rotation_loss_overall / len(train_loader),
+                'train': rotation_loss_overall / len(train_loader),
             }, epoch)
 
         # learned weights from GradNorm

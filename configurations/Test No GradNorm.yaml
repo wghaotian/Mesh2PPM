@@ -1,0 +1,26 @@
+dataset:
+    root_train: "dataset/train"
+    root_val: "dataset/val"
+    root_test: "dataset/test"
+    train_batch_size: 2
+    val_batch_size: 2
+    num_workers: 0
+scheduler:
+    name: "CosineAnnealingLR"
+optim:
+    learning_rate: 0.001
+    weight_decay: 0.01
+model:
+    window_size: 8
+    depth: true
+    img_size: 256
+    num_heads: [32, 64, 128]
+    depths: [2, 3, 2]
+    number_of_camera_views: 25
+    checkpoints_dir: "logs/test no gradNorm"
+stats:
+    logdir: "logs/test no gradNorm/"
+    val_freq: 10
+    csv_export_path: "logs/test_no_gradNorm_csv"
+training:
+    epochs: 500
