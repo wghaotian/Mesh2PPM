@@ -1,7 +1,7 @@
 dataset:
-    root_train: "/scratch-cbe/users/felix.perfler/dataset_jittered/train"
-    root_val: "/scratch-cbe/users/felix.perfler/dataset_jittered/val"
-    root_test: "/scratch-cbe/users/felix.perfler/dataset_jittered/test"
+    root_train: "/groups/ari/data/SONICOM/Mesh2PPM/Datasets/Local Jittered/train"
+    root_val: "/groups/ari/data/SONICOM/Mesh2PPM/Datasets/Local Jittered/val"
+    root_test: "/groups/ari/data/SONICOM/Mesh2PPM/Datasets/Local Jittered/test"
     train_batch_size: 24
     val_batch_size: 24
     num_workers: 4
