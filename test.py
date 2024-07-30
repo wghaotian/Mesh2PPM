@@ -237,18 +237,20 @@ def main(args):
     ground_truth_df = pd.DataFrame(ground_truth_list_of_dicts)
     prediction_df = pd.DataFrame(prediction_list_of_dicts)
 
-    if os.path.exists(CONFIGURATION['stats']['csv_export_path']):
-        shutil.rmtree(CONFIGURATION['stats']['csv_export_path'])
-    os.makedirs(CONFIGURATION['stats']['csv_export_path'])
+    export_folder = CONFIGURATION['stats']['csv_export_path'] + f" Epoch {epoch}"
 
-    ground_truth_df.to_csv(os.path.join(CONFIGURATION['stats']['csv_export_path'], 'ground_truth.csv'))
-    prediction_df.to_csv(os.path.join(CONFIGURATION['stats']['csv_export_path'], 'inference_results.csv'))
+    if os.path.exists(export_folder):
+        shutil.rmtree(export_folder)
+    os.makedirs(export_folder)
+
+    ground_truth_df.to_csv(os.path.join(export_folder, 'ground_truth.csv'))
+    prediction_df.to_csv(os.path.join(export_folder, 'inference_results.csv'))
 
     distances_df = pd.DataFrame(distances_list_of_dict)
-    distances_df.to_csv(os.path.join(CONFIGURATION['stats']['csv_export_path'], 'distances.csv'))
+    distances_df.to_csv(os.path.join(export_folder, 'distances.csv'))
 
     loss_df = pd.DataFrame(loss_list_of_dicts)
-    loss_df.to_csv(os.path.join(CONFIGURATION['stats']['csv_export_path'], 'loss.csv'))
+    loss_df.to_csv(os.path.join(export_folder, 'loss.csv'))
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
