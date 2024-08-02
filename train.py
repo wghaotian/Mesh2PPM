@@ -198,7 +198,7 @@ def main(args):
         normalize_coeff = len(task_loss) / torch.sum(model.weights.data, dim = 0)
         model.weights.data = model.weights.data * normalize_coeff
 
-        if epoch % CONFIGURATION['stats']['val_freq'] == 0 and epoch == CONFIGURATION['training']['epochs'] - 1:
+        if shape_keys_loss == 0 and epoch == CONFIGURATION['training']['epochs'] - 1:
             model.eval()
             with torch.no_grad():
                 for batch_idx, batch in enumerate(train_loader):
@@ -252,20 +252,20 @@ def main(args):
                 'optimizer_state_dict': optimizer.state_dict(),
                 'scheduler_state_dict': scheduler.state_dict() if scheduler is not None else None,
                 'loss': loss_overall / len(train_loader),
-                'val_loss': val_loss_overall / len(val_loader) if epoch % CONFIGURATION['stats']['val_freq'] == 0 else None,
+                'val_loss': val_loss_overall / len(val_loader) if epoch % CONFIGURATION['stats']['val_freq'] == 0 and epoch == CONFIGURATION['training']['epochs'] - 1 else None,
                 'loss_unweighted': loss_overall_unweighted / len(train_loader),
-                'val_loss_unweighted': val_loss_overall_unweighted / len(val_loader) if epoch % CONFIGURATION['stats']['val_freq'] == 0 else None,
+                'val_loss_unweighted': val_loss_overall_unweighted / len(val_loader) if epoch % CONFIGURATION['stats']['val_freq'] == 0 and epoch == CONFIGURATION['training']['epochs'] - 1 else None,
                 }, f"{CONFIGURATION['stats']['logdir']}/model_{epoch}.pth")
 
         if scheduler is not None:
             scheduler.step()
 
         print(f'\tLoss: {loss_overall / len(train_loader)}' + \
-            (f'\n\tVal Loss: {val_loss_overall / len(val_loader)}' if epoch % CONFIGURATION['stats']['val_freq'] == 0 else ''))
+            (f'\n\tVal Loss: {val_loss_overall / len(val_loader)}' if epoch % CONFIGURATION['stats']['val_freq'] == 0 and epoch == CONFIGURATION['training']['epochs'] - 1 else ''))
 
         weights_correct_tensorboard = model.weights
 
-        if epoch % CONFIGURATION['stats']['val_freq'] == 0:
+        if epoch % CONFIGURATION['stats']['val_freq'] == 0 and epoch == CONFIGURATION['training']['epochs'] - 1:
             writer.add_scalars('Loss', {
                 'train': loss_overall / len(train_loader),
                 'val': val_loss_overall / len(val_loader),
