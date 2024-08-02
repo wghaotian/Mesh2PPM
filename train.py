@@ -124,7 +124,7 @@ def main(args):
             scale_loss_i = scale_loss(scale_target, prediction[:, location_target.shape[-1]:location_target.shape[-1]+scale_target.shape[-1]])
             scale_loss_overall += scale_loss_i.item()
             shape_loss_i = shape_loss(shape_target, prediction[:, location_target.shape[-1]+scale_target.shape[-1]:location_target.shape[-1]+scale_target.shape[-1]+shape_target.shape[-1]])
-            shape_keys_loss_overall += scale_loss_i.item()
+            shape_keys_loss_overall += shape_loss_i.item()
             rotation_loss_i = rotation_loss(rotation_target, prediction[:, location_target.shape[-1]+scale_target.shape[-1]+shape_target.shape[-1]:])
             rotation_loss_overall += rotation_loss_i.item()
 
