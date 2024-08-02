@@ -252,19 +252,19 @@ def main(args):
                 'optimizer_state_dict': optimizer.state_dict(),
                 'scheduler_state_dict': scheduler.state_dict() if scheduler is not None else None,
                 'loss': loss_overall / len(train_loader),
-                'val_loss': val_loss_overall / len(val_loader) if epoch % CONFIGURATION['stats']['val_freq'] == 0 and epoch == CONFIGURATION['training']['epochs'] - 1 else None,
+                'val_loss': val_loss_overall / len(val_loader) if epoch % CONFIGURATION['stats']['val_freq'] == 0 or epoch == CONFIGURATION['training']['epochs'] - 1 else None,
                 'loss_unweighted': loss_overall_unweighted / len(train_loader),
-                'val_loss_unweighted': val_loss_overall_unweighted / len(val_loader) if epoch % CONFIGURATION['stats']['val_freq'] == 0 and epoch == CONFIGURATION['training']['epochs'] - 1 else None,
+                'val_loss_unweighted': val_loss_overall_unweighted / len(val_loader) if epoch % CONFIGURATION['stats']['val_freq'] == 0 or epoch == CONFIGURATION['training']['epochs'] - 1 else None,
                 }, f"{CONFIGURATION['stats']['logdir']}/model_{epoch}.pth")
 
         if scheduler is not None:
             scheduler.step()
 
         print(f'\tLoss: {loss_overall / len(train_loader)}' + \
-            (f'\n\tVal Loss: {val_loss_overall / len(val_loader)}' if epoch % CONFIGURATION['stats']['val_freq'] == 0 and epoch == CONFIGURATION['training']['epochs'] - 1 else ''))
+            (f'\n\tVal Loss: {val_loss_overall / len(val_loader)}' if epoch % CONFIGURATION['stats']['val_freq'] == 0 or epoch == CONFIGURATION['training']['epochs'] - 1 else ''))
 
 
-        if epoch % CONFIGURATION['stats']['val_freq'] == 0 and epoch == CONFIGURATION['training']['epochs'] - 1:
+        if epoch % CONFIGURATION['stats']['val_freq'] == 0 or epoch == CONFIGURATION['training']['epochs'] - 1:
             writer.add_scalars('Loss', {
                 'train': loss_overall / len(train_loader),
                 'val': val_loss_overall / len(val_loader),
