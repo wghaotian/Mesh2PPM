@@ -71,7 +71,7 @@ def main(args):
     # MARK: - Loss function
     location_loss = LocationLoss()
     rotation_loss = GeodesicLoss6D()
-    shape_loss = ShapeKeysLoss()
+    shape_keys_loss = ShapeKeysLoss()
     scale_loss = ScaleLoss()
 
     # MARK: - Optimizer
@@ -123,12 +123,12 @@ def main(args):
             location_loss_overall += location_loss_i.item()
             scale_loss_i = scale_loss(scale_target, prediction[:, location_target.shape[-1]:location_target.shape[-1]+scale_target.shape[-1]])
             scale_loss_overall += scale_loss_i.item()
-            shape_loss_i = shape_loss(shape_target, prediction[:, location_target.shape[-1]+scale_target.shape[-1]:location_target.shape[-1]+scale_target.shape[-1]+shape_target.shape[-1]])
-            shape_keys_loss_overall += shape_loss_i.item()
+            shape_keys_loss_i = shape_keys_loss(shape_target, prediction[:, location_target.shape[-1]+scale_target.shape[-1]:location_target.shape[-1]+scale_target.shape[-1]+shape_target.shape[-1]])
+            shape_keys_loss_overall += shape_keys_loss_i.item()
             rotation_loss_i = rotation_loss(rotation_target, prediction[:, location_target.shape[-1]+scale_target.shape[-1]+shape_target.shape[-1]:])
             rotation_loss_overall += rotation_loss_i.item()
 
-            task_loss = torch.stack([location_loss_i, scale_loss_i, shape_loss_i, rotation_loss_i])
+            task_loss = torch.stack([location_loss_i, scale_loss_i, shape_keys_loss_i, rotation_loss_i])
             loss_overall_unweighted += torch.sum(task_loss).item()
 
             weighted_task_loss = torch.mul(model.weights, task_loss)
@@ -216,12 +216,12 @@ def main(args):
                     location_val_loss_overall += location_loss_i.item()
                     scale_loss_i = scale_loss(scale_target, prediction[:, location_target.shape[-1]:location_target.shape[-1]+scale_target.shape[-1]])
                     scale_val_loss_overall += scale_loss_i.item()
-                    shape_loss_i = shape_loss(shape_target, prediction[:, location_target.shape[-1]+scale_target.shape[-1]:location_target.shape[-1]+scale_target.shape[-1]+shape_target.shape[-1]])
-                    shape_keys_val_loss_overall += shape_loss_i.item()
+                    shape_keys_loss_i = shape_keys_loss(shape_target, prediction[:, location_target.shape[-1]+scale_target.shape[-1]:location_target.shape[-1]+scale_target.shape[-1]+shape_target.shape[-1]])
+                    shape_keys_val_loss_overall += shape_keys_loss_i.item()
                     rotation_loss_i = rotation_loss(rotation_target, prediction[:, location_target.shape[-1]+scale_target.shape[-1]+shape_target.shape[-1]:])
                     rotation_val_loss_overall += rotation_loss_i.item()
 
-                    task_loss = torch.stack([location_loss_i, scale_loss_i, shape_loss_i, rotation_loss_i])
+                    task_loss = torch.stack([location_loss_i, scale_loss_i, shape_keys_loss_i, rotation_loss_i])
                     val_loss_overall_unweighted += torch.sum(task_loss).item()
                     weighted_task_loss = torch.mul(model.weights, task_loss)
                     val_loss = torch.sum(weighted_task_loss)
