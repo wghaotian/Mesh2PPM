@@ -263,7 +263,6 @@ def main(args):
         print(f'\tLoss: {loss_overall / len(train_loader)}' + \
             (f'\n\tVal Loss: {val_loss_overall / len(val_loader)}' if epoch % CONFIGURATION['stats']['val_freq'] == 0 and epoch == CONFIGURATION['training']['epochs'] - 1 else ''))
 
-        weights_correct_tensorboard = model.weights
 
         if epoch % CONFIGURATION['stats']['val_freq'] == 0 and epoch == CONFIGURATION['training']['epochs'] - 1:
             writer.add_scalars('Loss', {
@@ -305,7 +304,6 @@ def main(args):
             writer.add_scalars('Unweighted Loss', {
                 'train': loss_overall_unweighted / len(train_loader),
             }, epoch)
-
 
             writer.add_scalars('Location Loss', {
                 'train': location_loss_overall / len(train_loader),
