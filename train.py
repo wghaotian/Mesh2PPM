@@ -198,7 +198,7 @@ def main(args):
         normalize_coeff = len(task_loss) / torch.sum(model.weights.data, dim = 0)
         model.weights.data = model.weights.data * normalize_coeff
 
-        if shape_keys_loss == 0 and epoch == CONFIGURATION['training']['epochs'] - 1:
+        if epoch % CONFIGURATION['stats']['val_freq'] == 0 and epoch == CONFIGURATION['training']['epochs'] - 1:
             model.eval()
             with torch.no_grad():
                 for batch_idx, batch in enumerate(train_loader):
