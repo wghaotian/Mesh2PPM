@@ -25,4 +25,4 @@ stats:
     val_freq: 10
     csv_export_path: "/groups/ari/data/SONICOM/Mesh2PPM/logs/local_9_views/stats"
 training:
-    epochs: 500
+    epochs: 501
