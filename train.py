@@ -175,26 +175,6 @@ def main(args):
 
             optimizer.step()
 
-            # if batch_idx == 0:
-            #     ppm_img, ppm_target_img = get_first_ppm_render_from_batch(
-            #         location_parameters=train_dataset.location_parameters,
-            #         rotation_parameters=train_dataset.rotation_parameters,
-            #         scale_parameters=train_dataset.scale_parameters,
-            #         shape_parameters=train_dataset.shape_parameters,
-            #         location_target=location_target[0].detach().cpu(),
-            #         rotation_target=rotation_target[0].detach().cpu(),
-            #         scale_target=scale_target[0].detach().cpu(),
-            #         shape_target=shape_target[0].detach().cpu(),
-            #         location_prediction=prediction[:,:location_target.shape[-1]][0].detach().cpu(),
-            #         rotation_prediction=prediction[:, location_target.shape[-1]+scale_target.shape[-1]+shape_target.shape[-1]:][0].detach().cpu(),
-            #         scale_prediction=prediction[:, location_target.shape[-1]:location_target.shape[-1]+scale_target.shape[-1]][0].detach().cpu(),
-            #         shape_prediction=prediction[:, location_target.shape[-1]+scale_target.shape[-1]:location_target.shape[-1]+scale_target.shape[-1]+shape_target.shape[-1]][0].detach().cpu(),
-            #     )
-
-            #     writer.add_image('Train/PPM', ppm_img, epoch, dataformats='HW')
-            #     writer.add_image('Train/PPM_target', ppm_target_img, epoch, dataformats='HW')
-
-
         normalize_coeff = len(task_loss) / torch.sum(model.weights.data, dim = 0)
         model.weights.data = model.weights.data * normalize_coeff
 
@@ -226,25 +206,6 @@ def main(args):
                     weighted_task_loss = torch.mul(model.weights, task_loss)
                     val_loss = torch.sum(weighted_task_loss)
                     val_loss_overall += val_loss.item()
-
-                    # if batch_idx == 0:
-                    #     ppm_img, ppm_target_img = get_first_ppm_render_from_batch(
-                    #         location_parameters=train_dataset.location_parameters,
-                    #         rotation_parameters=train_dataset.rotation_parameters,
-                    #         scale_parameters=train_dataset.scale_parameters,
-                    #         shape_parameters=train_dataset.shape_parameters,
-                    #         location_target=location_target[0].detach().cpu(),
-                    #         rotation_target=rotation_target[0].detach().cpu(),
-                    #         scale_target=scale_target[0].detach().cpu(),
-                    #         shape_target=shape_target[0].detach().cpu(),
-                    #         location_prediction=prediction[:,:location_target.shape[-1]][0].detach().cpu(),
-                    #         rotation_prediction=prediction[:, location_target.shape[-1]+scale_target.shape[-1]+shape_target.shape[-1]:][0].detach().cpu(),
-                    #         scale_prediction=prediction[:, location_target.shape[-1]:location_target.shape[-1]+scale_target.shape[-1]][0].detach().cpu(),
-                    #         shape_prediction=prediction[:, location_target.shape[-1]+scale_target.shape[-1]:location_target.shape[-1]+scale_target.shape[-1]+shape_target.shape[-1]][0].detach().cpu(),
-                    #     )
-
-                    #     writer.add_image('Val/PPM', ppm_img, epoch, dataformats='HW')
-                    #     writer.add_image('Val/PPM_target', ppm_target_img, epoch, dataformats='HW')
 
             torch.save({
                 'epoch': epoch,
