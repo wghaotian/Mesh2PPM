@@ -1,0 +1,9 @@
+dataset:
+    output_path: "/groups/ari/data/SONICOM/Mesh2PPM/Datasets/Local"
+    num_train: 14400
+    num_test: 4000
+    num_val: 1600
+    camera_jitter: false
+    cam_radius: 0.2
+    depth_closest: 0.1
+    depth_farthest: 0.3
