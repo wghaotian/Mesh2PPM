@@ -182,9 +182,9 @@ def main(args):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
-    parser.add_argument('--configuration', type=str, required=True, help='Path to configuration')
-    parser.add_argument('--mode', type=str, required=True, help='Create csvs(create_parameter_files) or write samples(write_samples)')
-    parser.add_argument('--start_index', type=int, required=False, help='Start index for writing samles')
+    parser.add_argument('--configuration', type=str, required=True, help='Path to configuration file')
+    parser.add_argument('--mode', type=str, required=True, help='Create csv parameter files (create_parameter_files), or export and render corresponding samples (write_samples)')
+    parser.add_argument('--start_index', type=int, required=False, help='Start index for writing samples')
     parser.add_argument('--number_of_samples', type=int, required=False, help='Numbers of samples to be written from start_index')
     
     args = parser.parse_args()
