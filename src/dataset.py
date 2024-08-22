@@ -1,9 +1,9 @@
 import os
+os.environ["OPENCV_IO_ENABLE_OPENEXR"] = "1"
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 import numpy as np
 import torch
 import cv2
-os.environ["OPENCV_IO_ENABLE_OPENEXR"]="1"
 import trimesh
 import csv
 from pandas import read_csv
