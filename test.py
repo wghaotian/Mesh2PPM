@@ -1,9 +1,9 @@
 import torch
 import os
 import numpy as np
+import pandas as pd
 from pandas import read_csv
 import yaml
-import pandas as pd
 import argparse
 from joblib import Parallel, delayed
 import tqdm
@@ -33,6 +33,7 @@ def distances(P, Q) -> np.array:
     """
 
     return np.sqrt(np.sum((P-Q)**2, axis=1))
+
 
 def minimal_distances(P, Q) -> np.ndarray:
     """ Computes the minimal distances between two point clouds P and Q.
@@ -74,6 +75,7 @@ def calculate_completeness(minimal_distances, threshold=1):
     completeness = np.sum(minimal_distances < threshold) / minimal_distances.shape[0]
 
     return completeness
+
 
 def main(args):
 
@@ -169,7 +171,6 @@ def main(args):
             }
         )
 
-        
         ground_truth_export = {}
         prediction_export = {}
         rotation_prediction=get_quaternion_from_rotation_matrix(compute_rotation_matrix_from_ortho6d(rotation_prediction.view(-1,6)[np.newaxis,...]))[0].view(-1)
@@ -210,7 +211,15 @@ def main(args):
 
 
     print('Starting evaluation loop')
-    def test_loop(ground_truth_point_cloud, prediction_point_cloud, file_identifiers, path):
+
+    region_indices_df = read_csv(os.path.join('resources', 'mesh_region_indices.csv'))
+    region_names = region_indices_df['Region'].values
+    region_indices = {}
+    for region in region_names:
+        indices = eval(region_indices_df.loc[region_indices_df['Region'] == region, 'Indices'].values[0])
+        region_indices[region] = indices
+
+    def test_loop(ground_truth_point_cloud, prediction_point_cloud, file_identifiers, path, region_indices):
 
         d = distances(ground_truth_point_cloud, prediction_point_cloud)
         dmin1 = minimal_distances(ground_truth_point_cloud, prediction_point_cloud)
@@ -226,10 +235,32 @@ def main(args):
             'chamfer_mean': np.mean(dmin1) + np.mean(dmin2)
         }
 
+        for region, indices in region_indices.items():
+            ground_truth_point_cloud_region = ground_truth_point_cloud[indices]
+            prediction_point_cloud_region = prediction_point_cloud[indices]
+            
+            d_region = distances(ground_truth_point_cloud_region, prediction_point_cloud_region)
+            dmin1_region = minimal_distances(ground_truth_point_cloud_region, prediction_point_cloud_region)
+            dmin2_region = minimal_distances(prediction_point_cloud_region, ground_truth_point_cloud_region)
+
+            distances_list_of_dict[f'rmse_{region}'] = np.sqrt(np.mean(d_region**2))
+            distances_list_of_dict[f'completeness_1mm_{region}'] = calculate_completeness(dmin1_region, threshold=1)
+            distances_list_of_dict[f'completeness_2mm_{region}'] = calculate_completeness(dmin1_region, threshold=2)
+            distances_list_of_dict[f'pompeiu_hausdorff_{region}'] = np.max([np.max(dmin1_region), np.max(dmin2_region)])
+            distances_list_of_dict[f'chamfer_mean_{region}'] = np.mean(dmin1_region) + np.mean(dmin2_region)
+
         return distances_list_of_dict
 
-    distances_list_of_dict = Parallel(n_jobs=-1)(delayed(test_loop)(ground_truth_point_clouds[i], ppm_prediction_clouds[i], file_ids[i], CONFIGURATION['dataset']['root_test']) for i in range(len(ground_truth_point_clouds)))
-
+    distances_list_of_dict = Parallel(n_jobs=-1)(
+        delayed(test_loop)(
+            ground_truth_point_clouds[i], 
+            ppm_prediction_clouds[i], 
+            file_ids[i], 
+            CONFIGURATION['dataset']['root_test'], 
+            region_indices
+        ) for i in range(len(ground_truth_point_clouds))
+    )
+    
     ground_truth_df = pd.DataFrame(ground_truth_list_of_dicts)
     prediction_df = pd.DataFrame(prediction_list_of_dicts)
 
