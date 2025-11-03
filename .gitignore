@@ -171,3 +171,7 @@ dataset_local/
 Real\ World\ Data/
 real_world_data_metrics.csv
 .Mesh2PPM/
+
+.python_version
+uv.lock
+
