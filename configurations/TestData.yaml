@@ -1,0 +1,10 @@
+dataset:
+    output_path: "dataset"
+    num_train: 10
+    num_test: 4
+    num_val: 4
+    camera_jitter: false
+    cam_radius: 0.2
+    depth_closest: 0.1
+    depth_farthest: 0.3
+    

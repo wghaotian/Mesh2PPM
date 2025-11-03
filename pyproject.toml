@@ -1,0 +1,25 @@
+[project]
+name = "mesh2ppm"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = "==3.11.*"
+dependencies = [
+    "bpy==4.3",
+    "joblib",
+    "matplotlib",
+    "numpy",
+    "opencv-python",
+    "pandas",
+    "pyquaternion",
+    "PyYAML",
+    "scipy",
+    "tensorboard",
+    "timm",
+    "torch",
+    "torchaudio",
+    "torchvision",
+    "tqdm",
+    "trimesh",
+    "pybezierppm@git+https://github.com/Any2HRTF/PPM",
+]
